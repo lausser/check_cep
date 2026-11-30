@@ -9,6 +9,17 @@ From 0.23.0 on, each release has a versioned heading
 
 ---
 
+## 0.26.1 — Unreleased — Thruk plugin preview image
+
+### Added
+
+- Thruk plugin `check_cep` ships a `preview.png` (1024×689, like Thruk's own
+  plugins), so the Config Tool's plugin page shows a thumbnail of the report
+  history instead of an empty slot. `setup-omd-site.sh` already copies the
+  whole plugin directory; no setup change.
+
+---
+
 ## 0.26.0 — 2026-11-30 — Spec 026 — Report History Viewer
 
 A Thruk plugin is now the only web entry point to check_cep reports on an
