@@ -9,7 +9,7 @@ From 0.23.0 on, each release has a versioned heading
 
 ---
 
-## 0.26.0 — Unreleased — Spec 026 — Report History Viewer
+## 0.26.0 — 2026-11-30 — Spec 026 — Report History Viewer
 
 A Thruk plugin is now the only web entry point to check_cep reports on an
 OMD site. It shows the run history of a service, forwards report links, and
