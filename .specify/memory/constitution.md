@@ -1,5 +1,20 @@
 <!--
-Sync Impact Report (2026-10-27, spec 024)
+Sync Impact Report (2026-11-30, spec 026)
+- Version change: 2.3.0 → 2.4.0 (MINOR: principle V gains a named
+  exception with mandatory safeguards)
+- Amended principles:
+  - V. Security by Default — "restrict artifact directories to the
+    site user" now names the shared, world-writable local result tree
+    (container sub-UID vs. site user, `PERM_WORLD_RWX`) as the only
+    exception and requires host-written files relied on later (e.g.
+    `cep-result.json`) to be site-owned, not group/world-writable and
+    verified on read
+- Templates requiring updates: none
+- Approval: Gerhard Lausser (maintainer), 2026-11-30, during the
+  spec 026 analysis review (not yet committed)
+- Follow-up TODOs: none
+
+Previous report (2026-10-27, spec 024)
 - Version change: 2.2.1 → 2.3.0 (MINOR: material expansion of the
   container I/O contract and the Playwright pinning rule)
 - Amended principles:
@@ -336,7 +351,15 @@ privilege within the constraints of E2E browser testing:
   MUST NOT appear in the container runtime's argv or in plugin log
   output, and MUST be masked in the Nagios output.
 - Host-side file permissions MUST restrict artifact directories
-  to the monitoring site user.
+  to the monitoring site user, with one exception: the local result
+  tree is shared with the container user (a sub-UID of the site
+  user) and is world-writable, because only then do container and
+  host not collide on files. Consequently, everything below the
+  result tree is hostile input for every reader, and any file the
+  host writes there and later relies on MUST be written after the
+  container has ended, be owned by the site user, not be writable
+  by group or others, and be verified by owner and mode when read;
+  a file failing that check MUST be treated as absent.
 - Resource limits (memory, CPU) MUST be enforced via cgroups.
 
 **Rationale**: The container executes third-party test code and
@@ -403,4 +426,4 @@ proposals MUST verify compliance with the principles above.
 note confirming which principles were considered and how compliance
 was ensured.
 
-**Version**: 2.3.0 | **Ratified**: 2026-03-02 | **Last Amended**: 2026-10-27
+**Version**: 2.4.0 | **Ratified**: 2026-03-02 | **Last Amended**: 2026-11-30
