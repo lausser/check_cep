@@ -9,7 +9,7 @@ From 0.23.0 on, each release has a versioned heading
 
 ---
 
-## 0.26.1 — Unreleased — Thruk plugin preview image
+## 0.26.1 — 2026-11-30 — Thruk plugin preview image
 
 ### Added
 
