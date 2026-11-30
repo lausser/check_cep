@@ -943,6 +943,13 @@ In a production OMD environment, the default paths are:
 
 Both support `%h` (hostname) and `%s` (service description) template variables.
 
+### Report Viewer
+
+`setup-omd-site.sh` installs a Thruk plugin that lists the run history of a
+service and serves the Playwright reports to authorized contacts only. Use it
+with `--report-url` and `--history-url`; see
+[docs/REPORT-VIEWER.md](docs/REPORT-VIEWER.md).
+
 ### Naemon Service Definition
 
 ```

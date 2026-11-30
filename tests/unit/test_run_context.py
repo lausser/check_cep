@@ -127,6 +127,26 @@ def test_resolve_report_url_empty_bucket():
     assert url == "https://r//end"
 
 
+def test_resolve_report_url_returns_encoded_url():
+    """Spec 026: resolve_report_url returns the final, already-encoded URL."""
+    ctx = make_ctx(
+        hostname="shop & co",
+        servicedescription="m5 price",
+        config=make_config(report_url="/r/%h/%s/%t/index.html"),
+    )
+    assert resolve_report_url(ctx, "1700000042") == "/r/shop%20&%20co/m5%20price/1700000042/index.html"
+
+
+def test_resolve_report_url_query_template():
+    ctx = make_ctx(
+        hostname="shop & co",
+        servicedescription="m5=price",
+        config=make_config(report_url="/v/check_cep.cgi?host=%h&service=%s&ts=%t"),
+    )
+    assert (resolve_report_url(ctx, "1700000042")
+            == "/v/check_cep.cgi?host=shop%20%26%20co&service=m5%3Dprice&ts=1700000042")
+
+
 # ---------------------------------------------------------------------------
 # build_env_vars: TEST_ARTIFACT / S3_BUCKET (017-s3-tgz-source, T009)
 # ---------------------------------------------------------------------------

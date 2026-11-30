@@ -242,16 +242,24 @@ def nagios_exit(status: str, message: str, perfdata_str: str = "", long_output: 
     Returns:
         Nagios exit code integer
     """
-    code_map = {"OK": EXIT_OK, "WARNING": EXIT_WARNING, "CRITICAL": EXIT_CRITICAL, "UNKNOWN": EXIT_UNKNOWN}
-    message = mask_secrets(message)
+    exit_code, line1 = status_line(status, message)
     long_output = mask_secrets(long_output)
-    line1 = f"{status} - {message}"
     if perfdata_str:
         line1 += f" | {perfdata_str}"
     print(line1)
     if long_output:
         print(long_output)
-    return code_map.get(status, EXIT_UNKNOWN)
+    return exit_code
+
+
+def status_line(status: str, message: str) -> Tuple[int, str]:
+    """Exit code and masked first output line `STATUS - message` (no perfdata).
+
+    Shared by nagios_exit and the final-result record (spec 026 FR-022), so
+    the status mapping and the masking exist only once.
+    """
+    code_map = {"OK": EXIT_OK, "WARNING": EXIT_WARNING, "CRITICAL": EXIT_CRITICAL, "UNKNOWN": EXIT_UNKNOWN}
+    return code_map.get(status, EXIT_UNKNOWN), f"{status} - {mask_secrets(message)}"
 
 
 # ---------------------------------------------------------------------------
@@ -311,6 +319,7 @@ class RunConfig:
 
     # Reporting
     report_url: Optional[str]
+    history_url: Optional[str]  # spec 026 FR-011a
     href_target: str
 
     # Registry credentials
@@ -1441,6 +1450,59 @@ def check_duplicate_container(stderr: str) -> bool:
     return "Error: creating container storage" in stderr and "is already in use" in stderr
 
 
+FINAL_RESULT_FILE = "cep-result.json"
+FINAL_RESULT_SCHEMA = 1
+
+
+def write_final_result(ctx: RunContext, status: str, exit_code: int, summary: str) -> None:
+    """Record the final Nagios status in the run folder (spec 026 FR-022).
+
+    contracts/final-result-record.md: only for --result-dest local with %t in
+    --result-dir, called after the container has ended. Written atomically
+    (temporary file in the same folder, created O_EXCL with mode 0644, then
+    os.replace), so a reader never sees a partial record and a record planted
+    by test code is replaced. The record stays site-owned 0644, never
+    PERM_WORLD_RWX: the viewer trusts it only in that form. Any failure is
+    logged with --debug and otherwise ignored; output and exit code never
+    depend on it.
+
+    Args:
+        ctx: run context (result_dir is the run folder)
+        status: OK, WARNING, CRITICAL or UNKNOWN, exactly as printed
+        exit_code: the plugin's exit code for status
+        summary: masked first output line without perfdata and link anchors
+    """
+    if ctx.config.result_dest != "local" or "%t" not in ctx.config.result_dir:
+        return
+    record = {
+        "schema": FINAL_RESULT_SCHEMA,
+        "status": status,
+        "exitcode": exit_code,
+        "summary": summary,
+        "written": str(int(time.time())),
+        "plugin_version": CEP_VERSION,
+    }
+    target = os.path.join(ctx.result_dir, FINAL_RESULT_FILE)
+    tmp = os.path.join(ctx.result_dir, f".{FINAL_RESULT_FILE}.{os.getpid()}.tmp")
+    try:
+        fd = os.open(tmp, os.O_WRONLY | os.O_CREAT | os.O_EXCL | os.O_NOFOLLOW, 0o644)
+        try:
+            os.fchmod(fd, 0o644)  # independent of the umask
+            with os.fdopen(fd, "w", encoding="utf-8") as f:
+                fd = -1
+                json.dump(record, f)
+        finally:
+            if fd != -1:
+                os.close(fd)
+        os.replace(tmp, target)
+    except (OSError, ValueError) as exc:
+        logger.debug(f"could not write {target}: {exc}")
+        try:
+            os.unlink(tmp)
+        except OSError:
+            pass
+
+
 def log_version_mismatch(result_dir: str) -> None:
     """Log a plugin/image version mismatch from test-meta.json (spec 024 FR-016).
 
@@ -1464,16 +1526,55 @@ def log_version_mismatch(result_dir: str) -> None:
 # Report URL template resolution
 # ---------------------------------------------------------------------------
 
+_URL_PLACEHOLDER = re.compile(r"%([hsilbt])")
+_URL_SAFE = ":/?&="
+
+
+def expand_url_template(template: str, values: Dict[str, str]) -> str:
+    """Expand %h %s %i %l %b %t in a URL template and return the encoded URL.
+
+    Spec 026 FR-004a, contracts/plugin-cli.md. One regex pass, so a
+    substituted value is never scanned for placeholders again. The template
+    is split at its first `?`. Path part: values inserted raw, then the whole
+    path quoted with safe=":/?&=" (byte-identical to 0.25.0 for values without
+    placeholder sequences). Query part: literal template text quoted with
+    safe=":/?&=", every value quoted as a query value (safe=""). Nothing is
+    quoted twice.
+
+    Args:
+        template: URL template (--report-url, --history-url)
+        values: placeholder letter -> raw, unencoded value
+    """
+    path, sep, query = template.partition("?")
+    url = urllib.parse.quote(
+        _URL_PLACEHOLDER.sub(lambda m: values[m.group(1)], path), safe=_URL_SAFE)
+    if not sep:
+        return url
+    parts = []
+    pos = 0
+    for m in _URL_PLACEHOLDER.finditer(query):
+        parts.append(urllib.parse.quote(query[pos:m.start()], safe=_URL_SAFE))
+        parts.append(urllib.parse.quote(values[m.group(1)], safe=""))
+        pos = m.end()
+    parts.append(urllib.parse.quote(query[pos:], safe=_URL_SAFE))
+    return url + "?" + "".join(parts)
+
+
+def url_template_values(ctx: RunContext, timestamp: str) -> Dict[str, str]:
+    """Raw placeholder values of this run for expand_url_template."""
+    return {
+        "h": ctx.hostname,
+        "s": ctx.servicedescription,
+        "i": ctx.testident,
+        "l": ctx.config.probe_location,
+        "b": ctx.config.s3_report_bucket or "",
+        "t": str(timestamp),
+    }
+
+
 def resolve_report_url(ctx: RunContext, timestamp: str) -> str:
-    """Resolve report URL template variables."""
-    url = ctx.config.report_url
-    url = url.replace("%h", ctx.hostname)
-    url = url.replace("%s", ctx.servicedescription)
-    url = url.replace("%i", ctx.testident)
-    url = url.replace("%l", ctx.config.probe_location)
-    url = url.replace("%b", ctx.config.s3_report_bucket or "")
-    url = url.replace("%t", timestamp)
-    return url
+    """Expand --report-url for this run; returns the already-encoded URL."""
+    return expand_url_template(ctx.config.report_url, url_template_values(ctx, timestamp))
 
 
 # ---------------------------------------------------------------------------
@@ -1808,6 +1909,11 @@ def build_argument_parser() -> ArgumentParser:
     # Report URL
     parser.add_argument("--report-url", dest="report_url", default=None,
                         help="URL template for HTML report link")
+    parser.add_argument("--history-url", dest="history_url", default=None,
+                        help="URL template for a History link after the Report "
+                             "link (same placeholders and encoding as "
+                             "--report-url), e.g. the report viewer's "
+                             "check_cep.cgi?host=%%h&service=%%s&show_history=1")
     parser.add_argument("--href-target", dest="href_target", default="_blank",
                         help="HTML target for report link (default: _blank)")
 
@@ -1921,6 +2027,7 @@ def main() -> int:
         vnc=args.vnc,
         browser=args.browser,
         report_url=args.report_url,
+        history_url=args.history_url,
         href_target=args.href_target,
         registry_username=args.registry_username,
         registry_password=args.registry_password,
@@ -2073,8 +2180,15 @@ def main() -> int:
                                "--test-dir)")
 
     # ---------------------------------------------------------------------------
-    # PID file concurrency check
+    # PID file concurrency check — before the run folder exists, so a
+    # duplicate invocation leaves no empty run folder behind (spec 026 FR-022)
     # ---------------------------------------------------------------------------
+    os.makedirs(os.path.dirname(ctx.pid_file), mode=PERM_WORLD_RWX, exist_ok=True)
+    existing_pid = check_pid_file(ctx.pid_file)
+    if existing_pid is not None:
+        return nagios_exit("UNKNOWN", f"test {ctx.servicedescription} duplicate, "
+                          f"process with PID {existing_pid} is already running")
+
     os.makedirs(ctx.result_dir, mode=PERM_WORLD_RWX, exist_ok=True)
     os.chmod(ctx.result_dir, PERM_WORLD_RWX)
     # Files and subdirs from previous runs are owned by the site user.
@@ -2104,12 +2218,6 @@ def main() -> int:
                     os.chmod(os.path.join(dirpath, d), PERM_WORLD_RWX)
                 except OSError:
                     pass
-
-    os.makedirs(os.path.dirname(ctx.pid_file), mode=PERM_WORLD_RWX, exist_ok=True)
-    existing_pid = check_pid_file(ctx.pid_file)
-    if existing_pid is not None:
-        return nagios_exit("UNKNOWN", f"test {ctx.servicedescription} duplicate, "
-                          f"process with PID {existing_pid} is already running")
 
     write_pid_file(ctx.pid_file)
 
@@ -2285,7 +2393,12 @@ def main() -> int:
     if ctx.config.report_url:
         timestamp = test_meta.get("started", ctx.started_str)
         resolved_url = resolve_report_url(ctx, timestamp)
-        annotation = f' <a href="{urllib.parse.quote(resolved_url, safe=":/?&=")}" target="{ctx.config.href_target}">Report</a>'
+        annotation = f' <a href="{resolved_url}" target="{ctx.config.href_target}">Report</a>'
+    if ctx.config.history_url:
+        timestamp = test_meta.get("started", ctx.started_str)
+        history_url = expand_url_template(ctx.config.history_url,
+                                          url_template_values(ctx, timestamp))
+        annotation += f' <a href="{history_url}" target="{ctx.config.href_target}">History</a>'
 
     # Exit-status classification (spec 023 FR-052, contracts/nagios-output.md §0)
     outcome = ContainerOutcome(
@@ -2300,6 +2413,8 @@ def main() -> int:
         podman_error=extract_podman_error(stderr_str),
     )
     status, summary = classify_result(outcome, ctx.servicedescription, os.uname()[1])
+    record_code, record_summary = status_line(status, summary)
+    write_final_result(ctx, status, record_code, record_summary)
     exit_code = nagios_exit(status, summary + annotation, perfdata_str, container_output)
 
     # S3 failure appended as warning text (doesn't change exit code)

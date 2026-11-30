@@ -1,0 +1,5 @@
+The 'check_cep' plugin is the web entry point for check_cep Playwright
+reports: run history per host/service, forwarding to a run's report and
+contact-authorized delivery of report files. Requires Thruk 3.30 or later.
+
+Url: check_cep.cgi?host=<host>&service=<service>&show_history=1

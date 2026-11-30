@@ -1,0 +1,24 @@
+# check_cep report viewer: legacy report path (spec 026, contracts/viewer-http.md §3)
+#
+# Installed by setup-omd-site.sh as etc/apache/conf.d/check_cep.conf.
+# Reports are no longer served statically below /<site>/check_cep/ (the
+# var/www/check_cep symlink is removed). Old links are redirected to the
+# report viewer, which checks the Thruk login and the contact permissions.
+#
+# Order: this file sorts before thruk_cookie_auth.conf, whose chain ends
+# authenticated requests with [PT,L]; a rule after it would never run for
+# logged-in users. Redirecting first is safe: the target below
+# /<site>/thruk/ passes the cookie auth itself, unauthenticated users go
+# to the login from there and come back to the same URL.
+
+RewriteEngine On
+
+# Only GET and HEAD; everything else is refused here, never redirected.
+RewriteCond %{REQUEST_METHOD} !^(GET|HEAD)$
+RewriteRule ^/${OMD_SITE}/check_cep/ - [R=405,L]
+
+# Redirect with the raw, still-encoded path and query from the request line
+# (NE: Apache neither decodes nor re-encodes it; no QSA: %2 already is the
+# original query, the ? in the target replaces it instead of appending).
+RewriteCond %{THE_REQUEST} ^[A-Z]+\s/${OMD_SITE}/check_cep/([^?\s]*)(\?\S*)?\s+HTTP/
+RewriteRule ^/${OMD_SITE}/check_cep/ /${OMD_SITE}/thruk/cgi-bin/check_cep.cgi/%1%2 [R=302,NE,L,@@@UNSAFEALLOW3F@@@]

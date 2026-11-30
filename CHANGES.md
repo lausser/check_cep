@@ -9,6 +9,104 @@ From 0.23.0 on, each release has a versioned heading
 
 ---
 
+## 0.26.0 — Unreleased — Spec 026 — Report History Viewer
+
+A Thruk plugin is now the only web entry point to check_cep reports on an
+OMD site. It shows the run history of a service, forwards report links, and
+delivers report files only to the contacts allowed to see the service. See
+[docs/REPORT-VIEWER.md](docs/REPORT-VIEWER.md).
+
+### Added
+
+- Thruk plugin `check_cep` (`src/thruk-plugin/check_cep/`), installed by
+  `setup-omd-site.sh` and enabled in `etc/thruk/plugins-enabled/`.
+  - `check_cep.cgi?host=H&service=S&show_history=1` lists the runs of a
+    service, newest first, in the user's Thruk theme. A row shows start
+    time, result in Thruk's state colours, result source, duration, probe
+    location, versions and a report link. A summary line counts the runs
+    per result.
+  - `check_cep.cgi?host=H&service=S&ts=T` forwards to the report of run
+    `T`; without `ts` it forwards to the newest run with a report. An
+    expired run, a run without a report and a service without runs each
+    get an explanatory page.
+  - `check_cep.cgi/<host>/<service>/<ts>/<file>` serves a run's files.
+  - Access follows Thruk's own contact rules: contacts, contact groups,
+    and the role *authorized for all services*. Orphaned run folders are
+    visible to that role only. Users without access get an identical
+    "not available" page. If the status interface fails, access is denied
+    with 503; admins keep access.
+  - Run folders are opened without following symlinks. HTML, SVG and XML
+    attachments are served with `Content-Security-Policy: sandbox`.
+    Playwright's own report pages are served unsandboxed only when the
+    site user or its sub-UID range owns them.
+  - Settings in `etc/thruk/thruk_local.d/check_cep.conf` (`report_root`,
+    `storage`). Run folders are read through a storage backend interface;
+    only `local` exists.
+- `--history-url TEMPLATE`: adds a "History" link after the "Report" link.
+  It uses the same placeholders and encoding as `--report-url`. Without
+  the option the output is unchanged.
+- `cep-result.json` in every run folder (`--result-dest local` and `%t` in
+  `--result-dir`). It records the final Nagios status, the exit code and the
+  masked first output line without perfdata and links. It is written
+  atomically after the container has ended. The file is site-owned 0644,
+  and the viewer trusts it only in that form. The history shows this status
+  (source "final"), so it equals what Thruk shows. Older runs fall back to
+  `test-meta.json` (source "container").
+
+### Changed
+
+- `--report-url` placeholders are expanded in one pass, and values in the
+  query part are encoded as query values (`shop & co` →
+  `shop%20%26%20co`). Path templates produce byte-identical output, with
+  one exception (bug fix): a value that itself contains a placeholder
+  sequence, such as host `a%sb`, is inserted literally. Before, the next
+  replacement expanded it again.
+- A second invocation of a check while the first is still running
+  (UNKNOWN "duplicate") no longer creates an empty run folder.
+- `/<site>/check_cep/…` is no longer served statically. The
+  `var/www/check_cep` symlink is removed, and old links get a 302 redirect
+  to the viewer with path and query unchanged. Other methods than
+  `GET`/`HEAD` get 405 there. The directory listing is gone.
+- `setup-omd-site.sh` stops without changing anything when an Apache alias,
+  a `<Directory>` block or a `var/www` symlink still reaches the report
+  tree. In site-user mode it derives the site name from `$OMD_SITE`.
+- The demo service (`omd-demo/…/cep-demo.cfg`) uses the viewer as
+  `--report-url` and `--history-url`.
+- Constitution 2.4.0: principle V names the shared, world-writable result
+  tree as an exception (the container's sub-UID and the site user must
+  both write there).
+
+### Known limitations and follow-ups
+
+- `--report-retention` still deletes only run folders that contain
+  `test-meta.json`. Incomplete runs and runs with only `cep-result.json`
+  (podman 125/126/127) stay and remain listed.
+- Names containing `?` cannot be opened on Apache ≥ 2.4.60. The site's
+  Thruk cookie-auth rewrite lacks `UnsafeAllow3F`. Naemon's default
+  `illegal_object_name_chars` already excludes `?`.
+- Follow-ups: a dedicated report origin for untrusted test authors, an S3
+  storage backend, and retention for run folders without `test-meta.json`.
+
+### Verification
+
+- `pytest tests/unit`: 508 passed (also on Python 3.12).
+  `prove -l src/thruk-plugin/check_cep/t`: 498 tests passed. Among them: a 10,000-request symlink-swap race with
+  no foreign content, and 1,500 runs classified in 0.18 s.
+- `tests/integration/test_report_viewer_lab.py` on the lab site
+  (OMD 5.80, Thruk 3.30): 32 passed. Covered: contact matrix equal to
+  Thruk's service list, identical "not available" responses, fail-closed
+  with the core stopped, payload list, 405 for other methods,
+  legacy/new URL equivalence, sandboxing, and the 1,500-run history in
+  under 2 s after a retention pass. Measured by hand: the complete
+  1,500-row page loads in 0.27–0.32 s (budget 2 s, SC-003).
+- Lab, by hand: OK, WARNING (visible stderr), CRITICAL and UNKNOWN (podman
+  125) runs through Naemon show source "final" and Thruk's status. State
+  colours equal Thruk's service list in Light, Dark and the site default
+  theme. The trace viewer works through the viewer. Plugin output is
+  identical to 0.25.0 for a static `--report-url`.
+
+---
+
 ## 0.25.0 — 2026-11-26 — Playwright, OpenCode, and Lightpanda
 
 This chapter is the compatibility assessment for the upgrade. It names the

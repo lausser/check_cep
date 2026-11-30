@@ -1,0 +1,54 @@
+[%# check_cep report viewer: explanatory pages (spec 026, contracts/viewer-http.md §4).
+    Every value is HTML-escaped (FR-016). The "not_available" variant must not
+    depend on anything but the echoed names (FR-018b). %]
+[% PROCESS _header.tt %]
+[% PROCESS _message.tt %]
+
+<div class="card mx-auto min-w-[420px] max-w-[800px] mt-5">
+  <div class="head">
+    <h3>check_cep reports</h3>
+  </div>
+  <div class="body flexcol gap-2">
+[% IF kind == 'not_available' %]
+    [% IF cep_host.length && cep_service.length %]
+    <p class="textALERT">Reports for [% cep_host | html %] / [% cep_service | html %] are not available.</p>
+    [% ELSE %]
+    <p class="textALERT">These reports are not available.</p>
+    [% END %]
+[% ELSIF kind == 'expired' %]
+    <p>This report has expired.</p>
+    <p>The run of [% cep_host | html %] / [% cep_service | html %] no longer exists (deleted by the report retention).</p>
+[% ELSIF kind == 'no_report' %]
+    <p>No Playwright report was produced for this run of [% cep_host | html %] / [% cep_service | html %].</p>
+    [% IF entry %]
+    <p>Run started [% entry.started_local | html %]:
+      [% IF entry.result == 'incomplete' %]incomplete (no result recorded)[% ELSE %]<span class="state [% entry.result | html %] px-1">[% entry.result | html %]</span>[% END %]</p>
+    [% END %]
+[% ELSIF kind == 'no_report_yet' %]
+    <p>No run of [% cep_host | html %] / [% cep_service | html %] has a Playwright report yet.</p>
+    [% IF entry %]
+    <p>Newest run started [% entry.started_local | html %]:
+      [% IF entry.result == 'incomplete' %]incomplete (no result recorded)[% ELSE %]<span class="state [% entry.result | html %] px-1">[% entry.result | html %]</span>[% END %]</p>
+    [% END %]
+[% ELSIF kind == 'empty' %]
+    <p>No reports stored for [% cep_host | html %] / [% cep_service | html %].</p>
+[% ELSIF kind == 'unavailable' %]
+    <p class="textALERT">Authorization could not be checked.</p>
+    <p>Please try again later.</p>
+[% ELSIF kind == 'store_unavailable' %]
+    <p class="textALERT">The report store is temporarily unavailable.</p>
+    <p>Please try again later.</p>
+[% END %]
+[% IF kind == 'expired' || kind == 'no_report' || kind == 'no_report_yet' %]
+    <p><a class="link" href="[% history_url | html %]">Show the history of [% cep_host | html %] / [% cep_service | html %]</a></p>
+[% END %]
+[% IF kind == 'unavailable' || kind == 'store_unavailable' %]
+    <p><a class="link" href="">Retry</a></p>
+[% END %]
+[% IF kind == 'empty' || kind == 'no_report_yet' %]
+    <p><a class="link" href="[% service_detail_url | html %]">Service details</a></p>
+[% END %]
+  </div>
+</div>
+
+[% PROCESS _footer.tt %]

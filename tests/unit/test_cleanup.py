@@ -198,3 +198,33 @@ def test_run_cleanup_stops_mid_loop(tmp_path):
 
     # At least some were skipped when deadline crossed
     assert len(result.skipped) > 0
+
+
+# ---------------------------------------------------------------------------
+# Spec 026 edge case "Incomplete runs and retention": documented, unchanged
+# ---------------------------------------------------------------------------
+
+def test_retention_keeps_incomplete_and_final_only_runs(tmp_path):
+    """Old run folders without test-meta.json survive retention.
+
+    An incomplete run (no files) and a final-record-only run (container never
+    ran, cep-result.json UNKNOWN) are both kept; only the old complete run is
+    deleted. The history keeps listing them (incomplete resp. UNKNOWN/final).
+    """
+    now = int(time.time())
+    complete = _make_run_dir(tmp_path, now - 7200, with_meta=True)
+    incomplete = _make_run_dir(tmp_path, now - 7300, with_meta=False)
+    final_only = _make_run_dir(tmp_path, now - 7400, with_meta=False)
+    (final_only / "cep-result.json").write_text(json.dumps(
+        {"schema": 1, "status": "UNKNOWN", "exitcode": 3, "summary": "UNKNOWN - x"}))
+    current = tmp_path / str(now)
+    current.mkdir()
+
+    ctx = make_ctx(result_dir=str(current), timeout_deadline=now + 60,
+                   config=make_config(report_retention=3600, result_dir=str(tmp_path / "%t")))
+    result = run_cleanup(LocalCleanup(), ctx)
+
+    assert result.deleted == [str(complete)]
+    assert incomplete.is_dir()
+    assert final_only.is_dir()
+    assert (final_only / "cep-result.json").is_file()

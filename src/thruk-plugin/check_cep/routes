@@ -1,0 +1,11 @@
+##########################################################
+
+=head2 add_routes
+
+page: /thruk/cgi-bin/check_cep.cgi            forward / history
+page: /thruk/cgi-bin/check_cep.cgi/<host>/<service>/<ts>/<file>   report files
+
+=cut
+
+$routes->{'/thruk/cgi-bin/check_cep.cgi'} = 'Thruk::Controller::check_cep::index';
+push @{$app->{'route_pattern'}}, [ '^/thruk/cgi-bin/check_cep\.cgi/', 'Thruk::Controller::check_cep::index' ];

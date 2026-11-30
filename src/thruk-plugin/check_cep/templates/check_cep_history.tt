@@ -1,0 +1,54 @@
+[%# check_cep report viewer: run history of one host/service (spec 026 FR-007..FR-012,
+    FR-022a, contracts/viewer-http.md §4). Every value is HTML-escaped (FR-016). %]
+[% PROCESS _header.tt %]
+[% PROCESS _message.tt %]
+
+<h1>Report history: [% cep_host | html %] / [% cep_service | html %]</h1>
+
+<div class="card mx-auto w-fit min-w-[600px] mt-5">
+  <div class="head justify-between">
+    <span>
+      [% counts = [];
+         FOREACH r IN ['OK', 'WARNING', 'CRITICAL', 'UNKNOWN', 'incomplete'];
+           IF summary.count_by_result.$r; counts.push(summary.count_by_result.$r _ ' ' _ r); END;
+         END %]
+      [% summary.count_total %] run[% IF summary.count_total != 1 %]s[% END %]: [% counts.join(', ') %]
+      &mdash; [% summary.oldest_local | html %] to [% summary.newest_local | html %]
+    </span>
+    <a class="link" href="[% service_detail_url | html %]">Service details</a>
+  </div>
+  <div class="body p-0">
+    <table class="mainTable striped">
+      <thead>
+        <tr>
+          <th>Started</th>
+          <th>Result</th>
+          <th>Source</th>
+          <th>Duration</th>
+          <th>Probe location</th>
+          <th>Versions (plugin / image / Playwright)</th>
+          <th>Report</th>
+        </tr>
+      </thead>
+      <tbody>
+      [% FOREACH e IN entries %]
+        <tr>
+          <td class="whitespace-nowrap">[% e.started_local | html %]</td>
+          [% IF e.result == 'incomplete' %]
+          <td class="state PENDING" title="no result recorded"><div class="status text-center">incomplete</div></td>
+          [% ELSE %]
+          <td class="state [% e.result | html %]"[% IF e.summary %] title="[% e.summary | html %]"[% END %]><div class="status text-center">[% e.result | html %]</div></td>
+          [% END %]
+          <td>[% e.result_source | html %]</td>
+          <td class="text-right">[% e.duration | html %][% IF e.duration.match('^[0-9]') %] s[% END %]</td>
+          <td>[% e.probe_location | html %]</td>
+          <td>[% e.versions.plugin | html %] / [% e.versions.image | html %] / [% e.versions.playwright | html %]</td>
+          <td>[% IF e.report_url %]<a class="link" href="[% e.report_url | html %]">Report</a>[% END %]</td>
+        </tr>
+      [% END %]
+      </tbody>
+    </table>
+  </div>
+</div>
+
+[% PROCESS _footer.tt %]
