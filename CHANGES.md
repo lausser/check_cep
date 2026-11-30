@@ -9,6 +9,17 @@ From 0.23.0 on, each release has a versioned heading
 
 ---
 
+## 0.26.2 — Unreleased — Demo test fix
+
+### Fixed
+
+- Demo test `omd-demo/…/DEMOHOST/DEMOSERVICE/bla/blub/consol.test.ts` failed
+  intermittently: it read the page text with a one-shot `page.evaluate()`
+  right after a click that starts a navigation, so it often saw the old page.
+  It now uses the retrying `expect(page.locator('body')).toContainText('Coshsh')`.
+
+---
+
 ## 0.26.1 — 2026-11-30 — Thruk plugin preview image
 
 ### Added

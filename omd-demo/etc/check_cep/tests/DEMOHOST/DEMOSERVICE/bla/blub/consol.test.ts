@@ -10,8 +10,9 @@ test('should find Coshsh on consol.de', async ({ page }) => {
   // Click on 'Open Source Monitoring'
   await page.getByRole('link', { name: 'Open Source Monitoring Wir' }).click();
 
-  // Assert that 'Coshsh' exists on the page
-  const coshshExists = await page.evaluate(() => document.body.innerText.includes('Coshsh'));
-  expect(coshshExists).toBe(true);
+  // Assert that 'Coshsh' exists on the page. toContainText retries until the
+  // navigation started by the click has rendered the new page; a one-shot
+  // page.evaluate() would read the old page and fail intermittently.
+  await expect(page.locator('body')).toContainText('Coshsh');
 });
 
