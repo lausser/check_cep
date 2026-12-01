@@ -1,0 +1,48 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <title>Webshop</title>
+  <style>
+    body { font-family: Arial, sans-serif; background: #fafafa; color: #222; margin: 0; }
+    header { background: #263238; color: #fff; padding: 16px 32px; }
+    main { padding: 32px; max-width: 600px; }
+    input { padding: 8px 12px; font-size: 14px; }
+    ul { list-style: none; padding: 0; }
+    li { padding: 8px 0; border-bottom: 1px solid #ddd; }
+    #cart { margin-top: 24px; font-weight: 700; }
+  </style>
+</head>
+<body>
+  <header><h1>Webshop</h1></header>
+  <main>
+    <input id="query" type="text" placeholder="Search products" aria-label="Search products">
+    <button id="search">Search</button>
+    <ul id="results"></ul>
+    <div id="cart">Cart: empty</div>
+  </main>
+  <script>
+    var products = ['Blue Widget', 'Red Widget', 'Green Gadget'];
+    var cart = [];
+    function render() {
+      var q = document.getElementById('query').value.toLowerCase();
+      var list = document.getElementById('results');
+      list.innerHTML = '';
+      products.filter(function (p) { return p.toLowerCase().indexOf(q) !== -1; })
+        .forEach(function (p) {
+          var li = document.createElement('li');
+          li.appendChild(document.createTextNode(p + ' '));
+          var b = document.createElement('button');
+          b.textContent = 'Add to cart';
+          b.onclick = function () {
+            cart.push(p);
+            document.getElementById('cart').textContent = 'Cart: ' + cart.join(', ');
+          };
+          li.appendChild(b);
+          list.appendChild(li);
+        });
+    }
+    document.getElementById('search').onclick = render;
+  </script>
+</body>
+</html>

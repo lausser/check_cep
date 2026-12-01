@@ -1,0 +1,20 @@
+# Teaser site image (spec 027): an OMD labs base plus nested Podman.
+# Used ONLY by scripts/generate-teaser.sh to generate docs/teaser.gif on a
+# maintainer machine; never a product dependency. Build: make teaser-site-image
+FROM ghcr.io/consol-monitoring/omd-labs-systemd-vm-forge/omd-labs-systemd-vm-rocky:latest
+
+# Rootless Podman for the site user (check_cep runs its test containers nested).
+# No MTA is installed: notifications can never leave the site (FR-016).
+RUN dnf install -y podman crun && dnf clean all
+
+# newuidmap/newgidmap lack file capabilities inside a container layer.
+RUN chmod u+s /usr/bin/newuidmap /usr/bin/newgidmap
+
+# The outer user namespace has only 65537 uids; the site user's range must fit.
+# The site is created fresh at generation time as user "demo".
+RUN printf 'demo:1001:64536\n' >> /etc/subuid && printf 'demo:1001:64536\n' >> /etc/subgid
+
+# systemd must delegate cgroup controllers to the user manager, otherwise
+# nested crun fails with "controller `cpu` is not available" (spike, T005).
+RUN mkdir -p /etc/systemd/system/user@.service.d && \
+    printf '[Service]\nDelegate=cpu cpuset io memory pids\n' > /etc/systemd/system/user@.service.d/delegate.conf

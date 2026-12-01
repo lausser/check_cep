@@ -9,6 +9,33 @@ From 0.23.0 on, each release has a versioned heading
 
 ---
 
+## 0.27.0 — Unreleased — Monitoring teaser (spec 027)
+
+### Added
+
+- New README teaser (`docs/teaser.gif`): four scenes recorded from real software —
+  Thruk lists E2E services and one goes CRITICAL, zoom into its Playwright test
+  and the failing browser run, the service is OK again, its History link opens
+  the run history, the CRITICAL run's Report link opens the Playwright report.
+- `make teaser-site-image` builds the disposable demo monitoring site image
+  (OMD + nested Podman, `scripts/teaser/site/`).
+- `scripts/teaser/check_teaser.py`: gates for the teaser (test-script glimpse,
+  forbidden-value text scan, GIF duration/width/size).
+
+### Changed
+
+- `make teaser` now boots a disposable OMD site, runs four demo services
+  through Naemon with check_cep, records the UIs with Playwright and assembles
+  the GIF with ffmpeg. It needs Podman able to run a privileged systemd
+  container and ffmpeg. `docs/teaser.gif` is replaced only after all gates pass.
+
+### Removed
+
+- The spec-006 teaser assets (`scripts/teaser/teaser-pass.test.ts`,
+  `teaser-fail.test.ts`, `playwright.config.ts`, `record-report.js`).
+
+---
+
 ## 0.26.2 — Unreleased — Demo test fix
 
 ### Fixed

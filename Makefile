@@ -1,4 +1,4 @@
-.PHONY: help check-versions image test-image image-ai test-image-ai test-local test-all test-clean teaser package-lock _copy-skills
+.PHONY: help check-versions image test-image image-ai test-image-ai test-local test-all test-clean teaser teaser-site-image package-lock _copy-skills
 
 # Single source of the Playwright version and base digest (spec 024).
 include src/container/versions.env
@@ -24,7 +24,8 @@ help:
 	@echo "  test-local                        Run tests without external services (fast)"
 	@echo "  test-all                          Run full suite (requires podman-compose stack)"
 	@echo "  test-clean                        Tear down the podman-compose stack"
-	@echo "  teaser                            Generate docs/teaser.gif from a real test run"
+	@echo "  teaser-site-image                 Build the disposable demo monitoring site image (one-time)"
+	@echo "  teaser                            Generate docs/teaser.gif from a disposable demo monitoring site"
 	@echo "  package-lock                      Regenerate src/container/package-lock.json from package.json"
 	@echo ""
 	@echo "Release $(CEP_VERSION), Playwright $(PLAYWRIGHT_VERSION) (src/container/versions.env; upgrade procedure in RELEASING.md)"
@@ -79,7 +80,10 @@ test-all: test-image
 test-clean:
 	podman-compose -f tests/compose/docker-compose.yml down
 
-teaser: test-image
+teaser-site-image:
+	podman build -t localhost/check_cep-teaser-site:latest -f scripts/teaser/site/Containerfile scripts/teaser/site/
+
+teaser: test-image teaser-site-image
 	bash scripts/generate-teaser.sh
 
 package-lock:

@@ -1,6 +1,6 @@
 # check_cep Tutorial
 
-![check_cep: passing login test with vision highlights, Playwright report, failing test showing invalid credentials, and error details](docs/teaser.gif)
+![check_cep teaser: Thruk lists end-to-end test services of websites, one goes CRITICAL; zoom into it shows its Playwright test script and the browser run failing with "Invalid credentials"; later the service is OK again, so its History link opens the run history, where the CRITICAL run's Report link opens the Playwright report with the error and the screenshot of the broken page](docs/teaser.gif)
 
 This tutorial walks you through building the container image, writing your first
 Playwright test, and running it with `check_cep`.
