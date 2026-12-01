@@ -9,9 +9,16 @@ From 0.23.0 on, each release has a versioned heading
 
 ---
 
-## 0.27.0 — Unreleased — Monitoring teaser (spec 027)
+## 0.26.2 — Unreleased — Demo test fix, monitoring teaser (spec 027)
 
-### Added
+### Fixed
+
+- Demo test `omd-demo/…/DEMOHOST/DEMOSERVICE/bla/blub/consol.test.ts` failed
+  intermittently: it read the page text with a one-shot `page.evaluate()`
+  right after a click that starts a navigation, so it often saw the old page.
+  It now uses the retrying `expect(page.locator('body')).toContainText('Coshsh')`.
+
+### Added (teaser only, no product or image change)
 
 - New README teaser (`docs/teaser.gif`): four scenes recorded from real software —
   Thruk lists E2E services and one goes CRITICAL, zoom into its Playwright test
@@ -33,17 +40,6 @@ From 0.23.0 on, each release has a versioned heading
 
 - The spec-006 teaser assets (`scripts/teaser/teaser-pass.test.ts`,
   `teaser-fail.test.ts`, `playwright.config.ts`, `record-report.js`).
-
----
-
-## 0.26.2 — Unreleased — Demo test fix
-
-### Fixed
-
-- Demo test `omd-demo/…/DEMOHOST/DEMOSERVICE/bla/blub/consol.test.ts` failed
-  intermittently: it read the page text with a one-shot `page.evaluate()`
-  right after a click that starts a navigation, so it often saw the old page.
-  It now uses the retrying `expect(page.locator('body')).toContainText('Coshsh')`.
 
 ---
 
