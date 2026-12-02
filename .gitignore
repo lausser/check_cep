@@ -240,3 +240,6 @@ Thumbs.db
 
 # Local agent tooling, not product source
 .grok/
+
+# Spec 028 — error switches of the demo portal are never committed
+demo-portal/portal/*.error

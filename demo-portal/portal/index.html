@@ -1,0 +1,131 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Acme Procurement</title>
+  <!-- no favicon request outside this folder -->
+  <link rel="icon" href="data:,">
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <header>
+    <div class="brand">Acme <span>Procurement</span></div>
+    <nav id="nav" hidden>
+      <a href="#/catalog" data-t="navCatalog"></a>
+      <a href="#/basket"><span data-t="navBasket"></span> <span class="count" data-testid="basket-count">0</span></a>
+      <a href="#/order" data-t="navOrder"></a>
+    </nav>
+    <div class="tools">
+      <span id="user-box" hidden>
+        <span id="user-name"></span>
+        <button type="button" id="sign-out" class="quiet" data-t="signOut"></button>
+      </span>
+      <span class="lang" role="group" data-t-label="language">
+        <button type="button" data-lang="de">DE</button><button type="button" data-lang="en">EN</button>
+      </span>
+    </div>
+  </header>
+
+  <main>
+    <section id="view-login" hidden>
+      <form id="login-form" class="card narrow" novalidate>
+        <h1 data-t="loginTitle"></h1>
+        <p class="hint" data-t="loginHint"></p>
+        <label for="user" data-t="userName"></label>
+        <input id="user" type="text" autocomplete="off">
+        <label for="password" data-t="password"></label>
+        <input id="password" type="password" autocomplete="off">
+        <p id="login-message" class="message error" role="alert" hidden></p>
+        <p id="locked-message" class="message error" role="alert" data-testid="locked" data-t="locked" hidden></p>
+        <button type="submit" data-t="signIn"></button>
+      </form>
+    </section>
+
+    <section id="view-catalog" hidden>
+      <h1 data-t="navCatalog"></h1>
+      <div class="bar">
+        <label for="search" data-t="search"></label>
+        <input id="search" type="search" autocomplete="off">
+        <span id="result-count" role="status"></span>
+      </div>
+      <p id="catalog-message" class="message info" role="status" hidden></p>
+      <table>
+        <thead><tr><th data-t="colItem"></th><th data-t="colStock"></th><th class="num" data-t="colPrice"></th><th></th></tr></thead>
+        <tbody id="catalog-rows"></tbody>
+      </table>
+    </section>
+
+    <section id="view-basket" hidden>
+      <h1 data-t="navBasket"></h1>
+      <p id="basket-message" class="message error" role="alert" hidden></p>
+      <p id="basket-empty" class="hint" data-t="basketEmpty" hidden></p>
+      <table id="basket-table">
+        <thead><tr><th data-t="colItem"></th><th class="num" data-t="colPrice"></th><th data-t="colQty"></th><th class="num" data-t="colLine"></th><th></th></tr></thead>
+        <tbody id="basket-rows"></tbody>
+        <tfoot><tr><th colspan="3" data-t="total"></th><td class="num" id="basket-total"></td><td></td></tr></tfoot>
+      </table>
+      <p><a class="button" href="#/order" data-t="toOrder"></a></p>
+    </section>
+
+    <section id="view-order" hidden>
+      <h1 data-t="orderTitle"></h1>
+      <form id="order-form" novalidate>
+        <div class="card">
+          <h2 data-t="review"></h2>
+          <p id="order-empty" class="hint" data-t="basketEmpty" hidden></p>
+          <table id="order-table">
+            <thead><tr><th data-t="colItem"></th><th class="num" data-t="colQty"></th><th class="num" data-t="colLine"></th></tr></thead>
+            <tbody id="order-rows"></tbody>
+            <tfoot><tr><th colspan="2" data-t="total"></th><td class="num" id="order-total"></td></tr></tfoot>
+          </table>
+        </div>
+        <div class="card">
+          <label for="cost-centre" data-t="costCentre"></label>
+          <input id="cost-centre" type="text" inputmode="numeric" autocomplete="off" aria-describedby="cost-message">
+          <p id="cost-message" class="message error" role="alert" hidden></p>
+        </div>
+        <div class="card">
+          <h2 data-t="pointTitle"></h2>
+          <p><span data-t="pointChosen"></span> <strong data-testid="delivery-point"></strong></p>
+          <canvas id="plan" width="900" height="480" data-t-label="plan"></canvas>
+          <p id="point-message" class="message error" role="alert" hidden></p>
+        </div>
+        <p id="order-message" class="message error" role="alert" hidden></p>
+        <button type="submit" data-t="submitOrder"></button>
+      </form>
+    </section>
+
+    <section id="view-confirmation" hidden>
+      <h1 data-t="confirmTitle"></h1>
+      <div class="card">
+        <dl>
+          <dt data-t="reference"></dt><dd data-testid="reference"></dd>
+          <dt data-t="status"></dt><dd><span class="badge" data-testid="status"></span></dd>
+          <dt data-t="submitted"></dt><dd id="confirm-date"></dd>
+          <dt data-t="costCentreShort"></dt><dd id="confirm-cost"></dd>
+          <dt data-t="pointTitle"></dt><dd id="confirm-point"></dd>
+        </dl>
+        <table>
+          <thead><tr><th data-t="colItem"></th><th class="num" data-t="colQty"></th><th class="num" data-t="colLine"></th></tr></thead>
+          <tbody id="confirm-rows"></tbody>
+          <tfoot><tr><th colspan="2" data-t="total"></th><td class="num" id="confirm-total"></td></tr></tfoot>
+        </table>
+      </div>
+    </section>
+
+    <section id="view-not-found" hidden>
+      <div class="card narrow lost">
+        <p class="code">404</p>
+        <h1 data-testid="not-found" data-t="notFoundTitle"></h1>
+        <p data-t="notFoundText"></p>
+        <p><a class="button" id="back-link" href="#/login" data-t="back"></a></p>
+      </div>
+    </section>
+  </main>
+
+  <footer data-t="footer"></footer>
+  <script src="i18n.js"></script>
+  <script src="app.js"></script>
+</body>
+</html>

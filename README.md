@@ -252,6 +252,11 @@ define command {
 }
 ```
 
+### Need something to test?
+
+[demo-portal/](demo-portal/README.md) is a self-contained demo web application
+(login, basket, canvas, switchable errors) that runs from a folder.
+
 ### Don't want to write the test yourself?
 
 The `ai` image includes an **AI-assisted authoring** workflow: a

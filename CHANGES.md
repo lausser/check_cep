@@ -9,6 +9,20 @@ From 0.23.0 on, each release has a versioned heading
 
 ---
 
+## Spec 028 — Demo Web Application
+
+### Added
+
+- `demo-portal/`: a self-contained demo web application (no server, no build) to
+  show what check_cep can do: login, session basket, German/English, a canvas
+  floor plan for image recognition, and errors switched by `*.error` files or
+  `?rare404`. With a short smoke check, its reference images and documentation
+  for file://, podman, Kubernetes and an example service.
+
+No plugin, image or interface change.
+
+---
+
 ## 0.26.2 — Unreleased — Demo test fix, monitoring teaser (spec 027)
 
 ### Fixed
