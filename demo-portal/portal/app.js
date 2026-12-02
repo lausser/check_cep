@@ -216,6 +216,7 @@ $('sign-out').addEventListener('click', () => {
 function buildCatalog() {
   $('catalog-rows').append(...CATALOG.map((item) => {
     const add = h('button', { type: 'button', 'data-t': 'add', 'data-t-label': 'add', 'data-label-item': item.id });
+    add.disabled = item.stock === 'out';
     add.addEventListener('click', () => addToBasket(item.id));
     return h('tr', { 'data-row': item.id },
       h('td', {}, h('span', { 'data-name': item.id }), h('small', { 'data-desc': item.id })),

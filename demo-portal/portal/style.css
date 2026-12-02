@@ -31,6 +31,7 @@ td input { width: 70px; text-align: right; }
 .bar input { width: 280px; }
 button, .button { display: inline-block; padding: 8px 16px; border: 1px solid #1a5fa3; border-radius: 3px; background: #1a5fa3; color: #fff; font: inherit; text-decoration: none; cursor: pointer; }
 button:hover, .button:hover { background: #144b82; }
+button:disabled { background: #e3e8ee; border-color: #8292a4; color: #5b6875; cursor: not-allowed; }
 button.quiet { background: transparent; color: inherit; border-color: currentColor; padding: 4px 10px; }
 td button { padding: 4px 12px; }
 .narrow button[type="submit"] { width: 100%; margin-top: 16px; }
