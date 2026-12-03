@@ -19,7 +19,9 @@ Also contains everything of the never-released 0.26.2 (spec 027 teaser, two fixe
   show what check_cep can do: login, session basket, German/English, a canvas
   floor plan for image recognition, and errors switched by `*.error` files or
   `?rare404`. With a short smoke check, its reference images and documentation
-  for file://, podman, Kubernetes and an example service.
+  for file://, podman, Kubernetes and an example service. Styled in charcoal and
+  yellow with the bundled font Source Sans 3 (SIL Open Font License,
+  `portal/fonts/LICENSE.md`).
 - A hosted copy at <https://lausser.github.io/check_cep/demo_webapp/index.html>,
   published by `.github/workflows/pages.yml` (one-time setting: Settings → Pages
   → Source: GitHub Actions). There, an open GitHub issue titled

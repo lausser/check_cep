@@ -386,9 +386,9 @@ function drawSymbol(ctx, { shape, colour }, x, y) {
 
 function drawPlan() {
   const ctx = $('plan').getContext('2d');
-  ctx.fillStyle = '#e3e8ee';
+  ctx.fillStyle = '#f3f3f3';
   ctx.fillRect(0, 0, 900, 480);
-  ctx.strokeStyle = '#8292a4';
+  ctx.strokeStyle = '#4a4a4a';
   ctx.lineWidth = 4;
   ctx.strokeRect(10, 10, 880, 460);
   ctx.beginPath(); // walls with door gaps
@@ -405,7 +405,7 @@ function drawPlan() {
     ctx.fillRect(x - TILE / 2, y - TILE / 2, TILE, TILE);
     drawSymbol(ctx, pointOf(id).symbol, x, y);
     if (id === chosen) { // in the tile margin, outside the 110 px reference image
-      ctx.strokeStyle = '#16324f';
+      ctx.strokeStyle = '#1f1f1f';
       ctx.lineWidth = 6;
       ctx.strokeRect(x - 67, y - 67, 134, 134);
     }

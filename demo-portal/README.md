@@ -6,7 +6,7 @@ in German and English. No backend, no build; a local copy needs no network.
 
 | Folder | Content |
 |---|---|
-| `portal/` | the application; this folder alone is the demo |
+| `portal/` | the application; this folder alone is the demo (with the font Source Sans 3 in `portal/fonts/`, SIL Open Font License) |
 | `check/` | a short smoke check, its reference images and the script that captures them |
 
 **Demo account:** user `mmuster`, password `demo`. Both are public and protect nothing.
