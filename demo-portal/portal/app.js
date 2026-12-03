@@ -120,8 +120,8 @@ function probe(name) {
   });
 }
 
-// Hosted copy (GitHub Pages): an error is on while an open issue has a line
-// that is exactly its name. Anywhere else: the error file NAME.error.
+// Hosted copy (GitHub Pages): an error is on while an open issue has its name
+// as title or as a line of its description. Anywhere else: NAME.error.
 const ISSUES = 'https://api.github.com/repos/lausser/check_cep/issues?state=open&per_page=100';
 
 async function errorOn(name) {
@@ -131,8 +131,9 @@ async function errorOn(name) {
     if (!answer.ok) return false;
     const issues = await answer.json();
     if (!Array.isArray(issues)) return false;
-    return issues.some((issue) => issue && !issue.pull_request && typeof issue.body === 'string'
-      && issue.body.split(/\r?\n/).some((line) => line.trim() === name));
+    const names = (issue) => [issue.title, ...(typeof issue.body === 'string' ? issue.body.split(/\r?\n/) : [])];
+    return issues.some((issue) => issue && !issue.pull_request
+      && names(issue).some((line) => typeof line === 'string' && line.trim() === name));
   } catch {
     return false;
   }

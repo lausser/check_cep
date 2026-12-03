@@ -17,7 +17,7 @@ in German and English. No backend, no build; a local copy needs no network.
 `portal/` on every change in `main`. Errors are switched there by GitHub issues
 instead of files: an **open issue** in
 [lausser/check_cep](https://github.com/lausser/check_cep/issues) whose
-description has a line that is exactly
+title is exactly, or whose description has a line that is exactly
 
 ```
 account_locked
@@ -29,8 +29,8 @@ or
 checkout_page_404
 ```
 
-(one word per line, nothing else on that line) switches that error on until the
-issue is closed. Good to know:
+(nothing else in the title or on that line; surrounding spaces do not matter)
+switches that error on until the issue is closed. Good to know:
 
 - It takes up to two minutes until opening or closing the issue has an effect.
 - The switch is shared: an open issue breaks the hosted portal for everybody.
