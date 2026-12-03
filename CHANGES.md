@@ -18,6 +18,16 @@ From 0.23.0 on, each release has a versioned heading
   floor plan for image recognition, and errors switched by `*.error` files or
   `?rare404`. With a short smoke check, its reference images and documentation
   for file://, podman, Kubernetes and an example service.
+- A hosted copy at <https://lausser.github.io/check_cep/demo_webapp/index.html>,
+  published by `.github/workflows/pages.yml` (one-time setting: Settings → Pages
+  → Source: GitHub Actions). There, an open GitHub issue with a line
+  `account_locked` or `checkout_page_404` switches that error on.
+- `DEMOHOST/DEMOPORTAL` in `omd-demo/.../cep-demo.cfg` checks the hosted copy;
+  `setup-omd-site.sh` copies the smoke check to
+  `$OMD_ROOT/etc/check_cep/demo-portal/check/`. Before running the setup on a
+  site in use: files of the same name there and `cep-demo.cfg` are overwritten;
+  remove or rename an own `DEMOHOST/DEMOPORTAL` or a second `cep_execute`
+  command.
 
 No plugin, image or interface change.
 

@@ -255,7 +255,9 @@ define command {
 ### Need something to test?
 
 [demo-portal/](demo-portal/README.md) is a self-contained demo web application
-(login, basket, canvas, switchable errors) that runs from a folder.
+(login, basket, canvas, switchable errors) that runs from a folder. A hosted copy
+is at <https://lausser.github.io/check_cep/demo_webapp/index.html>; the demo
+site's `DEMOHOST/DEMOPORTAL` service checks it.
 
 ### Don't want to write the test yourself?
 

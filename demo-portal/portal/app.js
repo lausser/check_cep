@@ -1,4 +1,4 @@
-// Acme Procurement: state, router, views, floor plan, error probe.
+// Acme Procurement: state, router, views, floor plan, error switch.
 
 // --------------------------------------------------------------- storage
 
@@ -120,6 +120,24 @@ function probe(name) {
   });
 }
 
+// Hosted copy (GitHub Pages): an error is on while an open issue has a line
+// that is exactly its name. Anywhere else: the error file NAME.error.
+const ISSUES = 'https://api.github.com/repos/lausser/check_cep/issues?state=open&per_page=100';
+
+async function errorOn(name) {
+  if (location.hostname !== 'lausser.github.io') return probe(`${name}.error`);
+  try {
+    const answer = await fetch(ISSUES, { cache: 'no-store', signal: AbortSignal.timeout(3000) });
+    if (!answer.ok) return false;
+    const issues = await answer.json();
+    if (!Array.isArray(issues)) return false;
+    return issues.some((issue) => issue && !issue.pull_request && typeof issue.body === 'string'
+      && issue.body.split(/\r?\n/).some((line) => line.trim() === name));
+  } catch {
+    return false;
+  }
+}
+
 // 1 in N openings of the order form; undefined address part = never
 function rareErrorHit() {
   const value = new URLSearchParams(location.search).get('rare404');
@@ -166,7 +184,7 @@ async function route() {
   if (name === 'confirmation') return requisition() ? openConfirmation() : goTo('catalog');
 
   showView('none'); // nothing is visible until the error is ruled out
-  const broken = await probe('checkout_page_404.error');
+  const broken = await errorOn('checkout_page_404');
   if (mine !== visit) return undefined;
   if (broken || rareErrorHit()) return showView('not-found');
   return openOrder();
@@ -190,7 +208,7 @@ $('login-form').addEventListener('submit', async (event) => {
   signingIn = true;
   const mine = visit;
   const valid = $('user').value === ACCOUNT.user && $('password').value === ACCOUNT.password;
-  const locked = await probe('account_locked.error');
+  const locked = await errorOn('account_locked');
   signingIn = false;
   if (mine !== visit) return;
   $('login-message').hidden = true;

@@ -44,6 +44,7 @@ are never published under a release tag.
 | Version checks, unit tests, image build on every PR and `main` push | `.github/workflows/image.yml`, job `test` (read-only) |
 | Image push to `ghcr.io/lausser/check_cep`, floating tags, GitHub Release | workflow jobs `gate` + `publish`, only for tags matching `^(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)(-rc\.(0|[1-9][0-9]*))?$` |
 | Make the package public (first publish only), acceptance checks | maintainer |
+| Publish the demo portal (`demo-portal/portal/`) to `https://lausser.github.io/check_cep/demo_webapp/` on `main` pushes that change it | `.github/workflows/pages.yml`; once: Settings → Pages → Source: GitHub Actions (maintainer) |
 
 ## Release procedure
 

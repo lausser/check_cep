@@ -193,6 +193,17 @@ else
     echo "  [ok] demo config     -> copied omd-demo/etc/ to $OMD_ROOT/etc/"
 fi
 
+# Smoke check of the demo portal, used by the DEMOPORTAL service (spec 028).
+# Files of the same name are overwritten, as for omd-demo/.
+PORTAL_CHECK_SRC="$REPO_DIR/demo-portal/check"
+if [[ ! -d "$PORTAL_CHECK_SRC" ]]; then
+    echo "ERROR: $PORTAL_CHECK_SRC not found. The demo-portal/check/ folder is missing from the repository." >&2
+    exit 1
+fi
+mkdir -p "$OMD_ROOT/etc/check_cep/demo-portal/check"
+cp -r "$PORTAL_CHECK_SRC/." "$OMD_ROOT/etc/check_cep/demo-portal/check/"
+echo "  [ok] demo portal check -> $OMD_ROOT/etc/check_cep/demo-portal/check"
+
 # ---------------------------------------------------------------------------
 # 4. Container build context  ($OMD_ROOT/etc/check_cep/container/)
 #    Contains everything needed to build the check_cep container image.
@@ -248,6 +259,9 @@ Done. Next steps:
   A demo test (DEMOHOST/DEMOSERVICE) and Naemon config were deployed from omd-demo/:
     $OMD_ROOT/etc/check_cep/tests/DEMOHOST/DEMOSERVICE/
     $OMD_ROOT/etc/naemon/conf.d/consol/cep/custom/cep-demo.cfg
+  DEMOHOST/DEMOPORTAL checks the hosted demo portal with the smoke check in:
+    $OMD_ROOT/etc/check_cep/demo-portal/check/
+  Files of the same name in these places were overwritten by this setup.
 
   Place your Playwright tests under:
     $OMD_ROOT/etc/check_cep/tests/<hostname>/<service>/

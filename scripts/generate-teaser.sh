@@ -203,7 +203,7 @@ podman run -d --name "$CTR" --privileged --systemd=always --hostname cep-demo \
 log "provisioning site $SITE"
 podman exec "$CTR" mkdir /tmp/repo
 tar -c --exclude=node_modules --exclude=__pycache__ -C "$REPO" \
-    setup-omd-site.sh VERSION src omd-demo scripts/teaser/site \
+    setup-omd-site.sh VERSION src omd-demo demo-portal/check scripts/teaser/site \
     | podman exec -i "$CTR" tar -x --no-same-owner -C /tmp/repo \
     || err "cannot copy the repository into the site"
 podman exec "$CTR" bash /tmp/repo/scripts/teaser/site/provision.sh >&2 \

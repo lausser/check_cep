@@ -2,7 +2,7 @@
 # provision.sh — runs as root INSIDE the disposable teaser site container
 # (spec 027, called by scripts/generate-teaser.sh via `podman exec`).
 # Expects the repository subset at /tmp/repo (setup-omd-site.sh, VERSION, src,
-# omd-demo, scripts/teaser/site). Creates and starts the OMD site "demo" with
+# omd-demo, demo-portal/check, scripts/teaser/site). Creates and starts the OMD site "demo" with
 # the four demo services and the demo web server.
 set -euo pipefail
 
