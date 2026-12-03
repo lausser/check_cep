@@ -11,6 +11,8 @@ From 0.23.0 on, each release has a versioned heading
 
 ## Spec 028 — Demo Web Application
 
+Also contains everything of the never-released 0.26.2 (spec 027 teaser, two fixes).
+
 ### Added
 
 - `demo-portal/`: a self-contained demo web application (no server, no build) to
@@ -30,12 +32,6 @@ From 0.23.0 on, each release has a versioned heading
   remove or rename an own `DEMOHOST/DEMOPORTAL` or a second `cep_execute`
   command.
 
-No plugin, image or interface change.
-
----
-
-## 0.26.2 — Unreleased — Demo test fix, one Playwright worker, monitoring teaser (spec 027)
-
 ### Fixed
 
 - Playwright now always runs with `--workers=1` (`src/container/image/run.py`).
@@ -44,13 +40,12 @@ No plugin, image or interface change.
   parallel inside that limit, which caused timeouts and step timings that
   measured CPU contention. The command line overrides `workers` in a test's own
   Playwright config; tests in one file ran one after another before and still do.
-
 - Demo test `omd-demo/…/DEMOHOST/DEMOSERVICE/bla/blub/consol.test.ts` failed
   intermittently: it read the page text with a one-shot `page.evaluate()`
   right after a click that starts a navigation, so it often saw the old page.
   It now uses the retrying `expect(page.locator('body')).toContainText('Coshsh')`.
 
-### Added (teaser only, no product or image change)
+### Monitoring teaser (spec 027; no product or image change)
 
 - New README teaser (`docs/teaser.gif`): four scenes recorded from real software —
   Thruk lists E2E services and one goes CRITICAL, zoom into its Playwright test
@@ -60,17 +55,11 @@ No plugin, image or interface change.
   (OMD + nested Podman, `scripts/teaser/site/`).
 - `scripts/teaser/check_teaser.py`: gates for the teaser (test-script glimpse,
   forbidden-value text scan, GIF duration/width/size).
-
-### Changed
-
 - `make teaser` now boots a disposable OMD site, runs four demo services
   through Naemon with check_cep, records the UIs with Playwright and assembles
   the GIF with ffmpeg. It needs Podman able to run a privileged systemd
   container and ffmpeg. `docs/teaser.gif` is replaced only after all gates pass.
-
-### Removed
-
-- The spec-006 teaser assets (`scripts/teaser/teaser-pass.test.ts`,
+- Removed the spec-006 teaser assets (`scripts/teaser/teaser-pass.test.ts`,
   `teaser-fail.test.ts`, `playwright.config.ts`, `record-report.js`).
 
 ---
