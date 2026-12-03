@@ -392,6 +392,27 @@ def test_playwright_argv_handles_spaces(tmp_path, monkeypatch):
     assert kw["cwd"] == str(workdir)
 
 
+@pytest.mark.parametrize("with_config", [True, False])
+def test_playwright_runs_one_worker(tmp_path, monkeypatch, with_config):
+    # Playwright's default is half of os.cpus(), which in a container counts
+    # the host's CPUs, not the --cpus limit: one browser at a time instead.
+    config = tmp_path / "playwright.config.ts"
+    if with_config:
+        config.write_text("export default { workers: 4 }")
+    calls = []
+
+    class Proc:
+        returncode, stdout, stderr = 0, b"", b""
+
+    monkeypatch.setattr(run.subprocess, "run", lambda cmd, **kw: calls.append(cmd) or Proc())
+    monkeypatch.delenv("CEP_SLOW_MO", raising=False)
+    run.run_playwright(str(tmp_path), str(tmp_path), 30,
+                       config_path=str(config) if with_config else None, project_root=with_config)
+    cmd = calls[0]
+    assert cmd.index("--workers=1") > cmd.index("test")
+    assert [a for a in cmd if a.startswith(("--workers", "-j"))] == ["--workers=1"]
+
+
 def test_playwright_spectate_wrapper_next_to_config(tmp_path, monkeypatch):
     (tmp_path / "playwright.config.ts").write_text("export default {}")
     calls = []

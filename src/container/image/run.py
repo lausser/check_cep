@@ -400,7 +400,11 @@ def run_playwright(workdir: str, results_path: str, timeout_sec: int,
     # Wrap with coreutils timeout (PWTIMEOUT + 10s buffer). An argv list,
     # never a shell: workdirs and config paths come from layer content.
     # npx walks up from the test tree to ~/node_modules.
+    # --workers=1: Playwright's default is half of os.cpus(), which counts the
+    # host's CPUs, not the container's --cpus limit; a check runs one browser
+    # at a time so step timings measure the application. Overrides the config.
     cmd = ["timeout", str(timeout_sec + 10), "npx", "playwright", "test",
+           "--workers=1",
            "--output", os.path.join(results_path, "test-results"),
            "--reporter=line,html,json"]
     if headed:

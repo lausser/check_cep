@@ -34,9 +34,16 @@ No plugin, image or interface change.
 
 ---
 
-## 0.26.2 — Unreleased — Demo test fix, monitoring teaser (spec 027)
+## 0.26.2 — Unreleased — Demo test fix, one Playwright worker, monitoring teaser (spec 027)
 
 ### Fixed
+
+- Playwright now always runs with `--workers=1` (`src/container/image/run.py`).
+  Its default, half of `os.cpus()`, counts the host's CPUs, not the container's
+  2-CPU limit: a test folder with several spec files ran many browsers in
+  parallel inside that limit, which caused timeouts and step timings that
+  measured CPU contention. The command line overrides `workers` in a test's own
+  Playwright config; tests in one file ran one after another before and still do.
 
 - Demo test `omd-demo/…/DEMOHOST/DEMOSERVICE/bla/blub/consol.test.ts` failed
   intermittently: it read the page text with a one-shot `page.evaluate()`
