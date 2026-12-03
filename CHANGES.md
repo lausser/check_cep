@@ -9,7 +9,7 @@ From 0.23.0 on, each release has a versioned heading
 
 ---
 
-## Spec 028 — Demo Web Application
+## 0.28.0 — 2026-12-03 — Spec 028 — Demo Web Application
 
 Also contains everything of the never-released 0.26.2 (spec 027 teaser, two fixes).
 

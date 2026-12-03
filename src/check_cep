@@ -27,7 +27,7 @@ from logging.handlers import RotatingFileHandler
 from typing import Any, Dict, List, NamedTuple, Optional, Protocol, Tuple
 
 # stamped by scripts/release.py from VERSION — do not edit
-CEP_VERSION = "0.26.1"
+CEP_VERSION = "0.28.0"
 
 logger = logging.getLogger("check_cep")
 
