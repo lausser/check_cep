@@ -345,6 +345,7 @@ _CONFIG_DEFAULTS = dict(
     vnc=False,
     browser="chromium",
     report_url=None,
+    history_url=None,
     href_target="_blank",
     registry_username=None,
     registry_password=None,
