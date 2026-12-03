@@ -280,6 +280,7 @@ jobs:
       - name: GitHub Release
         env:
           PRERELEASE: ${{ needs.gate.outputs.prerelease }}
+          ALIASES: ${{ steps.meta.outputs.aliases }}
         run: |
           set -euo pipefail
           if gh release view "$TAG" >/dev/null 2>&1; then
@@ -289,5 +290,12 @@ jobs:
           python3 scripts/release.py notes "$TAG" > "$RUNNER_TEMP/notes.md"
           flags=()
           if [ "$PRERELEASE" = true ]; then flags+=(--prerelease); fi
+          # GitHub marks the newest-created release "Latest"; only the release
+          # that also gets the image tag "latest" may take that place, so a
+          # late tag push of an older version cannot.
+          case " $ALIASES " in
+            *" latest "*) flags+=(--latest) ;;
+            *) flags+=(--latest=false) ;;
+          esac
           gh release create "$TAG" --verify-tag --title "check_cep $TAG" \
             --notes-file "$RUNNER_TEMP/notes.md" "${flags[@]}"
