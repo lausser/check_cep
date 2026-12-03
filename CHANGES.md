@@ -46,6 +46,9 @@ Also contains everything of the never-released 0.26.2 (spec 027 teaser, two fixe
   intermittently: it read the page text with a one-shot `page.evaluate()`
   right after a click that starts a navigation, so it often saw the old page.
   It now uses the retrying `expect(page.locator('body')).toContainText('Coshsh')`.
+- Integration tests: the S3 test stack (`tests/compose/`) runs SeaweedFS
+  instead of MinIO, which no longer publishes images; eight tests passed
+  `RunConfig` without the `history_url` field added in spec 026.
 
 ### Monitoring teaser (spec 027; no product or image change)
 

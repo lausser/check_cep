@@ -4,7 +4,7 @@ Provides:
   - PLAYWRIGHT_CONFIG constant (written at runtime alongside each .test.ts)
   - write_playwright_config fixture (callable)
   - cep_image session fixture (build or reuse via CEP_IMAGE env var)
-  - compose_stack session fixture (MinIO + Loki via podman-compose)
+  - compose_stack session fixture (S3 via SeaweedFS + Loki via podman-compose)
   - pytest_sessionstart hook: cleans sub-UID garbage from prior runs
 """
 import glob
@@ -87,7 +87,6 @@ export default defineConfig({
 _REPO_ROOT = Path(__file__).parent.parent
 _CONTAINER_DIR = _REPO_ROOT / "src" / "container"
 _COMPOSE_FILE = _REPO_ROOT / "tests" / "compose" / "docker-compose.yml"
-_MINIO_HEALTH = "http://localhost:9000/minio/health/live"
 _LOKI_HEALTH = "http://localhost:3100/ready"
 
 
@@ -173,7 +172,7 @@ def _wait_for_url(url: str, timeout: int = 30) -> None:
 
 @pytest.fixture(scope="session")
 def compose_stack():
-    """Start MinIO + Loki via podman-compose; yield boto3 s3 client; teardown.
+    """Start S3 (SeaweedFS) + Loki via podman-compose; yield boto3 s3 client; teardown.
 
     Skipped entirely when SKIP_INTEGRATION=1.
     """
@@ -186,7 +185,6 @@ def compose_stack():
     )
 
     try:
-        _wait_for_url(_MINIO_HEALTH, timeout=30)
         _wait_for_url(_LOKI_HEALTH, timeout=30)
 
         if not _BOTO3_AVAILABLE:
@@ -199,6 +197,17 @@ def compose_stack():
             aws_secret_access_key="minioadmin",
             region_name="us-east-1",
         )
+        # SeaweedFS answers /healthz before its S3 layer serves requests:
+        # wait for a real S3 call instead.
+        deadline = time.time() + 60
+        while True:
+            try:
+                s3.list_buckets()
+                break
+            except Exception:
+                if time.time() > deadline:
+                    raise
+                time.sleep(1)
         for bucket in ("cep-tests", "cep-reports"):
             try:
                 s3.create_bucket(Bucket=bucket)

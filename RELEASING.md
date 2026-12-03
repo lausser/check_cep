@@ -74,12 +74,8 @@ publishing `0.23.2` after `0.24.0` moves `0.23` but not `latest`.
 
 1. `main` is clean and contains everything for the release.
 2. `make test-all` passes; any failure must already be in the recorded
-   baseline of the previous release. Known gap since 0.28.0: the S3 and Loki
-   tests (`tests/compose/`) cannot run, because MinIO no longer publishes
-   images (quay.io and Docker Hub refuse every tag); they error at
-   `podman-compose up` (25 errors in `test_s3_source.py`, `test_modes.py::test_s3`
-   and `test_loki.py`). Until the test stack gets another S3 server, accept
-   exactly these errors; everything else must pass (`make test-local` runs it).
+   baseline of the previous release (currently none). The S3 tests run
+   against SeaweedFS (`tests/compose/`), since MinIO no longer publishes images.
 3. `python3 scripts/release.py prepare X.Y.Z`.
 4. `git push origin main`
 5. Wait for the `main` workflow run of the release commit to succeed:

@@ -279,7 +279,7 @@ def run_check_cep_s3(
     proc_timeout=180,
     cleanup_paths=None,
 ):
-    """Run check_cep in S3 mode against the MinIO compose service.
+    """Run check_cep in S3 mode against the compose S3 service (SeaweedFS).
 
     Uploads scripts.tgz to cep-tests/{testident}/scripts.tgz,
     then invokes check_cep with --test-source s3 --result-dest s3.
@@ -312,7 +312,7 @@ def run_check_cep_s3(
     with tarfile.open(str(tgz_path), "w:gz") as tar:
         tar.add(str(stage), arcname=".")
 
-    # Upload to MinIO — artifact path: /cep-tests/{testident}/tests.tgz
+    # Upload to the S3 service — artifact path: /cep-tests/{testident}/tests.tgz
     s3_key = f"{testident}/tests.tgz"
     s3_client.upload_file(str(tgz_path), "cep-tests", s3_key)
     test_artifact = f"/cep-tests/{s3_key}"
