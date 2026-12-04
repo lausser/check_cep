@@ -1011,6 +1011,8 @@ and writes results to `$OMD_ROOT/var/tmp/check_cep/webserver01/E2E_Login_Check/`
 | `--shell` | off | Interactive bash shell |
 | `--headed` | off | Headed browser on your desktop (Wayland/X11 auto-detected, debug only) |
 | `--vnc` | off | VNC fallback for headed mode — use with `--headed` on Wayland when vision tests must match headless references (see [VNC Fallback](#vnc-fallback-for-wayland--vision-tests---vnc)) |
+| `--warningx LABEL=RANGE` | — | WARNING when perfdata `LABEL` is outside the Nagios `RANGE`. Repeatable; `LABEL` may be a glob. Evaluated after the container has run. See [Thresholds](#thresholds) |
+| `--criticalx LABEL=RANGE` | — | Same, for CRITICAL |
 
 ### Performance Data
 
@@ -1032,6 +1034,42 @@ Using Playwright's `test.step()` to group actions in your test produces
 additional per-step duration metrics automatically.  See
 [WRITING-TESTS.md](WRITING-TESTS.md#structuring-tests-with-teststep)
 for details.
+
+Tests can add their own values with a stdout line
+`NagiosPerfData: 'label'=<number><unit>`, for example
+`console.log("NagiosPerfData: 'cart_items'=3")`.
+
+### Thresholds
+
+`--warningx LABEL=RANGE` and `--criticalx LABEL=RANGE` set thresholds on
+perfdata. check_cep evaluates them on the host **after the container has
+run**, on the final labels as they appear in the output, so the tests stay
+free of alerting logic and an admin changes limits in the service
+definition without touching a test.
+
+- `RANGE` follows the Nagios plugin guidelines: `10` (alert above 10 or
+  below 0), `10:` (below 10), `~:10` (above 10), `10:20` (outside),
+  `@10:20` (inside). The value is compared in the unit it is printed in
+  (`ms` for steps and `TestDuration`, `s` for `duration`, `B` for memory).
+- `LABEL` is matched case-sensitively and may be a shell-style glob
+  (`'Login*'`). For each label the last matching rule of a kind wins, so
+  put a specific rule after a glob to override it.
+- Matching perfdata gets the ranges as warn/crit fields:
+  `'TestDuration'=1500ms;20000;40000`. Without threshold options the
+  output is unchanged.
+- Thresholds apply only when the tests passed (OK or WARNING). A failed
+  or broken run keeps its own status, CRITICAL or UNKNOWN.
+- A breach raises the status to WARNING or CRITICAL; the summary names the
+  metric and each breach gets a long-output line.
+- A rule that matches no label on a passed run is UNKNOWN, so a typo does
+  not switch alerting off silently. A CRITICAL breach still wins over it.
+- A malformed rule is UNKNOWN before any container starts.
+
+```
+check_cep ... --warningx TestDuration=20000 --criticalx TestDuration=40000 \
+              --criticalx 'Login*=5000'
+OK - test E2E_Login_Check succeeded | 'TestDuration'=1500ms;20000;40000 'LoginPage'=800ms;;5000 ...
+```
 
 ---
 

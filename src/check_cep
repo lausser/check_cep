@@ -10,6 +10,7 @@ from argparse import ArgumentParser, ArgumentTypeError
 import base64
 import binascii
 from dataclasses import asdict, dataclass, field
+import fnmatch
 import io
 import json
 import logging
@@ -182,8 +183,163 @@ def format_perfdata(perfdata_list: List[Dict[str, Any]]) -> str:
         label = pd["label"]
         value = pd["value"]
         unit = pd.get("unit", "")
-        parts.append(f"'{label}'={value}{unit}")
+        item = f"'{label}'={value}{unit}"
+        # warn/crit fields only when a threshold applies (spec 029), so
+        # output without --warningx/--criticalx stays byte-identical.
+        if pd.get("warn") or pd.get("crit"):
+            item += f";{pd.get('warn', '')};{pd.get('crit', '')}"
+        parts.append(item)
     return " ".join(parts)
+
+
+# ---------------------------------------------------------------------------
+# Perfdata thresholds (spec 029): evaluated on the host after the container
+# has finished, never inside the test.
+# ---------------------------------------------------------------------------
+
+_RANGE_NUM = r"[-+]?(?:\d+(?:\.\d*)?|\.\d+)"
+_RANGE_RE = re.compile(rf"^(@)?(?:(~|{_RANGE_NUM})?:)?({_RANGE_NUM})?$")
+
+
+class NagiosRange(NamedTuple):
+    """A threshold range per the Nagios plugin development guidelines.
+
+    `10` = alert outside 0..10, `10:` = below 10, `~:10` = above 10,
+    `10:20` = outside 10..20, `@10:20` = inside 10..20 (inclusive).
+    """
+    text: str
+    start: Optional[float]   # None = -infinity
+    end: Optional[float]     # None = +infinity
+    inside: bool
+
+    def alerts(self, value: float) -> bool:
+        within = ((self.start is None or value >= self.start)
+                  and (self.end is None or value <= self.end))
+        return within if self.inside else not within
+
+
+def parse_nagios_range(text: str) -> NagiosRange:
+    """Parse a Nagios range; ValueError on malformed or empty ranges."""
+    m = _RANGE_RE.match(text.strip())
+    if not text.strip() or not m or (m[2] is None and m[3] is None and ":" not in text):
+        raise ValueError(f"invalid threshold range '{text}'")
+    inside = m[1] == "@"
+    if ":" in text:
+        start = None if m[2] == "~" else float(m[2]) if m[2] else 0.0
+    else:
+        start = 0.0
+    end = float(m[3]) if m[3] is not None else None
+    if start is not None and end is not None and start > end:
+        raise ValueError(f"invalid threshold range '{text}': start > end")
+    return NagiosRange(text.strip(), start, end, inside)
+
+
+class ThresholdRule(NamedTuple):
+    """One --warningx/--criticalx LABEL=RANGE; LABEL may be a shell-style glob."""
+    pattern: str
+    range: NagiosRange
+
+
+def parse_threshold_arg(raw: str, option: str) -> ThresholdRule:
+    """Parse `LABEL=RANGE`. Split at the last `=`; ranges never contain one."""
+    pattern, sep, range_text = raw.rpartition("=")
+    if not sep or not pattern.strip():
+        raise ValueError(f"{option} expects LABEL=RANGE, got '{raw}'")
+    try:
+        rng = parse_nagios_range(range_text)
+    except ValueError as exc:
+        raise ValueError(f"{option} {raw}: {exc}") from None
+    return ThresholdRule(pattern.strip().strip("'\""), rng)
+
+
+class ThresholdResult(NamedTuple):
+    status: str                      # OK, WARNING, CRITICAL or UNKNOWN
+    perfdata: List[Dict[str, Any]]   # copies with warn/crit added
+    breaches: List[str]              # one line per exceeded threshold
+    unmatched: List[str]             # rules that matched no label
+
+
+# CRITICAL outranks UNKNOWN: a real breach must still reach the application
+# owners when another rule is misconfigured at the same time.
+_STATUS_RANK = {"OK": 0, "WARNING": 1, "UNKNOWN": 2, "CRITICAL": 3}
+
+
+def worse_status(a: str, b: str) -> str:
+    """The more severe of two Nagios states (OK < WARNING < UNKNOWN < CRITICAL)."""
+    return a if _STATUS_RANK.get(a, 2) >= _STATUS_RANK.get(b, 2) else b
+
+
+def apply_thresholds(perfdata: List[Dict[str, Any]],
+                     warning: Tuple[ThresholdRule, ...],
+                     critical: Tuple[ThresholdRule, ...]) -> ThresholdResult:
+    """Evaluate thresholds against the final (normalized, unique) labels.
+
+    For each label the last matching rule of each kind wins, so a specific
+    rule placed after a glob overrides it. A rule that matches no label is
+    reported (a typo must not silently switch alerting off).
+    """
+
+    def last_match(rules: Tuple[ThresholdRule, ...], label: str) -> Optional[ThresholdRule]:
+        found = None
+        for rule in rules:
+            if fnmatch.fnmatchcase(label, rule.pattern):
+                found = rule
+        return found
+
+    status = "OK"
+    out: List[Dict[str, Any]] = []
+    breaches: List[str] = []
+    used = set()
+    for pd in perfdata:
+        pd = dict(pd)
+        warn = last_match(warning, pd["label"])
+        crit = last_match(critical, pd["label"])
+        used.update(("w", r.pattern) for r in warning if fnmatch.fnmatchcase(pd["label"], r.pattern))
+        used.update(("c", r.pattern) for r in critical if fnmatch.fnmatchcase(pd["label"], r.pattern))
+        if warn:
+            pd["warn"] = warn.range.text
+        if crit:
+            pd["crit"] = crit.range.text
+        if warn or crit:
+            try:
+                value = float(pd["value"])
+            except (TypeError, ValueError):
+                value = None
+            shown = f"{pd['label']}={pd['value']}{pd.get('unit', '')}"
+            if value is None:
+                status = worse_status(status, "UNKNOWN")
+                breaches.append(f"UNKNOWN - {shown} is not numeric")
+            elif crit and crit.range.alerts(value):
+                status = worse_status(status, "CRITICAL")
+                breaches.append(f"CRITICAL - {shown} (critical range {crit.range.text})")
+            elif warn and warn.range.alerts(value):
+                status = worse_status(status, "WARNING")
+                breaches.append(f"WARNING - {shown} (warning range {warn.range.text})")
+        out.append(pd)
+
+    unmatched = [f"--warningx {r.pattern}" for r in warning if ("w", r.pattern) not in used]
+    unmatched += [f"--criticalx {r.pattern}" for r in critical if ("c", r.pattern) not in used]
+    if unmatched:
+        status = worse_status(status, "UNKNOWN")
+    return ThresholdResult(status, out, breaches, unmatched)
+
+
+def combine_threshold_status(status: str, summary: str,
+                             result: ThresholdResult) -> Tuple[str, str]:
+    """Merge threshold results into the classified run (spec 029).
+
+    Thresholds only apply to a run whose tests passed (OK or WARNING). A
+    failed or broken run keeps its status: the test result always wins, and
+    its perfdata may be incomplete.
+    """
+    if status not in ("OK", "WARNING") or result.status == "OK":
+        return status, summary
+    notes = []
+    if result.breaches:
+        notes.append("; ".join(b.split(" - ", 1)[1] for b in result.breaches))
+    if result.unmatched:
+        notes.append("no perfdata label for " + ", ".join(result.unmatched))
+    return worse_status(status, result.status), f"{summary}, thresholds: {'; '.join(notes)}"
 
 
 # ---------------------------------------------------------------------------
@@ -342,6 +498,10 @@ class RunConfig:
 
     # Naemon state
     current_status: Optional[str]
+
+    # Perfdata thresholds, evaluated after the container run (spec 029)
+    warningx: Tuple["ThresholdRule", ...] = ()
+    criticalx: Tuple["ThresholdRule", ...] = ()
 
 
 @dataclass(frozen=True)
@@ -1955,6 +2115,15 @@ def build_argument_parser() -> ArgumentParser:
                              "(ignored elsewhere, with a warning).")
 
     # Naemon state
+    # Perfdata thresholds (spec 029), evaluated after the container has run
+    parser.add_argument("--warningx", dest="warningx", action="append", default=[],
+                        metavar="LABEL=RANGE",
+                        help="WARNING if perfdata LABEL is outside the Nagios RANGE "
+                             "(repeatable; LABEL may be a glob like 'step*')")
+    parser.add_argument("--criticalx", dest="criticalx", action="append", default=[],
+                        metavar="LABEL=RANGE",
+                        help="CRITICAL if perfdata LABEL is outside the Nagios RANGE "
+                             "(repeatable; LABEL may be a glob like 'step*')")
     parser.add_argument("--current-status", dest="current_status", default=None,
                         help="$SERVICESTATE$/$SERVICESTATETYPE$/...")
 
@@ -1977,6 +2146,14 @@ def main() -> int:
     # bare form is a usage error (exit 3, before any container start).
     try:
         environ = [parse_environ_arg(raw) for raw in args.environ]
+    except ValueError as exc:
+        return nagios_exit("UNKNOWN", str(exc))
+
+    # --warningx/--criticalx LABEL=RANGE (spec 029): a malformed rule is a
+    # usage error, reported before any container starts.
+    try:
+        warningx = tuple(parse_threshold_arg(raw, "--warningx") for raw in args.warningx)
+        criticalx = tuple(parse_threshold_arg(raw, "--criticalx") for raw in args.criticalx)
     except ValueError as exc:
         return nagios_exit("UNKNOWN", str(exc))
 
@@ -2042,6 +2219,8 @@ def main() -> int:
         loki_password=args.loki_password,
         loki_proxy=args.loki_proxy,
         current_status=args.current_status,
+        warningx=warningx,
+        criticalx=criticalx,
     )
 
     # Every secret is masked in all output from here on (spec 023 FR-009/012)
@@ -2354,7 +2533,6 @@ def main() -> int:
     # Normalize and format perfdata
     # ---------------------------------------------------------------------------
     perfdata = ensure_unique_labels(normalize_perfdata_labels(perfdata))
-    perfdata_str = format_perfdata(perfdata)
 
     # ---------------------------------------------------------------------------
     # Exit code determination
@@ -2413,6 +2591,19 @@ def main() -> int:
         podman_error=extract_podman_error(stderr_str),
     )
     status, summary = classify_result(outcome, ctx.servicedescription, os.uname()[1])
+
+    # Perfdata thresholds (spec 029): after the run, on the final labels
+    if ctx.config.warningx or ctx.config.criticalx:
+        thresholds = apply_thresholds(perfdata, ctx.config.warningx, ctx.config.criticalx)
+        perfdata = thresholds.perfdata
+        status, summary = combine_threshold_status(status, summary, thresholds)
+        threshold_lines = thresholds.breaches + [
+            f"UNKNOWN - threshold {u} matched no perfdata label" for u in thresholds.unmatched]
+        if threshold_lines:
+            container_output = "\n".join(threshold_lines) + (
+                "\n" + container_output if container_output else "")
+    perfdata_str = format_perfdata(perfdata)
+
     record_code, record_summary = status_line(status, summary)
     write_final_result(ctx, status, record_code, record_summary)
     exit_code = nagios_exit(status, summary + annotation, perfdata_str, container_output)
