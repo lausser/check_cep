@@ -186,7 +186,7 @@ For any element that can move, re-render, or vary between runs, use the
   `typeByImageOr(...)` — hybrid image-or-DOM interaction with automatic
   fallback.
 
-These are the building blocks the existing suite uses (e.g. the onvista
+These are the building blocks the existing suite uses (e.g. for a
 cookie/consent fallback chain). Reuse them; add a bespoke retry only when no
 sanctioned pattern fits, and explain why.
 

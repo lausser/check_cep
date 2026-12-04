@@ -267,10 +267,11 @@ non-technical user describes the check in a plain-language intent file
 writes a deterministic test — no hand-written code. The deployed check runs
 with no AI at run time.
 
-Build the image once (`make image-ai`, see *Makefile Targets* above), then:
+Build the image once (`make image-ai`, see *Makefile Targets* above), then,
+for example for a portfolio page on a broker's site:
 
 ```bash
-check_cep --host-name onvista --service-description Portfolio \
+check_cep --host-name broker --service-description Portfolio \
           --image localhost/check_cep:ai-latest --probe-location dev --authoring
 ```
 

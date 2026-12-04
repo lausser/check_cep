@@ -1359,7 +1359,7 @@ site-level workspace mounted read-write. The default backend, opencode's free
 case:
 
 ```bash
-check_cep --host-name onvista --service-description Portfolio \
+check_cep --host-name broker --service-description Portfolio \
           --image localhost/check_cep:ai-latest --probe-location dev \
           --authoring
 ```

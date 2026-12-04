@@ -790,8 +790,8 @@ Two additive CLI arguments and conditional mount/env logic:
   `--test-artifact`/S3; `cep_package` refuses to build on a secret found
   outside `.env`.
 - `WRITING-TESTS.md` gained a two-audience "AI-Assisted Test Authoring"
-  chapter; `README.md` a pointer; `etc/check_cep/tests/onvista/KNOWLEDGE.md`
-  seeded as a demo of the per-site knowledge convention.
+  chapter; `README.md` a pointer; a site's `KNOWLEDGE.md` was seeded as a
+  demo of the per-site knowledge convention.
 
 ### Verification
 
