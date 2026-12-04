@@ -1,5 +1,17 @@
 <!--
-Sync Impact Report (2026-11-30, spec 026)
+Sync Impact Report (2026-12-04, spec 029)
+- Version change: 2.4.0 → 2.5.0 (MINOR: principle III gains a second,
+  operator-controlled source of WARNING/CRITICAL)
+- Amended principles:
+  - III. Monitoring Compatibility — "Status classification" admits
+    `--warningx`/`--criticalx` perfdata thresholds, evaluated on the
+    host after the container run, only for passed runs, only raising
+    the status; unmatched rules are UNKNOWN but never mask CRITICAL
+- Templates requiring updates: none
+- Approval: pending (proposed in the spec 029 pull request)
+- Follow-up TODOs: none
+
+Previous report (2026-11-30, spec 026)
 - Version change: 2.3.0 → 2.4.0 (MINOR: principle V gains a named
   exception with mandatory safeguards)
 - Amended principles:
@@ -197,6 +209,15 @@ Playwright cannot load, or an `errors` entry in the Playwright
 report of an otherwise passed run). WARNING is reserved for passed tests whose
 author signalled a warning (protocol code 1, Principle IV); the host
 applies the same visible-stderr rule to the report independently.
+**Operator thresholds** are the one further source of WARNING and
+CRITICAL: `--warningx`/`--criticalx` ranges on perfdata, evaluated by
+the host after the container has ended, never inside a test. They
+apply only to a run whose tests passed (OK or WARNING) and can only
+raise its status; a failed or broken run keeps its own status. A
+breach is a property of the monitored application (it is slow, a
+value is off), so it may page its owners. A rule that matches no
+label is an operator error and UNKNOWN, but never masks a CRITICAL
+breach.
 Every case in which the tests could not
 run properly MUST be UNKNOWN:
 
@@ -426,4 +447,4 @@ proposals MUST verify compliance with the principles above.
 note confirming which principles were considered and how compliance
 was ensured.
 
-**Version**: 2.4.0 | **Ratified**: 2026-03-02 | **Last Amended**: 2026-11-30
+**Version**: 2.5.0 | **Ratified**: 2026-03-02 | **Last Amended**: 2026-12-04

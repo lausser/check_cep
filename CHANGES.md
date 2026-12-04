@@ -9,6 +9,24 @@ From 0.23.0 on, each release has a versioned heading
 
 ---
 
+## Spec 029 — Perfdata Thresholds
+
+### Added
+
+- `--warningx LABEL=RANGE` and `--criticalx LABEL=RANGE` (repeatable): Nagios
+  thresholds on perfdata, evaluated by the host plugin after the container has
+  run, on the final labels. `LABEL` may be a glob; the last matching rule
+  wins. Matching perfdata gets `;warn;crit` fields. Only a passed run (OK or
+  WARNING) is raised to WARNING or CRITICAL by a breach; a failed or broken
+  run keeps its status. A rule that matches no label on a passed run is
+  UNKNOWN, a malformed rule is UNKNOWN before any container starts.
+  Without these options, output and exit codes are unchanged.
+
+### Changed
+
+- Constitution 2.5.0, principle III: threshold breaches set by the operator
+  are a second source of WARNING and CRITICAL.
+
 ## 0.28.0 — 2026-12-03 — Spec 028 — Demo Web Application
 
 Also contains everything of the never-released 0.26.2 (spec 027 teaser, two fixes).
