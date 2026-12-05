@@ -9,7 +9,7 @@ From 0.23.0 on, each release has a versioned heading
 
 ---
 
-## Spec 029 — Perfdata Thresholds
+## 0.29.0 — 2026-12-05 — Spec 029 — Perfdata Thresholds
 
 ### Added
 
