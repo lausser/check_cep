@@ -9,6 +9,48 @@ From 0.23.0 on, each release has a versioned heading
 
 ---
 
+## Spec 029 — Perfdata Thresholds
+
+### Added
+
+- `--warningx LABEL=RANGE` and `--criticalx LABEL=RANGE` (repeatable): a
+  passing run turns WARNING or CRITICAL when a perfdata value lies outside
+  RANGE (Nagios range syntax `10`, `10:`, `~:10`, `10:20`, `@10:20`). LABEL
+  is matched case-sensitively against the printed perfdata labels and may
+  be a shell-style pattern (`'step*'`); for each label and option the last
+  matching rule wins. See README "Thresholds".
+- Items a rule applies to carry the limits in the perfdata fields
+  (`'TestDuration'=45000ms;20000;40000`, `'Login'=6200ms;;5000`), on every
+  run, also failed and broken ones.
+- Every perfdata value with the unit `%` carries min/max `0;100`, on every
+  run, also without threshold options: `'podman_peak_cpu'=37.5%;;;0;100`.
+  This is the one change to the output of existing checks.
+- When a threshold raises the status, the long output starts with one line
+  per breached value, e.g. `CRITICAL - TestDuration=45000ms (critical range
+  40000)`. The first line changes only in the status word;
+  `cep-result.json` records the final status.
+
+### Behaviour
+
+- Thresholds only raise a passed run (OK/WARNING). A failed run stays
+  CRITICAL and a broken run stays UNKNOWN; thresholds never produce UNKNOWN
+  after the container run.
+- A malformed rule (no `=`, empty label, malformed range, start > end) ends
+  the check with UNKNOWN before any container starts, naming the first such
+  rule on the command line (also with `--shell`).
+- A rule whose label matches nothing has no effect.
+- A value that is not a finite number (e.g. `1..2` from an annotation) is
+  evaluated and printed as `0` when a rule applies to it. Without
+  `--warningx`/`--criticalx` the output is unchanged apart from the `%`
+  min/max fields.
+
+### Governance
+
+- Constitution 2.5.0: Principle III allows operator-set thresholds as a
+  source of WARNING/CRITICAL for passed runs.
+
+---
+
 ## 0.28.2 — 2026-12-05 — Keep NOTIFY_SOCKET out of the container
 
 ### Fixed

@@ -1011,6 +1011,8 @@ and writes results to `$OMD_ROOT/var/tmp/check_cep/webserver01/E2E_Login_Check/`
 | `--debug` | off | Verbose logging |
 | `--shell` | off | Interactive bash shell |
 | `--headed` | off | Headed browser on your desktop (Wayland/X11 auto-detected, debug only) |
+| `--warningx LABEL=RANGE` | — | WARNING if a perfdata value breaches RANGE (Nagios range syntax). Repeatable; LABEL may be a pattern; the last matching rule wins. See [Thresholds](#thresholds) |
+| `--criticalx LABEL=RANGE` | — | Same, CRITICAL |
 | `--vnc` | off | VNC fallback for headed mode — use with `--headed` on Wayland when vision tests must match headless references (see [VNC Fallback](#vnc-fallback-for-wayland--vision-tests---vnc)) |
 
 ### Performance Data
@@ -1029,10 +1031,84 @@ Each successful run produces by default these metrics in the Nagios perfdata:
 | `podman_io_bytes_write` | B | Disk I/O written (only if the `io` controller is delegated) |
 | `podman_oom_killed` | 0/1 | Whether the container was OOM-killed |
 
+Every value with the unit `%` (such as `podman_peak_cpu`, or a percentage a
+test prints) carries min `0` and max `100` in the perfdata, e.g.
+`'podman_peak_cpu'=37.5%;;;0;100`.
+
 Using Playwright's `test.step()` to group actions in your test produces
 additional per-step duration metrics automatically.  See
 [WRITING-TESTS.md](WRITING-TESTS.md#structuring-tests-with-teststep)
 for details.
+
+#### Thresholds
+
+`--warningx LABEL=RANGE` and `--criticalx LABEL=RANGE` turn a passing run
+WARNING or CRITICAL when a perfdata value lies outside a limit, without
+touching the test. Example for the hosted demo portal
+(`DEMOHOST/DEMOPORTAL`, test in `demo-portal/check/`): warn above 20 s,
+critical above 40 s for the whole test, and critical when the `Login`
+step takes longer than 5 s:
+
+```bash
+check_cep --host-name DEMOHOST --service-description DEMOPORTAL ... \
+  --warningx TestDuration=20000 --criticalx TestDuration=40000 \
+  --criticalx Login=5000
+```
+
+RANGE uses the Nagios plugin range syntax. Values are compared in the unit
+in which they are printed (`ms` for steps and `TestDuration`, `s` for
+`duration`, `B` for memory); there is no unit conversion.
+
+| RANGE | Alerts when the value v … |
+|-------|---------------------------|
+| `10` | v < 0 or v > 10 |
+| `10:` | v < 10 |
+| `~:10` | v > 10 |
+| `10:20` | v < 10 or v > 20 |
+| `@10:20` | 10 ≤ v ≤ 20 (inside, bounds included) |
+
+Numbers are digits with an optional sign and an optional fraction after a
+point (`-5:5`, `0.5:1.5`). Everything else is malformed, for example `:10`,
+`~:`, `@` alone, `1e3`, `.5`, `5.`, `10k`, `20:10` (start > end) or `-5`
+(the bare form starts at 0).
+
+**Labels** are matched against the perfdata labels as printed, case-
+sensitively. LABEL may be a shell-style pattern (`*`, `?`, `[...]`); quote
+it for the shell. For each label and each option the **last** matching rule
+wins, so a general rule comes first and exceptions after it:
+
+```bash
+  --warningx 'Submit*=3000' --warningx 'SubmitAndApproval=10000'
+```
+
+One pair of quotes around the label is removed (`'Login*'=5000`); the rule
+is split at the last `=`.
+
+**Output.** Every item a rule applies to carries the limits in the standard
+perfdata fields, for graphers: `'TestDuration'=45000ms;20000;40000`,
+`'Login'=6200ms;;5000`, `'podman_peak_cpu'=37.5%;80;95;0;100`. When a threshold raises the status, only the status
+word of the first line changes, and the long output starts with one line per
+breached value:
+
+```
+CRITICAL - test DEMOPORTAL succeeded | 'Login'=6200ms;;5000 ... 'TestDuration'=45000ms;20000;40000 ...
+CRITICAL - Login=6200ms (critical range 5000)
+CRITICAL - TestDuration=45000ms (critical range 40000)
+<the usual long output>
+```
+
+**Rules of precedence.**
+
+- Thresholds only raise a passed run (OK → WARNING/CRITICAL, WARNING →
+  CRITICAL). A failed run stays CRITICAL and a broken run stays UNKNOWN,
+  with unchanged output; only their perfdata carries the limits.
+- A malformed rule ends the check with UNKNOWN before any container starts,
+  naming the rule (`UNKNOWN - --criticalx TestDuration=40k: invalid
+  threshold range '40k'`).
+- A rule whose label matches nothing has no effect and leaves no trace.
+- A value that is not a finite number (for example `1..2` from a malformed
+  annotation) is evaluated and printed as `0` when a rule applies to it;
+  without a matching rule it is printed as before.
 
 ---
 
