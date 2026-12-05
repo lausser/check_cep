@@ -9,7 +9,7 @@ From 0.23.0 on, each release has a versioned heading
 
 ---
 
-## 0.29.1 — Unreleased — Python 3.6 on the monitoring host
+## 0.29.1 — 2026-12-06 — Python 3.6 on the monitoring host
 
 `check_cep` again runs with the stock Python 3.6 of CentOS 7, SLES 15 and
 Rocky 8 (reported by a user: `No module named 'dataclasses'`). The container
