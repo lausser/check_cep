@@ -9,7 +9,7 @@ From 0.23.0 on, each release has a versioned heading
 
 ---
 
-## 0.28.1 — Unreleased — No cgroup warning without io delegation
+## 0.28.1 — 2026-12-05 — No cgroup warning without io delegation
 
 ### Fixed
 
