@@ -9,6 +9,16 @@ From 0.23.0 on, each release has a versioned heading
 
 ---
 
+## 0.28.2 — Unreleased — Keep NOTIFY_SOCKET out of the container
+
+### Fixed
+
+- A `NOTIFY_SOCKET` set for the caller of `check_cep` (for example by systemd)
+  no longer shows up in the container environment. `podman run` now gets
+  `--sdnotify=ignore`.
+
+---
+
 ## 0.28.1 — 2026-12-05 — No cgroup warning without io delegation
 
 ### Fixed
