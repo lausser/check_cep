@@ -9,6 +9,18 @@ From 0.23.0 on, each release has a versioned heading
 
 ---
 
+## 0.28.1 — Unreleased — No cgroup warning without io delegation
+
+### Fixed
+
+- Hosts where systemd does not delegate the `io` cgroup controller to users
+  (the default on most distributions) no longer report
+  `'podman_metric_collection_failed'=1` and a `cgroup metrics: … io.stat` line.
+  `podman_io_bytes_read` and `podman_io_bytes_write` are left out there, where
+  they used to show `0B`. Delegating `io` is now optional.
+
+---
+
 ## 0.28.0 — 2026-12-03 — Spec 028 — Demo Web Application
 
 Also contains everything of the never-released 0.26.2 (spec 027 teaser, two fixes).

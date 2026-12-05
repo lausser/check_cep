@@ -26,7 +26,7 @@ usermod --add-subuids 100000-165535 --add-subgids 100000-165535 cep
 # 2. Linger — keeps the systemd user session alive without a login
 loginctl enable-linger cep
 
-# 3. Delegate the io cgroup controller — required for I/O metrics
+# 3. Optional: delegate the io cgroup controller — only needed for I/O metrics
 mkdir -p /etc/systemd/system/user@.service.d
 cat > /etc/systemd/system/user@.service.d/delegate.conf << 'EOF'
 [Service]
@@ -1024,8 +1024,8 @@ Each successful run produces by default these metrics in the Nagios perfdata:
 | `podman_peak_cpu` | % | Peak CPU utilization |
 | `podman_memory_current` | B | Memory at container exit |
 | `podman_memory_peak` | B | Peak memory usage |
-| `podman_io_bytes_read` | B | Disk I/O read |
-| `podman_io_bytes_write` | B | Disk I/O written |
+| `podman_io_bytes_read` | B | Disk I/O read (only if the `io` controller is delegated) |
+| `podman_io_bytes_write` | B | Disk I/O written (only if the `io` controller is delegated) |
 | `podman_oom_killed` | 0/1 | Whether the container was OOM-killed |
 
 Using Playwright's `test.step()` to group actions in your test produces
@@ -1289,8 +1289,8 @@ layer and can degrade I/O performance if misused, so upstream chose not to
 delegate it by default.
 
 The consequence: `io.stat` does not exist anywhere in the
-`user-999.slice/` subtree, so `check_cep`'s cgroup polling thread finds no
-file to read and sets `podman_metric_collection_failed=1`.
+`user-999.slice/` subtree. `check_cep` detects this and leaves out the two
+`podman_io_bytes_*` perfdata values; all other metrics are collected as usual.
 
 The drop-in `/etc/systemd/system/user@.service.d/delegate.conf` overrides the
 `Delegate=` line for every user session on the host. After

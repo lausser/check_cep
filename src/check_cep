@@ -1692,7 +1692,8 @@ class CgroupPoller:
         memory_peak = self._read_single_int("memory.peak")
         usage_usec = self._read_cpu_stat()
         oom_kill = self._read_memory_events_oom()
-        io_bytes_read, io_bytes_write = self._read_io_stat()
+        io_bytes = self._read_io_stat()
+        io_bytes_read, io_bytes_write = io_bytes if io_bytes is not None else (None, None)
 
         # Per-interval CPU %
         if self._prev_cpu_usec is not None and self._prev_time is not None:
@@ -1744,7 +1745,16 @@ class CgroupPoller:
             self._collection_errors.add(str(e))
         return 0
 
-    def _read_io_stat(self) -> Tuple[int, int]:
+    def _io_controller_missing(self) -> bool:
+        """True if the io controller is not delegated to the container's cgroup."""
+        try:
+            with open(os.path.join(self._scope_path, "cgroup.controllers")) as f:
+                return "io" not in f.read().split()
+        except OSError:
+            return False
+
+    def _read_io_stat(self) -> Optional[Tuple[int, int]]:
+        """Return (read, written) bytes, or None if the host offers no io accounting."""
         io_read = 0
         io_write = 0
         try:
@@ -1756,6 +1766,9 @@ class CgroupPoller:
                         elif field.startswith("wbytes="):
                             io_write += int(field.split("=")[1])
         except (OSError, ValueError) as e:
+            # systemd delegates only cpu, memory and pids to users by default
+            if isinstance(e, FileNotFoundError) and self._io_controller_missing():
+                return None
             self._collection_failed = True
             self._collection_errors.add(str(e))
         return io_read, io_write
@@ -2336,8 +2349,9 @@ def main() -> int:
             perfdata.append({"label": "podman_peak_cpu", "value": f"{metrics['peak_cpu_pct']:.1f}", "unit": "%"})
             perfdata.append({"label": "podman_memory_current", "value": metrics["memory_current"], "unit": "B"})
             perfdata.append({"label": "podman_memory_peak", "value": metrics["memory_peak"], "unit": "B"})
-            perfdata.append({"label": "podman_io_bytes_read", "value": metrics["io_bytes_read"], "unit": "B"})
-            perfdata.append({"label": "podman_io_bytes_write", "value": metrics["io_bytes_write"], "unit": "B"})
+            if metrics["io_bytes_read"] is not None:
+                perfdata.append({"label": "podman_io_bytes_read", "value": metrics["io_bytes_read"], "unit": "B"})
+                perfdata.append({"label": "podman_io_bytes_write", "value": metrics["io_bytes_write"], "unit": "B"})
 
             oom_kill_val = 1 if metrics["oom_kill"] > 0 else 0
             perfdata.append({"label": "podman_oom_killed", "value": oom_kill_val})
