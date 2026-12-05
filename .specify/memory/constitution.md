@@ -1,5 +1,19 @@
 <!--
-Sync Impact Report (2026-11-30, spec 026)
+Sync Impact Report (2026-12-05, spec 029)
+- Version change: 2.4.0 → 2.5.0 (MINOR: principle III gains a second,
+  operator-controlled source of WARNING/CRITICAL)
+- Amended principles:
+  - III. Monitoring Compatibility — "Status classification" admits
+    `--warningx`/`--criticalx` perfdata thresholds, evaluated on the
+    host after the container run, only for passed runs, only raising
+    the status; unchanged first-line text, hint lines in the long
+    output when the status was raised; unmatched rules have no effect
+- Templates requiring updates: none
+- Approval: Gerhard Lausser (maintainer), 2026-12-05, after the spec 029
+  tasks review (not yet committed)
+- Follow-up TODOs: none
+
+Previous report (2026-11-30, spec 026)
 - Version change: 2.3.0 → 2.4.0 (MINOR: principle V gains a named
   exception with mandatory safeguards)
 - Amended principles:
@@ -197,6 +211,19 @@ Playwright cannot load, or an `errors` entry in the Playwright
 report of an otherwise passed run). WARNING is reserved for passed tests whose
 author signalled a warning (protocol code 1, Principle IV); the host
 applies the same visible-stderr rule to the report independently.
+**Operator thresholds** are the one further source of WARNING and
+CRITICAL: `--warningx`/`--criticalx` ranges on perfdata, evaluated by
+the host after the container has ended, never inside a test. They
+apply only to a run whose tests passed (OK or WARNING) and can only
+raise its status; a failed or broken run keeps its own status, and
+thresholds never produce UNKNOWN after the container run. A breach is a
+property of the monitored application (it is slow, a value is off), so
+it may page its owners. The ranges appear in the perfdata warn/crit
+fields. The first output line keeps its text and changes only in the
+status word; when thresholds raised the status, the long output starts
+with one hint line for every breached value. A rule that matches no
+perfdata label has no effect. A malformed rule is a usage error
+(UNKNOWN before any container starts).
 Every case in which the tests could not
 run properly MUST be UNKNOWN:
 
@@ -426,4 +453,4 @@ proposals MUST verify compliance with the principles above.
 note confirming which principles were considered and how compliance
 was ensured.
 
-**Version**: 2.4.0 | **Ratified**: 2026-03-02 | **Last Amended**: 2026-11-30
+**Version**: 2.5.0 | **Ratified**: 2026-03-02 | **Last Amended**: 2026-12-05
