@@ -9,10 +9,12 @@ mounts, runs the container, parses results, and produces Nagios-compatible outpu
 from argparse import ArgumentParser, ArgumentTypeError
 import base64
 import binascii
+import fnmatch
 from dataclasses import asdict, dataclass, field
 import io
 import json
 import logging
+import math
 import os
 import re
 import shutil
@@ -182,8 +184,165 @@ def format_perfdata(perfdata_list: List[Dict[str, Any]]) -> str:
         label = pd["label"]
         value = pd["value"]
         unit = pd.get("unit", "")
-        parts.append(f"'{label}'={value}{unit}")
+        item = f"'{label}'={value}{unit}"
+        # Threshold fields only where a --warningx/--criticalx rule applied;
+        # a percentage always carries min/max 0;100 (spec 029 FR-016)
+        if unit == "%":
+            item += f";{pd.get('warn', '')};{pd.get('crit', '')};0;100"
+        elif "warn" in pd or "crit" in pd:
+            item += f";{pd.get('warn', '')};{pd.get('crit', '')}"
+        parts.append(item)
     return " ".join(parts)
+
+
+# ---------------------------------------------------------------------------
+# Perfdata thresholds --warningx / --criticalx (spec 029)
+# ---------------------------------------------------------------------------
+
+# [0-9], not \d: \d also matches non-ASCII digits that float() accepts.
+_RANGE_NUM = r"[-+]?[0-9]+(?:\.[0-9]+)?"
+_RANGE_RE = re.compile(
+    rf"(?P<inside>@)?(?:(?P<tilde>~):(?P<tend>{_RANGE_NUM})"
+    rf"|(?P<start>{_RANGE_NUM})(?P<colon>:)(?P<end>{_RANGE_NUM})?"
+    rf"|(?P<bare>{_RANGE_NUM}))")
+
+
+class NagiosRange(NamedTuple):
+    """A Nagios threshold range; None bounds are infinite."""
+    text: str
+    start: Optional[float]
+    end: Optional[float]
+    inside: bool
+
+    def alerts(self, v: float) -> bool:
+        """True if v breaches the range (inclusive bounds both ways)."""
+        within = ((self.start is None or v >= self.start)
+                  and (self.end is None or v <= self.end))
+        return within if self.inside else not within
+
+
+def parse_nagios_range(text: str) -> NagiosRange:
+    """Parse 10, 10:, ~:10, 10:20 with optional @; raise ValueError(reason)."""
+    m = _RANGE_RE.fullmatch(text)
+    if not m:
+        raise ValueError(f"invalid threshold range '{text}'")
+    if m["tilde"]:
+        start, end = None, float(m["tend"])
+    elif m["colon"]:
+        start, end = float(m["start"]), (float(m["end"]) if m["end"] else None)
+    else:
+        start, end = 0.0, float(m["bare"])
+        if end < 0:
+            raise ValueError(f"invalid threshold range '{text}' (negative end, start is 0)")
+    if any(b is not None and not math.isfinite(b) for b in (start, end)):
+        raise ValueError(f"invalid threshold range '{text}' (number out of range)")
+    if start is not None and end is not None and start > end:
+        raise ValueError(f"invalid threshold range '{text}' (start > end)")
+    return NagiosRange(text, start, end, bool(m["inside"]))
+
+
+class ThresholdRule(NamedTuple):
+    """One --warningx/--criticalx LABEL=RANGE occurrence."""
+    pattern: str
+    range: NagiosRange
+
+
+def parse_threshold_arg(option: str, raw: str) -> ThresholdRule:
+    """Parse LABEL=RANGE (split at the last '='); raise ValueError naming option and rule."""
+    label, sep, range_text = raw.rpartition("=")
+    if not sep:
+        raise ValueError(f"{option} {raw}: expects LABEL=RANGE")
+    if len(label) >= 2 and label[0] == label[-1] and label[0] in "'\"":
+        label = label[1:-1]
+    if not label:
+        raise ValueError(f"{option} {raw}: empty label")
+    try:
+        rng = parse_nagios_range(range_text)
+    except ValueError as exc:
+        raise ValueError(f"{option} {raw}: {exc}") from None
+    return ThresholdRule(label, rng)
+
+
+def perfdata_number(value: Any) -> Optional[float]:
+    """The finite float a perfdata value stands for, else None (FR-015)."""
+    try:
+        number = float(str(value))
+    except (TypeError, ValueError):
+        return None
+    return number if math.isfinite(number) else None
+
+
+_THRESHOLD_RANK = {"OK": 0, "WARNING": 1, "CRITICAL": 2}
+
+
+class ThresholdOutcome(NamedTuple):
+    """Perfdata with threshold fields, worst breach, candidate hint lines."""
+    perfdata: List[Dict[str, Any]]
+    status: str
+    breaches: List[str]
+
+
+def _last_matching_rule(label: str, rules: Tuple[ThresholdRule, ...]) -> Optional[ThresholdRule]:
+    """For one label, the last rule on the command line whose pattern matches."""
+    match = None
+    for rule in rules:
+        if fnmatch.fnmatchcase(label, rule.pattern):
+            match = rule
+    return match
+
+
+def apply_thresholds(perfdata: List[Dict[str, Any]],
+                     warningx: Tuple[ThresholdRule, ...],
+                     criticalx: Tuple[ThresholdRule, ...]) -> ThresholdOutcome:
+    """Evaluate the rules against the final perfdata (spec 029 FR-003…FR-011, FR-015).
+
+    Items no rule applies to are passed through untouched. Matched items are
+    copied with warn/crit fields; a non-finite value becomes "0". Never UNKNOWN.
+    """
+    items = []
+    breaches = []
+    worst = "OK"
+    for pd in perfdata:
+        warn = _last_matching_rule(pd["label"], warningx)
+        crit = _last_matching_rule(pd["label"], criticalx)
+        if warn is None and crit is None:
+            items.append(pd)
+            continue
+        item = dict(pd)
+        if warn is not None:
+            item["warn"] = warn.range.text
+        if crit is not None:
+            item["crit"] = crit.range.text
+        number = perfdata_number(item["value"])
+        if number is None:
+            item["value"] = "0"
+            number = 0.0
+        items.append(item)
+        if crit is not None and crit.range.alerts(number):
+            state, kind, rng = "CRITICAL", "critical", crit.range
+        elif warn is not None and warn.range.alerts(number):
+            state, kind, rng = "WARNING", "warning", warn.range
+        else:
+            continue
+        if _THRESHOLD_RANK[state] > _THRESHOLD_RANK[worst]:
+            worst = state
+        label = re.sub(r"[\r\n]", " ", item["label"])
+        breaches.append(f"{state} - {label}={item['value']}{item.get('unit', '')} "
+                        f"({kind} range {rng.text})")
+    return ThresholdOutcome(items, worst, breaches)
+
+
+def merge_threshold_status(classified: str, outcome: ThresholdOutcome) -> Tuple[str, List[str]]:
+    """Final status and hint lines (constitution III, data-model.md "Status merge").
+
+    Only a passed run (OK/WARNING) is raised, never lowered; hint lines only
+    when the thresholds raised it.
+    """
+    if classified not in ("OK", "WARNING"):
+        return classified, []
+    if _THRESHOLD_RANK[outcome.status] > _THRESHOLD_RANK[classified]:
+        return outcome.status, list(outcome.breaches)
+    return classified, []
 
 
 # ---------------------------------------------------------------------------
@@ -342,6 +501,10 @@ class RunConfig:
 
     # Naemon state
     current_status: Optional[str]
+
+    # Perfdata thresholds (spec 029), command-line order per option
+    warningx: Tuple[ThresholdRule, ...] = ()
+    criticalx: Tuple[ThresholdRule, ...] = ()
 
 
 @dataclass(frozen=True)
@@ -1969,6 +2132,18 @@ def build_argument_parser() -> ArgumentParser:
                              "permissions. Only takes effect with --authoring "
                              "(ignored elsewhere, with a warning).")
 
+    # Perfdata thresholds (spec 029). One shared list keeps the command-line
+    # order across both options, so the first malformed rule is reported.
+    parser.add_argument("--warningx", dest="threshold_args", action="append",
+                        metavar="LABEL=RANGE", type=lambda v: ("--warningx", v),
+                        help="WARNING if perfdata LABEL breaches RANGE (Nagios "
+                             "syntax: 10, 10:, ~:10, 10:20 alert outside; "
+                             "@10:20 alerts inside). Repeatable; LABEL may be a "
+                             "pattern like 'step*'; the last matching rule wins.")
+    parser.add_argument("--criticalx", dest="threshold_args", action="append",
+                        metavar="LABEL=RANGE", type=lambda v: ("--criticalx", v),
+                        help="Same as --warningx, CRITICAL.")
+
     # Naemon state
     parser.add_argument("--current-status", dest="current_status", default=None,
                         help="$SERVICESTATE$/$SERVICESTATETYPE$/...")
@@ -2010,6 +2185,16 @@ def main() -> int:
                 return nagios_exit(
                     "UNKNOWN",
                     f"--opencode-config is not a file: {opencode_config}")
+
+    # --warningx/--criticalx (spec 029): validated before any container, PID
+    # file or result directory; the first malformed rule on the command line
+    # is reported.
+    thresholds: Dict[str, List[ThresholdRule]] = {"--warningx": [], "--criticalx": []}
+    for option, raw in args.threshold_args or ():
+        try:
+            thresholds[option].append(parse_threshold_arg(option, raw))
+        except ValueError as exc:
+            return nagios_exit("UNKNOWN", str(exc))
 
     # Capture process start time before any path resolution so %t is available
     start_time = time.time()
@@ -2057,6 +2242,8 @@ def main() -> int:
         loki_password=args.loki_password,
         loki_proxy=args.loki_proxy,
         current_status=args.current_status,
+        warningx=tuple(thresholds["--warningx"]),
+        criticalx=tuple(thresholds["--criticalx"]),
     )
 
     # Every secret is masked in all output from here on (spec 023 FR-009/012)
@@ -2370,7 +2557,6 @@ def main() -> int:
     # Normalize and format perfdata
     # ---------------------------------------------------------------------------
     perfdata = ensure_unique_labels(normalize_perfdata_labels(perfdata))
-    perfdata_str = format_perfdata(perfdata)
 
     # ---------------------------------------------------------------------------
     # Exit code determination
@@ -2429,6 +2615,16 @@ def main() -> int:
         podman_error=extract_podman_error(stderr_str),
     )
     status, summary = classify_result(outcome, ctx.servicedescription, os.uname()[1])
+
+    # Operator thresholds (spec 029): may raise a passed run, never anything else
+    if ctx.config.warningx or ctx.config.criticalx:
+        threshold_outcome = apply_thresholds(perfdata, ctx.config.warningx, ctx.config.criticalx)
+        perfdata = threshold_outcome.perfdata
+        status, hints = merge_threshold_status(status, threshold_outcome)
+        if hints:
+            container_output = "\n".join(hints) + "\n" + container_output
+    perfdata_str = format_perfdata(perfdata)
+
     record_code, record_summary = status_line(status, summary)
     write_final_result(ctx, status, record_code, record_summary)
     exit_code = nagios_exit(status, summary + annotation, perfdata_str, container_output)

@@ -146,6 +146,32 @@ test('test with custom perfdata', async ({ page }) => {
     )
 
 
+def test_custom_perfdata_threshold(test_env):
+    """--criticalx on a NagiosPerfData value raises a passed run (spec 029)."""
+    (test_env["test_dir"] / "threshold.test.ts").write_text("""\
+import { test } from '@playwright/test';
+
+test('test with custom perfdata', async () => {
+  console.log("NagiosPerfData: 'MyResponseTime'=123ms");
+});
+""")
+
+    output, code = run_check_cep(test_env["test_dir"], test_env["result_dir"],
+                                 extra_args=["--criticalx", "MyResponseTime=100"])
+
+    assert code == 2, f"Expected exit 2 (CRITICAL), got {code}.\nOutput:\n{output}"
+    assert output.startswith("CRITICAL - "), output
+    assert "'MyResponseTime'=123ms;;100" in output.splitlines()[0], output
+    assert output.splitlines()[1] == "CRITICAL - MyResponseTime=123ms (critical range 100)", output
+
+    output, code = run_check_cep(test_env["test_dir"], test_env["result_dir"],
+                                 extra_args=["--criticalx", "MyResponseTime=1000"])
+
+    assert code == 0, f"Expected exit 0 (OK), got {code}.\nOutput:\n{output}"
+    assert "'MyResponseTime'=123ms;;1000" in output.splitlines()[0], output
+    assert "critical range" not in output, output
+
+
 # ---------------------------------------------------------------------------
 # 6. HTML report and result files are written
 # ---------------------------------------------------------------------------
