@@ -9,7 +9,7 @@ From 0.23.0 on, each release has a versioned heading
 
 ---
 
-## 0.28.2 — Unreleased — Keep NOTIFY_SOCKET out of the container
+## 0.28.2 — 2026-12-05 — Keep NOTIFY_SOCKET out of the container
 
 ### Fixed
 
