@@ -9,6 +9,27 @@ From 0.23.0 on, each release has a versioned heading
 
 ---
 
+## 0.29.1 — Unreleased — Python 3.6 on the monitoring host
+
+`check_cep` again runs with the stock Python 3.6 of CentOS 7, SLES 15 and
+Rocky 8 (reported by a user: `No module named 'dataclasses'`). The container
+side is unaffected.
+
+- `RunConfig`, `RunContext` and `Layer` are `NamedTuple`s instead of
+  dataclasses; credentials stay out of `repr(RunConfig)`. `CleanupResult` is
+  a plain class, `ReportCleanupPlugin` no longer uses `typing.Protocol`
+  (3.8+).
+- Under the C/POSIX locale, Python 3.6 writes ASCII to stdout, so the first
+  non-ASCII character of a test name or step title made the plugin crash
+  (exit 1, no output). `check_cep` now writes UTF-8 whatever the locale;
+  `test-meta.json` and `/proc/<pid>/cmdline` are read as UTF-8.
+- `~` stays unencoded in URLs and test identifiers on every Python version
+  (3.6 encoded it as `%7E`).
+- `tests/unit/test_python36_compat.py` guards against stdlib modules and
+  `typing` names newer than 3.6, and checks the UTF-8 output.
+
+---
+
 ## 0.29.0 — 2026-12-05 — Spec 029 — Perfdata Thresholds
 
 ### Added

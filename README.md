@@ -8,7 +8,8 @@ Playwright test, and running it with `check_cep`.
 ## Prerequisites
 
 - **Podman** installed and working (rootless mode is fine)
-- **Python 3** on the host (for `check_cep` itself)
+- **Python 3.6 or newer** on the host (for `check_cep` itself; stdlib only,
+  so the stock `python3` of CentOS 7, SLES 15 or Rocky 8 is enough)
 - Internet access (to pull the base image and for tests to reach target websites)
 
 ### Rootless Podman Setup for OMD Site Users
