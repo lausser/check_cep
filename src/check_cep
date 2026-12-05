@@ -913,6 +913,8 @@ def build_podman_command(ctx: RunContext, container_bin: str,
         "--rm",
         "--interactive",
         "--log-driver=none",
+        # Podman's default forwards a caller's NOTIFY_SOCKET into the container
+        "--sdnotify=ignore",
         "--hostname", os.uname().nodename,
         "--name", ctx.container_name,
         "--cgroup-parent", cgroup_parent,
