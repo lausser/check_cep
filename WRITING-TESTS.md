@@ -1328,12 +1328,13 @@ the `cep-test-authoring` skill), copy it to `<TestName>.ai`, and fill in:
   looks like `@login-button.png`"*. Keep the image files next to the
   document and send them along.
 - **`## Values to Capture`** *(optional)* — which numbers on the pages
-  should be recorded every run (e.g. "the portfolio total in EUR"). **Do not
+  should be recorded every run (e.g. "the basket total in EUR"). **Do not
   set alert thresholds here** — thresholds ("warn if …", "critical if …")
   are configured later in the metrics/alerting system, not in the test.
 - **`## Success Criteria`** — what must be true for the check to count as OK,
-  in your words. Example: *"I am logged in, I can see the portfolio page, and
-  the total value is a number greater than zero."*
+  in your words. Example, for the [demo portal](demo-portal/README.md): *"I am logged in
+  as mmuster, the basket shows the item I added, and the total is a number
+  greater than zero."*
 
 **The one rule:** everything above the *"DO NOT ALTER THE LINES ABOVE"*
 marker is yours. Once test development has started, do not change it — those
@@ -1359,7 +1360,7 @@ site-level workspace mounted read-write. The default backend, opencode's free
 case:
 
 ```bash
-check_cep --host-name broker --service-description Portfolio \
+check_cep --host-name DEMOHOST --service-description Basket \
           --image localhost/check_cep:ai-latest --probe-location dev \
           --authoring
 ```
@@ -1417,7 +1418,7 @@ Place `<TestName>.ai` (and any `@`-referenced images) in the workspace root
 ```
 opencode
 > Use the cep-test-authoring skill. Author the test described in
-> @Portfolio.ai. Consult @KNOWLEDGE.md first.
+> @Basket.ai. Consult @KNOWLEDGE.md first.
 ```
 
 The session explores the site (discovering elements with the browser
@@ -1448,7 +1449,7 @@ explicit timeout with whoever owns the service definition.
 
 **Review before deploying:**
 
-- Read `Portfolio/VERIFICATION.md` — a 60-second report of what was
+- Read `Basket/VERIFICATION.md` — a 60-second report of what was
   *Verified*, *Assumed*, *Could not verify*, and where the site *Deviated*
   from the described flow.
 - Recommended: watch the finished test once yourself by re-running it with
@@ -1458,7 +1459,7 @@ explicit timeout with whoever owns the service definition.
   invocation like this one.
 
 **If it is not right, refine the intent — never hand-patch the test.** Edit
-`Portfolio.ai` (with the person who requested it) and re-run the session;
+`Basket.ai` (with the person who requested it) and re-run the session;
 previous attempts' lessons are already recorded in the file. Hand-editing the
 generated test breaks the guarantee that the test matches the intent.
 

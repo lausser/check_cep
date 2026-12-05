@@ -1,6 +1,6 @@
 # Test Intent: <TestName>
 
-Site: <a short label for this site/host, e.g. broker — for your own reference only, not a folder to create>
+Site: <a short label for this site/host, e.g. DEMOHOST — for your own reference only, not a folder to create>
 Requested by: <name / team>
 Date: <YYYY-MM-DD>
 
@@ -28,14 +28,14 @@ Keep the image files next to this document and send them along.>
 ## Values to Capture
 
 <Optional. Which numbers or values on the pages should be recorded
-each time the check runs (e.g. "the portfolio total in EUR").
+each time the check runs (e.g. "the basket total in EUR").
 No alert thresholds — those are configured elsewhere.>
 
 ## Success Criteria
 
 <What must be true for the check to count as OK. Written by you,
-never edited by the AI. Example: "I am logged in, I can see the
-portfolio page, and the total value is a number greater than zero.">
+never edited by the AI. Example: "I am logged in as mmuster, the
+basket shows the item I added, and the total is a number greater than zero.">
 
 <!-- ═══════════════════════════════════════════════════════════════
      DO NOT ALTER THE LINES ABOVE once this document has initiated

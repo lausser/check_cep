@@ -268,10 +268,10 @@ writes a deterministic test — no hand-written code. The deployed check runs
 with no AI at run time.
 
 Build the image once (`make image-ai`, see *Makefile Targets* above), then,
-for example for a portfolio page on a broker's site:
+for example for the basket of the hosted demo portal (see above):
 
 ```bash
-check_cep --host-name broker --service-description Portfolio \
+check_cep --host-name DEMOHOST --service-description Basket \
           --image localhost/check_cep:ai-latest --probe-location dev --authoring
 ```
 
@@ -393,15 +393,15 @@ run instead of overwriting results from previous runs:
 
 ```bash
 check_cep \
-  --host-name myhost \
-  --service-description Formular \
+  --host-name DEMOHOST \
+  --service-description DEMOPORTAL \
   --result-dir /omd/sites/cep/var/tmp/check_cep/%h/%s/%t \
   --report-url http://cep-host/reports/%h/%s/%t/playwright-report/index.html \
   ...
 ```
 
 Each run creates a directory named after the Unix epoch of its start time
-(e.g. `/omd/.../Formular/1710763200/`), keeping all runs independent.
+(e.g. `/omd/.../DEMOPORTAL/1710763200/`), keeping all runs independent.
 
 To automatically delete old run directories, add `--report-retention`:
 
