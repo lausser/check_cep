@@ -74,7 +74,7 @@ def test_drift_guard_every_builder_key_is_reserved(monkeypatch, x11, tmp_path):
         logging="loki", loki_endpoint="http://loki", loki_user="u", loki_password="lokipw",
         loki_proxy="http://p", current_status="OK", environ=[])
     ctx = make_ctx(config=config)
-    if "layers" in cep.RunContext.__dataclass_fields__:
+    if "layers" in cep.RunContext._fields:
         ctx = make_ctx(config=config, layers=(cep.Layer(1, str(layer_dir), "directory",
                                                         "/home/pwuser/layers/01"),))
     unreserved = {k for k in build_env_vars(ctx) if not _is_reserved(k)}

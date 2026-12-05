@@ -9,7 +9,6 @@ mounts, runs the container, parses results, and produces Nagios-compatible outpu
 from argparse import ArgumentParser, ArgumentTypeError
 import base64
 import binascii
-from dataclasses import asdict, dataclass, field
 from decimal import Decimal, InvalidOperation
 import io
 import json
@@ -26,7 +25,7 @@ import time
 import unicodedata
 import urllib.parse
 from logging.handlers import RotatingFileHandler
-from typing import Any, Dict, List, NamedTuple, Optional, Protocol, Tuple
+from typing import Any, Dict, List, NamedTuple, Optional, Tuple
 
 # stamped by scripts/release.py from VERSION — do not edit
 CEP_VERSION = "0.29.0"
@@ -266,7 +265,7 @@ class ThresholdRule(NamedTuple):
     """
     pattern: str
     range: NagiosRange
-    regex: "Optional[re.Pattern[str]]" = None
+    regex: Optional[Any] = None  # compiled re pattern (re.Pattern needs 3.7+)
 
 
 def parse_threshold_arg(option: str, raw: str) -> ThresholdRule:
@@ -459,8 +458,7 @@ def status_line(status: str, message: str) -> Tuple[int, str]:
 # Run configuration and context
 # ---------------------------------------------------------------------------
 
-@dataclass(frozen=True)
-class RunConfig:
+class RunConfig(NamedTuple):
     """Typed, immutable representation of all CLI arguments.
 
     Constructed once from argparse.Namespace immediately after argument
@@ -517,12 +515,12 @@ class RunConfig:
 
     # Registry credentials
     registry_username: Optional[str]
-    registry_password: Optional[str] = field(repr=False)
+    registry_password: Optional[str]
 
     # S3 credentials / config
     s3_endpoint: Optional[str]
-    aws_access_key_id: Optional[str] = field(repr=False)
-    aws_secret_access_key: Optional[str] = field(repr=False)
+    aws_access_key_id: Optional[str]
+    aws_secret_access_key: Optional[str]
     s3_report_bucket: Optional[str]
     s3_report_path: Optional[str]
     s3_report_url: Optional[str]
@@ -530,7 +528,7 @@ class RunConfig:
     # Loki credentials / config
     loki_endpoint: Optional[str]
     loki_user: Optional[str]
-    loki_password: Optional[str] = field(repr=False)
+    loki_password: Optional[str]
     loki_proxy: Optional[str]
 
     # Naemon state
@@ -540,9 +538,19 @@ class RunConfig:
     warningx: Tuple[ThresholdRule, ...] = ()
     criticalx: Tuple[ThresholdRule, ...] = ()
 
+    def __repr__(self) -> str:
+        """Like the NamedTuple repr, but credentials are never shown."""
+        fields = ", ".join(f"{name}={getattr(self, name)!r}" for name in self._fields
+                           if name not in _RUNCONFIG_SECRET_FIELDS)
+        return f"RunConfig({fields})"
 
-@dataclass(frozen=True)
-class Layer:
+
+# RunConfig fields left out of repr() (debug logging prints RunContext/RunConfig)
+_RUNCONFIG_SECRET_FIELDS = frozenset({
+    "registry_password", "aws_access_key_id", "aws_secret_access_key", "loki_password"})
+
+
+class Layer(NamedTuple):
     """One --test-artifact (or the implicit/--test-dir default), spec 023 data-model §2."""
     position: int          # 1-based command-line order
     host_path: str         # absolute, after %h/%s expansion
@@ -550,8 +558,7 @@ class Layer:
     container_path: str    # /home/pwuser/layers/NN or NN.tgz (read-only mount)
 
 
-@dataclass(frozen=True)
-class RunContext:
+class RunContext(NamedTuple):
     """Immutable per-run state derived from RunConfig plus environment.
 
     Constructed once after RunConfig and after early validation (container
@@ -594,9 +601,18 @@ def derive_testname(hostname: str, servicedescription: str) -> str:
     return f"{hostname}/{servicedescription}"
 
 
+def _quote(text: str, safe: str) -> str:
+    """urllib.parse.quote with '~' always unreserved (RFC 3986).
+
+    Python 3.7+ leaves '~' alone; 3.6 (SLES 15, CentOS 7, Rocky 8) would
+    encode it as %7E, giving other PID files, S3 keys and URLs.
+    """
+    return urllib.parse.quote(text, safe=safe + "~")
+
+
 def derive_testident(hostname: str, servicedescription: str) -> str:
     """Derive URL-encoded TESTIDENT for PID files and archive names."""
-    return urllib.parse.quote(f"{hostname}__{servicedescription}", safe="")
+    return _quote(f"{hostname}__{servicedescription}", safe="")
 
 
 def resolve_path_template(template: str, hostname: str,
@@ -797,14 +813,30 @@ def setup_x11_access() -> None:
 # Report retention and cleanup
 # ---------------------------------------------------------------------------
 
-@dataclass
 class CleanupResult:
-    deleted: List[str] = field(default_factory=list)
-    skipped: List[str] = field(default_factory=list)
-    failed: List[Tuple[str, Exception]] = field(default_factory=list)
+    """Outcome of one retention cleanup run (mutable: filled while it runs)."""
+
+    def __init__(self, deleted: Optional[List[str]] = None,
+                 skipped: Optional[List[str]] = None,
+                 failed: Optional[List[Tuple[str, Exception]]] = None) -> None:
+        self.deleted: List[str] = deleted if deleted is not None else []
+        self.skipped: List[str] = skipped if skipped is not None else []
+        self.failed: List[Tuple[str, Exception]] = failed if failed is not None else []
+
+    def __repr__(self) -> str:
+        return (f"CleanupResult(deleted={self.deleted!r}, skipped={self.skipped!r}, "
+                f"failed={self.failed!r})")
+
+    def __eq__(self, other: object) -> bool:
+        if not isinstance(other, CleanupResult):
+            return NotImplemented
+        return (self.deleted, self.skipped, self.failed) == \
+            (other.deleted, other.skipped, other.failed)
 
 
-class ReportCleanupPlugin(Protocol):
+class ReportCleanupPlugin:
+    """Interface of a cleanup plugin (duck-typed; typing.Protocol needs 3.8+)."""
+
     def list_candidates(
         self,
         parent_dir: str,
@@ -992,7 +1024,7 @@ def build_env_vars(ctx: RunContext) -> Dict[str, str]:
     if ctx.config.test_source == "s3" and ctx.config.test_artifacts:
         env["TEST_ARTIFACT"] = ctx.config.test_artifacts[0]
     if ctx.layers:
-        env["TEST_ARTIFACT_LAYERS"] = json.dumps([asdict(layer) for layer in ctx.layers])
+        env["TEST_ARTIFACT_LAYERS"] = json.dumps([dict(layer._asdict()) for layer in ctx.layers])
     if ctx.config.s3_report_bucket:
         env["S3_REPORT_BUCKET"] = ctx.config.s3_report_bucket
     if ctx.config.s3_report_path:
@@ -1745,17 +1777,16 @@ def expand_url_template(template: str, values: Dict[str, str]) -> str:
         values: placeholder letter -> raw, unencoded value
     """
     path, sep, query = template.partition("?")
-    url = urllib.parse.quote(
-        _URL_PLACEHOLDER.sub(lambda m: values[m.group(1)], path), safe=_URL_SAFE)
+    url = _quote(_URL_PLACEHOLDER.sub(lambda m: values[m.group(1)], path), safe=_URL_SAFE)
     if not sep:
         return url
     parts = []
     pos = 0
     for m in _URL_PLACEHOLDER.finditer(query):
-        parts.append(urllib.parse.quote(query[pos:m.start()], safe=_URL_SAFE))
-        parts.append(urllib.parse.quote(values[m.group(1)], safe=""))
+        parts.append(_quote(query[pos:m.start()], safe=_URL_SAFE))
+        parts.append(_quote(values[m.group(1)], safe=""))
         pos = m.end()
-    parts.append(urllib.parse.quote(query[pos:], safe=_URL_SAFE))
+    parts.append(_quote(query[pos:], safe=_URL_SAFE))
     return url + "?" + "".join(parts)
 
 
@@ -1839,7 +1870,7 @@ class CgroupPoller:
         for scope, pids in live:
             for pid in pids:
                 try:
-                    with open(f"/proc/{pid}/cmdline") as f:
+                    with open(f"/proc/{pid}/cmdline", encoding="utf-8", errors="replace") as f:
                         if "run.py" in f.read():
                             return scope
                 except OSError:
@@ -2187,8 +2218,27 @@ def build_argument_parser() -> ArgumentParser:
     return parser
 
 
+def _utf8_stdio() -> None:
+    """Write stdout/stderr as UTF-8 even under the C/POSIX locale.
+
+    Python 3.7+ coerces the C locale to UTF-8 (PEP 538); Python 3.6
+    (CentOS 7, SLES 15, Rocky 8) would write ASCII and crash on the first
+    non-ASCII character of a test name or step title. Unencodable text is
+    replaced rather than raising.
+    """
+    for name in ("stdout", "stderr"):
+        stream = getattr(sys, name)
+        if not hasattr(stream, "buffer") or \
+                (stream.encoding or "").replace("-", "").lower() == "utf8":
+            continue
+        stream.flush()
+        setattr(sys, name, io.TextIOWrapper(stream.buffer, encoding="utf-8",
+                                            errors="replace", line_buffering=True))
+
+
 def main() -> int:
     """Main entry point."""
+    _utf8_stdio()
     parser = build_argument_parser()
     args = parser.parse_args()
 
@@ -2618,9 +2668,9 @@ def main() -> int:
     meta_path = os.path.join(ctx.result_dir, "test-meta.json")
     if os.path.exists(meta_path):
         try:
-            with open(meta_path, "r") as f:
+            with open(meta_path, "r", encoding="utf-8") as f:
                 test_meta = json.load(f)
-        except (json.JSONDecodeError, IOError):
+        except (json.JSONDecodeError, IOError, UnicodeDecodeError):
             pass
 
     if ctx.config.debug:
