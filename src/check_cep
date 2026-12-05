@@ -9,7 +9,6 @@ mounts, runs the container, parses results, and produces Nagios-compatible outpu
 from argparse import ArgumentParser, ArgumentTypeError
 import base64
 import binascii
-import fnmatch
 from dataclasses import asdict, dataclass, field
 from decimal import Decimal, InvalidOperation
 import io
@@ -259,9 +258,15 @@ def parse_nagios_range(text: str) -> NagiosRange:
 
 
 class ThresholdRule(NamedTuple):
-    """One --warningx/--criticalx LABEL=RANGE occurrence."""
+    """One --warningx/--criticalx LABEL=RANGE occurrence.
+
+    As in Monitoring::GLPlugin, a pattern containing '*' is a regular
+    expression (regex set, matched unanchored); any other pattern is an
+    exact label (regex None).
+    """
     pattern: str
     range: NagiosRange
+    regex: "Optional[re.Pattern[str]]" = None
 
 
 def parse_threshold_arg(option: str, raw: str) -> ThresholdRule:
@@ -273,11 +278,17 @@ def parse_threshold_arg(option: str, raw: str) -> ThresholdRule:
         label = label[1:-1]
     if not label:
         raise ValueError(f"{option} {raw}: empty label")
+    regex = None
+    if "*" in label:
+        try:
+            regex = re.compile(label)
+        except re.error as exc:
+            raise ValueError(f"{option} {raw}: invalid regular expression '{label}': {exc}") from None
     try:
         rng = parse_nagios_range(range_text)
     except ValueError as exc:
         raise ValueError(f"{option} {raw}: {exc}") from None
-    return ThresholdRule(label, rng)
+    return ThresholdRule(label, rng, regex)
 
 
 def perfdata_number(value: Any) -> Optional[Decimal]:
@@ -295,13 +306,23 @@ class ThresholdOutcome(NamedTuple):
     breaches: List[str]
 
 
-def _last_matching_rule(label: str, rules: Tuple[ThresholdRule, ...]) -> Optional[ThresholdRule]:
-    """For one label, the last rule on the command line whose pattern matches."""
-    match = None
-    for rule in rules:
-        if fnmatch.fnmatchcase(label, rule.pattern):
-            match = rule
-    return match
+def _applying_rule(label: str, rules: Tuple[ThresholdRule, ...]) -> Optional[ThresholdRule]:
+    """The rule of one kind that applies to label (Monitoring::GLPlugin order).
+
+    An exact pattern equal to the label wins; otherwise the regular
+    expression with the longest pattern that matches (re.search, like
+    Perl's =~). Ties go to the later rule on the command line.
+    """
+    latest_first = rules[::-1]
+    for rule in latest_first:
+        if rule.regex is None and rule.pattern == label:
+            return rule
+    regexes = sorted((r for r in latest_first if r.regex is not None),
+                     key=lambda r: len(r.pattern), reverse=True)
+    for rule in regexes:
+        if rule.regex.search(label):
+            return rule
+    return None
 
 
 def apply_thresholds(perfdata: List[Dict[str, Any]],
@@ -316,8 +337,8 @@ def apply_thresholds(perfdata: List[Dict[str, Any]],
     breaches = []
     worst = "OK"
     for pd in perfdata:
-        warn = _last_matching_rule(pd["label"], warningx)
-        crit = _last_matching_rule(pd["label"], criticalx)
+        warn = _applying_rule(pd["label"], warningx)
+        crit = _applying_rule(pd["label"], criticalx)
         if warn is None and crit is None:
             items.append(pd)
             continue
@@ -2151,8 +2172,10 @@ def build_argument_parser() -> ArgumentParser:
                         metavar="LABEL=RANGE", type=lambda v: ("--warningx", v),
                         help="WARNING if perfdata LABEL breaches RANGE (Nagios "
                              "syntax: 10, 10:, ~:10, 10:20 alert outside; "
-                             "@10:20 alerts inside). Repeatable; LABEL may be a "
-                             "pattern like 'step*'; the last matching rule wins.")
+                             "@10:20 alerts inside). Repeatable; a LABEL "
+                             "containing '*' is a regular expression "
+                             "('step_.*'), matched like Perl's =~; an exact "
+                             "LABEL beats a regex, else the longest regex wins.")
     parser.add_argument("--criticalx", dest="threshold_args", action="append",
                         metavar="LABEL=RANGE", type=lambda v: ("--criticalx", v),
                         help="Same as --warningx, CRITICAL.")

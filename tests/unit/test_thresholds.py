@@ -122,6 +122,8 @@ def test_rule_parsing(raw, pattern, range_text):
     ("--criticalx", "TestDuration=40k", "invalid threshold range '40k'"),
     ("--warningx", "x=", "invalid threshold range ''"),
     ("--warningx", "x=20:10", "invalid threshold range '20:10' (start > end)"),
+    ("--criticalx", "step_(*=10", "invalid regular expression 'step_(*'"),
+    ("--warningx", "'*'=10", "invalid regular expression '*'"),
 ])
 def test_rule_errors(option, raw, reason):
     with pytest.raises(ValueError) as exc:
@@ -201,8 +203,8 @@ def _pd(label, value, unit="ms"):
 
 def test_apply_critical_warning_ok_per_item():
     perfdata = [_pd("a", "50"), _pd("b", "15"), _pd("c", "5")]
-    out = cep.apply_thresholds(perfdata, _rules("*=10"),
-                               _rules("*=20", option="--criticalx"))
+    out = cep.apply_thresholds(perfdata, _rules(".*=10"),
+                               _rules(".*=20", option="--criticalx"))
     assert out.status == "CRITICAL"
     assert out.breaches == ["CRITICAL - a=50ms (critical range 20)",
                             "WARNING - b=15ms (warning range 10)"]
@@ -253,17 +255,32 @@ def test_apply_does_not_mutate_input():
 
 
 def test_apply_case_sensitive():
-    out = cep.apply_thresholds([_pd("LoginPage", "1")], _rules("login*=10"), ())
+    out = cep.apply_thresholds([_pd("LoginPage", "1")], _rules("login.*=10"), ())
     assert "warn" not in out.perfdata[0]
 
 
-@pytest.mark.parametrize("raws,expected", [
-    (("step*=3000", "step_report=10000"), {"step_a": "3000", "step_report": "10000"}),
-    (("step_report=10000", "step*=3000"), {"step_a": "3000", "step_report": "3000"}),
+@pytest.mark.parametrize("raws", [
+    ("step_.*=3000", "step_report=10000"),
+    ("step_report=10000", "step_.*=3000"),
 ])
-def test_apply_last_match_wins(raws, expected):
+def test_apply_exact_beats_regex_in_any_order(raws):
     out = cep.apply_thresholds([_pd("step_a", "1"), _pd("step_report", "1")], _rules(*raws), ())
-    assert {p["label"]: p["warn"] for p in out.perfdata} == expected
+    assert {p["label"]: p["warn"] for p in out.perfdata} == {"step_a": "3000", "step_report": "10000"}
+
+
+@pytest.mark.parametrize("raws,expected", [
+    # longest regex wins, whatever the order (GLPlugin)
+    (("step.*=1", "step_rep.*=2"), {"step_a": "1", "step_report": "2"}),
+    (("step_rep.*=2", "step.*=1"), {"step_a": "1", "step_report": "2"}),
+    # equal length: the later rule wins
+    (("step_.*=1", "s.*_a.*=2"), {"step_a": "2", "step_report": "1"}),
+    (("s.*_a.*=2", "step_.*=1"), {"step_a": "1", "step_report": "1"}),
+    # the same exact label twice: the later one
+    (("step_a=1", "step_a=2"), {"step_a": "2"}),
+])
+def test_apply_regex_precedence(raws, expected):
+    out = cep.apply_thresholds([_pd("step_a", "1"), _pd("step_report", "1")], _rules(*raws), ())
+    assert {p["label"]: p["warn"] for p in out.perfdata if "warn" in p} == expected
 
 
 def test_apply_precedence_is_per_kind():
@@ -273,11 +290,19 @@ def test_apply_precedence_is_per_kind():
 
 
 @pytest.mark.parametrize("pattern,matched", [
-    ("step_?", ["step_a", "step_b"]),
-    ("step_[a]", ["step_a"]),
-    ("step_[!a]", ["step_b"]),
+    # with '*': a regular expression, matched unanchored (Perl =~)
+    ("step_.*", ["step_a", "step_b", "step_a_2"]),
+    ("^step_[a].*", ["step_a", "step_a_2"]),
+    ("step_[^a].*", ["step_b"]),
+    ("step_a.*$", ["step_a", "step_a_2"]),
+    ("^step_a$|x*", ["step_a", "step_b", "step_a_2"]),   # x* matches the empty string
+    ("_2*$", ["step_a_2"]),                               # "_" then 2s at the end
+    ("a_2*", ["step_a_2"]),
+    ("c*", ["step_a", "step_b", "step_a_2"]),            # zero or more c: every label
+    # without '*': exact label only, no regex
     ("step_a", ["step_a"]),
-    ("step_a*", ["step_a", "step_a_2"]),
+    ("^step_a$", []),
+    ("step_.", []),
 ])
 def test_apply_patterns(pattern, matched):
     perfdata = [_pd("step_a", "1"), _pd("step_b", "1"), _pd("step_a_2", "1")]
@@ -457,7 +482,7 @@ def test_fr012_record_has_final_status(run_check):
     assert rec["summary"] == out.splitlines()[0].split(" | ")[0]
 
 
-@pytest.mark.parametrize("raw", ["TestDuration=40k", "foo", "''=10", "x=20:10"])
+@pytest.mark.parametrize("raw", ["TestDuration=40k", "foo", "''=10", "x=20:10", "x(*=1"])
 @pytest.mark.parametrize("option", ["--warningx", "--criticalx"])
 def test_malformed_rule_unknown_before_container(run_check, option, raw):
     rc, out = run_check(_report(), extra=(option, raw))
@@ -492,7 +517,7 @@ def test_no_threshold_options_config_empty(run_check, monkeypatch):
     assert seen["config"].warningx == () and seen["config"].criticalx == ()
 
 
-@pytest.mark.parametrize("raw", ["x=40k", "foo", "''=10", "x=20:10"])
+@pytest.mark.parametrize("raw", ["x=40k", "foo", "''=10", "x=20:10", "x(*=1"])
 @pytest.mark.parametrize("option", ["--warningx", "--criticalx"])
 @pytest.mark.parametrize("mode", ["--shell", "--authoring"])
 def test_shell_malformed_rule_unknown_before_container(run_check, mode, option, raw):
@@ -572,12 +597,12 @@ _STEPS_STDOUT = ["NagiosPerfData: 'step_a'=100ms", "NagiosPerfData: 'step_b'=100
 
 
 @pytest.mark.parametrize("opts,expected", [
-    (_thr(("w", "step*=3000"), ("w", "step_report=10000")),
+    (_thr(("w", "step_.*=3000"), ("w", "step_report=10000")),
      ["'step_a'=100ms;3000;", "'step_b'=100ms;3000;", "'step_report'=100ms;10000;"]),
-    (_thr(("w", "step_report=10000"), ("w", "step*=3000")),
-     ["'step_a'=100ms;3000;", "'step_b'=100ms;3000;", "'step_report'=100ms;3000;"]),
+    (_thr(("w", "step_report=10000"), ("w", "step_.*=3000")),
+     ["'step_a'=100ms;3000;", "'step_b'=100ms;3000;", "'step_report'=100ms;10000;"]),
 ])
-def test_us3_last_matching_rule_wins(run_check, opts, expected):
+def test_us3_exact_beats_pattern_in_any_order(run_check, opts, expected):
     rc, out = run_check(_report(duration=100, stdout=_STEPS_STDOUT), extra=opts)
     assert rc == 0
     perf = _split(out)[2].split()
