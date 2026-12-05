@@ -1043,7 +1043,7 @@ for details.
 #### Thresholds
 
 `--warningx LABEL=RANGE` and `--criticalx LABEL=RANGE` turn a passing run
-WARNING or CRITICAL when a perfdata value lies outside a limit, without
+WARNING or CRITICAL when a perfdata value breaches a limit, without
 touching the test. Example for the hosted demo portal
 (`DEMOHOST/DEMOPORTAL`, test in `demo-portal/check/`): warn above 20 s,
 critical above 40 s for the whole test, and critical when the `Login`

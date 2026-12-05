@@ -14,7 +14,7 @@ From 0.23.0 on, each release has a versioned heading
 ### Added
 
 - `--warningx LABEL=RANGE` and `--criticalx LABEL=RANGE` (repeatable): a
-  passing run turns WARNING or CRITICAL when a perfdata value lies outside
+  passing run turns WARNING or CRITICAL when a perfdata value breaches
   RANGE (Nagios range syntax `10`, `10:`, `~:10`, `10:20`, `@10:20`). LABEL
   is matched case-sensitively against the printed perfdata labels and may
   be a shell-style pattern (`'step*'`); for each label and option the last
