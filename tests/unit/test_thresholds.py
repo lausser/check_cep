@@ -4,6 +4,8 @@ Building blocks first (range grammar, rule parsing, perfdata fields, the
 FR-015 number helper, the options), then evaluation and status merge, then
 main()-level acceptance tests with a fake container run.
 """
+from decimal import Decimal
+
 import pytest
 
 from conftest import _cep_mod as cep, make_config
@@ -75,6 +77,16 @@ def test_range_malformed(text):
         cep.parse_nagios_range(text)
 
 
+def test_range_large_integers_are_exact():
+    """Floats merge 2**53 and 2**53+1; bounds and values must not (FR-002)."""
+    with pytest.raises(ValueError, match=r"start > end"):
+        cep.parse_nagios_range("9007199254740993:9007199254740992")
+    rng = cep.parse_nagios_range("~:9007199254740992")
+    assert rng.alerts(cep.perfdata_number("9007199254740993")) is True
+    assert rng.alerts(cep.perfdata_number("9007199254740992")) is False
+    assert cep.parse_nagios_range("0.1:0.3").alerts(cep.perfdata_number("0.3")) is False
+
+
 def test_range_start_after_end_reason():
     with pytest.raises(ValueError, match=r"start > end"):
         cep.parse_nagios_range("20:10")
@@ -143,8 +155,8 @@ def test_perfdata_number_invalid(value):
 
 
 @pytest.mark.parametrize("value,expected", [
-    ("12345", 12345.0), ("0.25", 0.25), ("1.", 1.0), ("1e-05", 1e-05),
-    (7, 7.0), (2.5, 2.5),
+    ("12345", Decimal("12345")), ("0.25", Decimal("0.25")), ("1.", Decimal("1")),
+    ("1e-05", Decimal("0.00001")), (7, Decimal(7)), (2.5, Decimal("2.5")),
 ])
 def test_perfdata_number_valid(value, expected):
     assert cep.perfdata_number(value) == expected
@@ -219,7 +231,10 @@ def test_apply_both_breached_only_critical_line():
 def test_apply_label_crlf_printed_as_space():
     out = cep.apply_thresholds([_pd("a\r\nb", "50")], (),
                                _rules("a*=20", option="--criticalx"))
-    assert out.breaches == ["CRITICAL - a  b=50ms (critical range 20)"]
+    assert out.breaches == ["CRITICAL - a b=50ms (critical range 20)"]
+    out = cep.apply_thresholds([_pd("a\rb\nc", "50")], (),
+                               _rules("a*=20", option="--criticalx"))
+    assert out.breaches == ["CRITICAL - a b c=50ms (critical range 20)"]
 
 
 def test_apply_non_finite_matched_becomes_zero():
@@ -477,10 +492,13 @@ def test_no_threshold_options_config_empty(run_check, monkeypatch):
     assert seen["config"].warningx == () and seen["config"].criticalx == ()
 
 
-def test_shell_malformed_rule_unknown_before_container(run_check):
-    rc, out = run_check(_report(), extra=("--shell", "--criticalx", "x=40k"))
+@pytest.mark.parametrize("raw", ["x=40k", "foo", "''=10", "x=20:10"])
+@pytest.mark.parametrize("option", ["--warningx", "--criticalx"])
+@pytest.mark.parametrize("mode", ["--shell", "--authoring"])
+def test_shell_malformed_rule_unknown_before_container(run_check, mode, option, raw):
+    rc, out = run_check(_report(), extra=(mode, option, raw))
     assert rc == 3
-    assert out.startswith("UNKNOWN - --criticalx x=40k")
+    assert out.startswith(f"UNKNOWN - {option} {raw}")
     assert run_check.calls == 0
 
 
@@ -635,3 +653,52 @@ def test_percent_min_max_with_threshold(run_check):
     assert rc == 1
     assert "'cpu'=85%;80;95;0;100" in _split(out)[2].split()
     assert _split(out)[3][0] == "WARNING - cpu=85% (warning range 80)"
+
+
+# ---------------------------------------------------------------------------
+# Council run-5 additions: output-level cases for SC-006
+# ---------------------------------------------------------------------------
+
+def test_author_warning_mixed_breaches_raised_to_critical(run_check):
+    """WARNING → CRITICAL lists every breach, the WARNING one too (FR-010a)."""
+    report = _report(duration=45000, stdout=["NagiosPerfData: 'step_a'=3500ms"])
+    _, base = run_check(report, rc=1)
+    rc, out = run_check(report, rc=1, extra=_thr(("w", "step*=3000"), ("c", "TestDuration=40000")))
+    assert rc == 2
+    assert _split(out)[3] == ["CRITICAL - TestDuration=45000ms (critical range 40000)",
+                              "WARNING - step_a=3500ms (warning range 3000)"] + _split(base)[3]
+
+
+def test_item_breaching_both_ranges_one_line(run_check):
+    report = _report(duration=45000)
+    rc, out = run_check(report, extra=US1_OPTS)
+    assert rc == 2
+    assert [l for l in _split(out)[3] if "TestDuration" in l] == \
+        ["CRITICAL - TestDuration=45000ms (critical range 40000)"]
+
+
+def test_step_hint_precedes_testduration(run_check):
+    report = _report(duration=45000, steps=[("login page", 6200)])
+    rc, out = run_check(report, extra=_thr(("c", "LoginPage=5000"), ("c", "TestDuration=40000")))
+    assert rc == 2
+    assert _split(out)[3][:2] == ["CRITICAL - LoginPage=6200ms (critical range 5000)",
+                                  "CRITICAL - TestDuration=45000ms (critical range 40000)"]
+
+
+def test_first_line_with_report_url_differs_only_in_status(run_check):
+    report = _report(duration=45000)
+    url = ("--report-url", "/r/%h/%s/index.html")
+    _, base = run_check(report, extra=url)
+    _, out = run_check(report, extra=url + _thr(("c", "TestDuration=40000")))
+    b_head, t_head = base.splitlines()[0], out.splitlines()[0]
+    assert t_head.split(" | ")[0] == "CRITICAL" + b_head.split(" | ")[0][len("OK"):]
+    assert "Report</a>" in t_head
+
+
+def test_hint_line_is_masked(run_check, monkeypatch):
+    monkeypatch.setenv("CEP_TEST_SECRET", "s3cr3t-value")
+    report = _report(duration=100, stdout=["NagiosPerfData: 'tok_s3cr3t-value'=5ms"])
+    rc, out = run_check(report, extra=("--environ", "CEP_TEST_SECRET") + _thr(("c", "tok_*=1")))
+    assert rc == 2
+    hint = _split(out)[3][0]
+    assert hint == "CRITICAL - tok_***=5ms (critical range 1)"

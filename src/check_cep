@@ -11,6 +11,7 @@ import base64
 import binascii
 import fnmatch
 from dataclasses import asdict, dataclass, field
+from decimal import Decimal, InvalidOperation
 import io
 import json
 import logging
@@ -207,14 +208,29 @@ _RANGE_RE = re.compile(
     rf"|(?P<bare>{_RANGE_NUM}))")
 
 
+def _exact_number(text: str) -> Optional[Decimal]:
+    """Exact value of a number that is also finite as a float, else None.
+
+    Decimal keeps large integers distinct (float merges 2**53 and 2**53+1);
+    the float check keeps FR-002/FR-015 "finite after conversion".
+    """
+    try:
+        number = Decimal(text)
+        if number.is_finite() and math.isfinite(float(text)):
+            return number
+    except (InvalidOperation, ValueError, OverflowError):
+        pass
+    return None
+
+
 class NagiosRange(NamedTuple):
-    """A Nagios threshold range; None bounds are infinite."""
+    """A Nagios threshold range; None bounds are infinite. Bounds are exact."""
     text: str
-    start: Optional[float]
-    end: Optional[float]
+    start: Optional[Decimal]
+    end: Optional[Decimal]
     inside: bool
 
-    def alerts(self, v: float) -> bool:
+    def alerts(self, v: Decimal) -> bool:
         """True if v breaches the range (inclusive bounds both ways)."""
         within = ((self.start is None or v >= self.start)
                   and (self.end is None or v <= self.end))
@@ -226,16 +242,17 @@ def parse_nagios_range(text: str) -> NagiosRange:
     m = _RANGE_RE.fullmatch(text)
     if not m:
         raise ValueError(f"invalid threshold range '{text}'")
+    bounds = {k: _exact_number(m[k]) for k in ("tend", "start", "end", "bare") if m[k]}
+    if None in bounds.values():
+        raise ValueError(f"invalid threshold range '{text}' (number out of range)")
     if m["tilde"]:
-        start, end = None, float(m["tend"])
+        start, end = None, bounds["tend"]
     elif m["colon"]:
-        start, end = float(m["start"]), (float(m["end"]) if m["end"] else None)
+        start, end = bounds["start"], bounds.get("end")
     else:
-        start, end = 0.0, float(m["bare"])
+        start, end = Decimal(0), bounds["bare"]
         if end < 0:
             raise ValueError(f"invalid threshold range '{text}' (negative end, start is 0)")
-    if any(b is not None and not math.isfinite(b) for b in (start, end)):
-        raise ValueError(f"invalid threshold range '{text}' (number out of range)")
     if start is not None and end is not None and start > end:
         raise ValueError(f"invalid threshold range '{text}' (start > end)")
     return NagiosRange(text, start, end, bool(m["inside"]))
@@ -263,13 +280,9 @@ def parse_threshold_arg(option: str, raw: str) -> ThresholdRule:
     return ThresholdRule(label, rng)
 
 
-def perfdata_number(value: Any) -> Optional[float]:
-    """The finite float a perfdata value stands for, else None (FR-015)."""
-    try:
-        number = float(str(value))
-    except (TypeError, ValueError):
-        return None
-    return number if math.isfinite(number) else None
+def perfdata_number(value: Any) -> Optional[Decimal]:
+    """The exact finite number a perfdata value stands for, else None (FR-015)."""
+    return _exact_number(str(value))
 
 
 _THRESHOLD_RANK = {"OK": 0, "WARNING": 1, "CRITICAL": 2}
@@ -316,7 +329,7 @@ def apply_thresholds(perfdata: List[Dict[str, Any]],
         number = perfdata_number(item["value"])
         if number is None:
             item["value"] = "0"
-            number = 0.0
+            number = Decimal(0)
         items.append(item)
         if crit is not None and crit.range.alerts(number):
             state, kind, rng = "CRITICAL", "critical", crit.range
@@ -326,7 +339,7 @@ def apply_thresholds(perfdata: List[Dict[str, Any]],
             continue
         if _THRESHOLD_RANK[state] > _THRESHOLD_RANK[worst]:
             worst = state
-        label = re.sub(r"[\r\n]", " ", item["label"])
+        label = re.sub(r"\r\n|[\r\n]", " ", item["label"])
         breaches.append(f"{state} - {label}={item['value']}{item.get('unit', '')} "
                         f"({kind} range {rng.text})")
     return ThresholdOutcome(items, worst, breaches)
