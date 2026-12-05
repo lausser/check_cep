@@ -1011,7 +1011,7 @@ and writes results to `$OMD_ROOT/var/tmp/check_cep/webserver01/E2E_Login_Check/`
 | `--debug` | off | Verbose logging |
 | `--shell` | off | Interactive bash shell |
 | `--headed` | off | Headed browser on your desktop (Wayland/X11 auto-detected, debug only) |
-| `--warningx LABEL=RANGE` | — | WARNING if a perfdata value breaches RANGE (Nagios range syntax). Repeatable; LABEL may be a pattern; the last matching rule wins. See [Thresholds](#thresholds) |
+| `--warningx LABEL=RANGE` | — | WARNING if a perfdata value breaches RANGE (Nagios range syntax). Repeatable; a LABEL with `*` is a regular expression; an exact LABEL beats a regex, else the longest regex wins. See [Thresholds](#thresholds) |
 | `--criticalx LABEL=RANGE` | — | Same, CRITICAL |
 | `--vnc` | off | VNC fallback for headed mode — use with `--headed` on Wayland when vision tests must match headless references (see [VNC Fallback](#vnc-fallback-for-wayland--vision-tests---vnc)) |
 
@@ -1073,16 +1073,26 @@ point (`-5:5`, `0.5:1.5`). Everything else is malformed, for example `:10`,
 (the bare form starts at 0).
 
 **Labels** are matched against the perfdata labels as printed, case-
-sensitively. LABEL may be a shell-style pattern (`*`, `?`, `[...]`); quote
-it for the shell. For each label and each option the **last** matching rule
-wins, so a general rule comes first and exceptions after it:
+sensitively, the same way as in the `check_*_health` plugins
+(Monitoring::GLPlugin):
+
+- A LABEL containing `*` is a **regular expression** (Python `re`, which
+  covers the Perl syntax in common use), matched unanchored like Perl's
+  `$label =~ /LABEL/`: `'Submit.*'`, `'^Order.*'`. Mind that `c*` alone
+  means "zero or more c" and matches every label; write `c.*` or `'^c.*'`.
+- Any other LABEL matches only the identical label.
+- For each label and each option, an exact LABEL wins over a regular
+  expression; otherwise the longest matching regular expression applies.
+  On a tie, the later rule on the command line applies. Apart from that
+  the order does not matter:
 
 ```bash
-  --warningx 'Submit*=3000' --warningx 'SubmitAndApproval=10000'
+  --warningx 'Submit.*=3000' --warningx 'SubmitAndApproval=10000'
 ```
 
-One pair of quotes around the label is removed (`'Login*'=5000`); the rule
-is split at the last `=`.
+Quote the rule for the shell. One pair of quotes around the label is
+removed (`'Login.*'=5000`); the rule is split at the last `=`. An invalid
+regular expression is a malformed rule.
 
 **Output.** Every item a rule applies to carries the limits in the standard
 perfdata fields, for graphers: `'TestDuration'=45000ms;20000;40000`,

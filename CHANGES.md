@@ -16,9 +16,12 @@ From 0.23.0 on, each release has a versioned heading
 - `--warningx LABEL=RANGE` and `--criticalx LABEL=RANGE` (repeatable): a
   passing run turns WARNING or CRITICAL when a perfdata value breaches
   RANGE (Nagios range syntax `10`, `10:`, `~:10`, `10:20`, `@10:20`). LABEL
-  is matched case-sensitively against the printed perfdata labels and may
-  be a shell-style pattern (`'step*'`); for each label and option the last
-  matching rule wins. See README "Thresholds".
+  is matched case-sensitively against the printed perfdata labels, as in
+  the `check_*_health` plugins (Monitoring::GLPlugin): a LABEL containing
+  `*` is a regular expression (Python `re`) matched unanchored like Perl's
+  `=~` (`'step_.*'`), any other LABEL is exact; an exact LABEL beats a
+  regex, otherwise the longest matching regex applies. See README
+  "Thresholds".
 - Items a rule applies to carry the limits in the perfdata fields
   (`'TestDuration'=45000ms;20000;40000`, `'Login'=6200ms;;5000`), on every
   run, also failed and broken ones.
@@ -35,7 +38,8 @@ From 0.23.0 on, each release has a versioned heading
 - Thresholds only raise a passed run (OK/WARNING). A failed run stays
   CRITICAL and a broken run stays UNKNOWN; thresholds never produce UNKNOWN
   after the container run.
-- A malformed rule (no `=`, empty label, malformed range, start > end) ends
+- A malformed rule (no `=`, empty label, invalid regular expression,
+  malformed range, start > end) ends
   the check with UNKNOWN before any container starts, naming the first such
   rule on the command line (also with `--shell`).
 - A rule whose label matches nothing has no effect.
