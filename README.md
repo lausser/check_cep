@@ -271,7 +271,7 @@ Build the image once (`make image-ai`, see *Makefile Targets* above), then:
 
 ```bash
 check_cep --host-name onvista --service-description Portfolio \
-          --image check_cep:ai --probe-location dev --authoring
+          --image localhost/check_cep:ai-latest --probe-location dev --authoring
 ```
 
 See the **AI-Assisted Test Authoring** chapter in
@@ -289,7 +289,7 @@ python3 src/check_cep \
   --probe-location local \
   --test-source local \
   --result-dest local \
-  --test-dir /tmp/my-first-test \
+  --test-artifact /tmp/my-first-test \
   --result-dir /tmp/my-first-results \
   --timeout 60
 ```
@@ -557,7 +557,7 @@ python3 src/check_cep \
   --probe-location local \
   --test-source local \
   --result-dest local \
-  --test-dir /tmp/my-first-test \
+  --test-artifact /tmp/my-first-test \
   --result-dir /tmp/my-first-results \
   --timeout 60 \
   --debug
@@ -575,7 +575,7 @@ python3 src/check_cep \
   --probe-location local \
   --test-source local \
   --result-dest local \
-  --test-dir /tmp/my-first-test \
+  --test-artifact /tmp/my-first-test \
   --result-dir /tmp/my-first-results \
   --timeout 60 \
   --shell
@@ -620,7 +620,7 @@ python3 src/check_cep \
   --probe-location local \
   --test-source local \
   --result-dest local \
-  --test-dir /tmp/my-first-test \
+  --test-artifact /tmp/my-first-test \
   --result-dir /tmp/my-first-results \
   --timeout 60
 ```
@@ -659,7 +659,7 @@ python3 src/check_cep \
   --probe-location local \
   --test-source local \
   --result-dest local \
-  --test-dir /tmp/my-first-test \
+  --test-artifact /tmp/my-first-test \
   --result-dir /tmp/my-first-results \
   --timeout 300
 ```
@@ -769,7 +769,7 @@ python3 src/check_cep \
   --probe-location local \
   --test-source local \
   --result-dest local \
-  --test-dir /tmp/my-first-test \
+  --test-artifact /tmp/my-first-test \
   --result-dir /tmp/my-first-results \
   --timeout 60
 
@@ -1083,13 +1083,13 @@ make image-ai      # Build the AI-enhanced image (localhost/check_cep:ai-latest)
 make test-image-ai # Build the AI-enhanced test image (check_cep:test-ai)
 make test-local    # Build test image + run tests without external services
 make test-all      # Build test image + run full suite including S3 and Loki tests
-make test-clean    # Stop and remove the MinIO + Loki compose stack
+make test-clean    # Stop and remove the SeaweedFS (S3) + Loki compose stack
 ```
 
 ### Quick Start: Local-Only Tests
 
 ```bash
-# Run local-mode tests — no MinIO, no Loki required
+# Run local-mode tests — no S3, no Loki required
 # (automatically builds check_cep:test if src/container/ changed)
 make test-local
 ```
@@ -1119,9 +1119,9 @@ make test-all      # builds test image, starts compose stack, runs everything, t
 ```
 
 `make test-all` runs `pytest tests/integration/ -v`. The session-scoped
-`compose_stack` fixture starts MinIO and Loki automatically, waits for them to
-become ready, creates the required buckets, runs all tests, and then tears down
-the stack. No manual `podman-compose` invocation needed.
+`compose_stack` fixture starts SeaweedFS (S3) and Loki automatically, waits for
+them to become ready, creates the required buckets, runs all tests, and then
+tears down the stack. No manual `podman-compose` invocation needed.
 
 To leave the stack running between runs for faster iteration:
 
@@ -1207,7 +1207,7 @@ tests/
 │   ├── tc_timeout/tc_timeout.test.ts
 │   └── tc_syntax/tc_syntax.test.ts
 ├── compose/
-│   └── docker-compose.yml         # MinIO + Loki service definitions
+│   └── docker-compose.yml         # SeaweedFS (S3) + Loki service definitions
 └── integration/
     ├── conftest.py                 # Helpers: run_check_cep(), run_check_cep_s3(),
     │                               #   local_test_dir(), query_loki(), omd_env, test_env

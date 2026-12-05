@@ -1360,7 +1360,7 @@ case:
 
 ```bash
 check_cep --host-name onvista --service-description Portfolio \
-          --image check_cep:ai --probe-location dev \
+          --image localhost/check_cep:ai-latest --probe-location dev \
           --authoring
 ```
 
