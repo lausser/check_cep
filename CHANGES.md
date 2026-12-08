@@ -9,7 +9,7 @@ From 0.23.0 on, each release has a versioned heading
 
 ---
 
-## 0.29.2 — Unreleased — Headed authoring browsers
+## 0.29.2 — 2026-12-08 — Headed authoring browsers
 
 - `--headed`/`--vnc` now also set `PLAYWRIGHT_MCP_HEADLESS=false`, so the
   authoring agent's `playwright-cli open` shows its browser on the spectator's
