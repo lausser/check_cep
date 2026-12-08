@@ -52,8 +52,8 @@ def test_reserved_tables_are_exact():
     assert cep.RESERVED_ENV_NAMES == frozenset(
         "TEST_SOURCE RESULT_DEST LOGGING PWTIMEOUT PROBE_LOCATION TESTIDENT TERM "
         "FORCE_COLOR CEP_STARTED DEBUG HEADED BROWSER REPORT_PATH CEP_SLOW_MO "
-        "CEP_VISION_HIGHLIGHT_MS CEP_PLUGIN_VERSION".split())
-    assert len(cep.RESERVED_ENV_NAMES) == 16
+        "CEP_VISION_HIGHLIGHT_MS CEP_PLUGIN_VERSION PLAYWRIGHT_MCP_HEADLESS".split())
+    assert len(cep.RESERVED_ENV_NAMES) == 17
     assert cep.RESERVED_ENV_PREFIXES == ("NAGIOS_", "TEST_ARTIFACT", "S3_", "AWS_", "LOKI_")
 
 
@@ -182,6 +182,16 @@ def test_spectate_vnc():
     argv = _argv(ctx)
     assert "127.0.0.1:5900:5900" in argv
     assert build_env_vars(ctx)["HEADED"] == "1"
+
+
+@pytest.mark.parametrize("flag", ["headed", "vnc"])
+def test_spectate_makes_playwright_cli_headed(flag):
+    env = build_env_vars(make_ctx(config=make_config(**{flag: True})))
+    assert env["PLAYWRIGHT_MCP_HEADLESS"] == "false"
+
+
+def test_headless_leaves_playwright_cli_alone():
+    assert "PLAYWRIGHT_MCP_HEADLESS" not in build_env_vars(make_ctx())
 
 
 # ---------------------------------------------------------------------------

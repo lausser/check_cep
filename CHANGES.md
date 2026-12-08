@@ -9,6 +9,13 @@ From 0.23.0 on, each release has a versioned heading
 
 ---
 
+## 0.29.2 — Unreleased — Headed authoring browsers
+
+- `--headed`/`--vnc` now also set `PLAYWRIGHT_MCP_HEADLESS=false`, so the
+  authoring agent's `playwright-cli open` shows its browser on the spectator's
+  display. Before, only the verification run and the `chrome-devtools` MCP
+  were visible; the agent had to know to pass `--headed`.
+
 ## 0.29.1 — 2026-12-06 — Python 3.6 on the monitoring host
 
 `check_cep` again runs with the stock Python 3.6 of CentOS 7, SLES 15 and

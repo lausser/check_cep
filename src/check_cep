@@ -916,7 +916,7 @@ RESERVED_ENV_NAMES = frozenset({
     "TEST_SOURCE", "RESULT_DEST", "LOGGING", "PWTIMEOUT", "PROBE_LOCATION",
     "TESTIDENT", "TERM", "FORCE_COLOR", "CEP_STARTED", "DEBUG", "HEADED",
     "BROWSER", "REPORT_PATH", "CEP_SLOW_MO", "CEP_VISION_HIGHLIGHT_MS",
-    "CEP_PLUGIN_VERSION",
+    "CEP_PLUGIN_VERSION", "PLAYWRIGHT_MCP_HEADLESS",
 })
 RESERVED_ENV_PREFIXES = ("NAGIOS_", "TEST_ARTIFACT", "S3_", "AWS_", "LOKI_")
 
@@ -1003,6 +1003,10 @@ def build_env_vars(ctx: RunContext) -> Dict[str, str]:
 
     if ctx.config.headed or ctx.config.vnc:
         env["HEADED"] = "1"
+        # The authoring agent's `playwright-cli open` is headless unless told
+        # otherwise; this makes it open visible windows without the agent
+        # having to remember `--headed`.
+        env["PLAYWRIGHT_MCP_HEADLESS"] = "false"
 
     env["BROWSER"] = ctx.config.browser
 
