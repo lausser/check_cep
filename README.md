@@ -15,47 +15,11 @@ plain-language description: [try AI-assisted authoring](#dont-want-to-write-the-
   so the stock `python3` of CentOS 7, SLES 15 or Rocky 8 is enough)
 - Internet access (to pull the base image and for tests to reach target websites)
 
-### Rootless Podman Setup for OMD Site Users
+To try check_cep on your own machine, that is all: if
+`podman run --rm docker.io/library/hello-world` works for you, continue below.
 
----
-
-#### Quick Setup (copy & paste)
-
-Run all of this as **root**, then open a fresh SSH session as the site user:
-
-```bash
-# 1. Subordinate UID/GID ranges — lets Podman create user namespaces
-usermod --add-subuids 100000-165535 --add-subgids 100000-165535 cep
-
-# 2. Linger — keeps the systemd user session alive without a login
-loginctl enable-linger cep
-
-# 3. Optional: delegate the io cgroup controller — only needed for I/O metrics
-mkdir -p /etc/systemd/system/user@.service.d
-cat > /etc/systemd/system/user@.service.d/delegate.conf << 'EOF'
-[Service]
-Delegate=cpu cpuset io memory pids
-EOF
-systemctl daemon-reload
-systemctl restart user@$(id -u cep).service
-```
-
-Quick sanity check:
-
-```bash
-grep -q io /sys/fs/cgroup/user.slice/cgroup.subtree_control && echo "io: OK" || echo "io: MISSING"
-```
-
-Then log in as `cep` in a **new SSH session** (not `su`) and run a test check.
-
-> **Want to understand *why* each step is needed?** See [Appendix A — Rootless
-> Podman Internals](#appendix-a--rootless-podman-internals) at the end of this
-> document for a deep dive into user namespaces, systemd linger, and cgroup
-> controller delegation.
->
-> **`--headed` / `--vnc` / `--authoring` fail with `OCI permission denied`
-> on `…/overlay/…/merged`?** The site home is too tight for `--userns=keep-id`.
-> See [Permission denied making overlay merged private](#permission-denied-making-overlay-merged-private).
+Installing it on an OMD monitoring server needs a
+[one-time setup as root](#rootless-podman-setup-for-omd-site-users) first.
 
 ---
 
@@ -67,15 +31,18 @@ Released images are published to the GitHub Container Registry
 (linux/amd64 only):
 
 ```bash
-podman pull ghcr.io/lausser/check_cep:0.24.0
-python3 check_cep --version        # → check_cep 0.24.0 — use the same version for plugin and image
+podman pull ghcr.io/lausser/check_cep:latest
 ```
+
+That is the simplest way to try it out. In production, pin a release number
+instead, and use the same version for plugin and image
+(`python3 src/check_cep --version`).
 
 | Tag | Moves? | Use |
 |---|---|---|
-| `X.Y.Z` (e.g. `0.24.0`) | never | **production** — pin this in `--image` |
-| `X.Y.Z-pwP.Q.R` (e.g. `0.24.0-pw1.60.0`) | never | same image, Playwright version visible in the tag |
-| `X.Y` (e.g. `0.24`) | yes | opt-in: follow patch releases of one minor version |
+| `X.Y.Z` | never | **production** — pin this in `--image` |
+| `X.Y.Z-pwP.Q.R` | never | same image, Playwright version visible in the tag |
+| `X.Y` | yes | opt-in: follow patch releases of one minor version |
 | `latest` | yes | trying things out only |
 
 The strictest pin is the digest:
@@ -1026,6 +993,49 @@ notebook), every default resolves against the current directory instead:
 and the log `./var/log/check_cep.log` (skipped if `./var/log/` is missing).
 Run check_cep from the clone root with only `--host-name` and
 `--service-description`; `var/` is git-ignored.
+
+### Rootless Podman Setup for OMD Site Users
+
+**Only for an OMD monitoring server, once per site.** There, checks run as the
+site user without anyone being logged in, and Podman needs two things set up for
+that. Nothing here creates a user: it adjusts your existing site user, called
+`cep` in this example.
+
+Run as **root**, then open a fresh SSH session as the site user:
+
+```bash
+# 1. Subordinate UID/GID ranges — lets Podman create user namespaces
+usermod --add-subuids 100000-165535 --add-subgids 100000-165535 cep
+
+# 2. Linger — keeps the systemd user session alive without a login
+loginctl enable-linger cep
+
+# 3. Optional: delegate the io cgroup controller — only needed for I/O metrics
+mkdir -p /etc/systemd/system/user@.service.d
+cat > /etc/systemd/system/user@.service.d/delegate.conf << 'EOF'
+[Service]
+Delegate=cpu cpuset io memory pids
+EOF
+systemctl daemon-reload
+systemctl restart user@$(id -u cep).service
+```
+
+Quick sanity check:
+
+```bash
+grep -q io /sys/fs/cgroup/user.slice/cgroup.subtree_control && echo "io: OK" || echo "io: MISSING"
+```
+
+Then log in as `cep` in a **new SSH session** (not `su`) and run a test check.
+
+> **Want to understand *why* each step is needed?** See [Appendix A — Rootless
+> Podman Internals](#appendix-a--rootless-podman-internals) at the end of this
+> document for a deep dive into user namespaces, systemd linger, and cgroup
+> controller delegation.
+>
+> **`--headed` / `--vnc` / `--authoring` fail with `OCI permission denied`
+> on `…/overlay/…/merged`?** The site home is too tight for `--userns=keep-id`.
+> See [Permission denied making overlay merged private](#permission-denied-making-overlay-merged-private).
 
 ### Report Viewer
 
