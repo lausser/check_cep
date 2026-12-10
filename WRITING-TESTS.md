@@ -15,6 +15,94 @@ refer to the [Playwright documentation](https://playwright.dev/docs/intro).
 
 ---
 
+## Where check_cep Reads and Writes
+
+Every path check_cep uses is built from four inputs: the site root, the
+host name (`--host-name`, `%h`), the service description
+(`--service-description`, `%s`) and, optionally, `--test-artifact`.
+
+**The site root** is `$OMD_ROOT` inside an OMD site. When `OMD_ROOT` is
+unset or empty, it is the current directory, so a repository clone or any
+plain folder works as a site. Relative paths on the command line also
+resolve against the current directory.
+
+**The service folder** `<site root>/etc/check_cep/tests/<host>/<service>/`
+is the one place a test lives. The scheduled check runs it, and an
+authoring session writes into it. No copy or deployment step sits in
+between.
+
+```
+<site root>/
+├── etc/check_cep/tests/
+│   └── <host>/                       host folder
+│       ├── KNOWLEDGE.md              site knowledge, shared by the host's services
+│       └── <service>/                service folder = the test
+│           ├── <service>.ai          intent (AI authoring)
+│           ├── <service>.test.ts     the test
+│           ├── playwright.config.ts
+│           ├── VERIFICATION.md
+│           ├── assets/               screenshots, reference images
+│           └── functions/            helpers
+└── var/
+    ├── tmp/check_cep/<host>/<service>/   results: report, steps.json, packages
+    ├── tmp/check_cep.<host>__<service>.pid
+    └── log/check_cep.log
+```
+
+### What a run reads and writes
+
+| | Scheduled check | `--authoring` session |
+|---|---|---|
+| Tests come from | `--test-artifact` layers (repeatable, directories or `.tgz`), merged in order into a per-run copy; default the service folder | the service folder itself, mounted read-write; or exactly **one** `--test-artifact` directory instead (no archives, not with `--test-dir`) |
+| Inside the container | `/home/pwuser/tests` (a copy; the sources stay untouched) | `/home/pwuser/tests` = the service folder; the shell starts there |
+| Results go to | `--result-dir`, default `<site root>/var/tmp/check_cep/%h/%s` (`%t` adds one folder per run) | the same results folder: progress, metrics, the package from `cep_package` |
+| Site knowledge | — | a copy of `KNOWLEDGE.md` from the **parent** of the workspace, at `$CEP_KNOWLEDGE_FILE`; written back at the end |
+| Scratch output | — | `/home/pwuser/scratch`, discarded with the container |
+| PID file | `<site root>/var/tmp/check_cep.<host>__<service>.pid` | the same file, plus a second line `authoring` |
+
+The two modes share the PID file on purpose. A scheduled check that starts
+during a session ends `UNKNOWN - authoring in progress for <service> (PID N)`
+instead of running a half-written test.
+
+### The same service, three ways
+
+**Inside an OMD site** (`OMD_ROOT=/omd/sites/prod`):
+
+```bash
+check_cep --host-name asfinag --service-description Login …
+# tests:   /omd/sites/prod/etc/check_cep/tests/asfinag/Login
+# results: /omd/sites/prod/var/tmp/check_cep/asfinag/Login
+```
+
+**From a repository clone**, without `OMD_ROOT`:
+
+```bash
+cd ~/git/check_cep
+env -u OMD_ROOT src/check_cep --host-name asfinag --service-description Login …
+# tests:   ./etc/check_cep/tests/asfinag/Login
+# results: ./var/tmp/check_cep/asfinag/Login
+```
+
+**With an explicit `--test-artifact`**, for a folder outside the standard
+tree, or layers in a scheduled check:
+
+```bash
+check_cep --host-name asfinag --service-description Login \
+          --test-artifact /srv/cep/shared \
+          --test-artifact /srv/cep/asfinag/Login.tgz …
+# scheduled check: shared/ first, then the archive on top
+# results: still <site root>/var/tmp/check_cep/asfinag/Login
+```
+
+In an authoring session, the single `--test-artifact` directory takes the
+place of the service folder. Its parent folder supplies `KNOWLEDGE.md`.
+
+`%h` and `%s` work in `--test-artifact`, `--test-dir` and `--result-dir`, so
+one service definition in the monitoring configuration covers every
+host/service pair.
+
+---
+
 ## Folder Structure
 
 Every check runs on one tree, the *check root*: check_cep merges all
