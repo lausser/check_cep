@@ -219,8 +219,9 @@ into one tree, the check root `/home/pwuser/tests` inside the container:
   `playwright/.auth/user.json`) and is discarded after the run.
 - The run mode is decided on the merged tree, never on a single layer.
 - Layers are local only. `--test-source s3` takes exactly one
-  `--test-artifact`; `--authoring` ignores them (with a warning for more
-  than one).
+  `--test-artifact`. `--authoring` mounts no layers: it takes at most one
+  `--test-artifact` directory as its workspace and refuses archives or
+  several artifacts.
 - Without `--test-artifact`, the implicit default
   `$OMD_ROOT/etc/check_cep/tests/%h/%s` (or the deprecated `--test-dir`) is
   the only layer.
@@ -265,21 +266,34 @@ site's `DEMOHOST/DEMOPORTAL` service checks it.
 The `ai` image includes an **AI-assisted authoring** workflow: a
 non-technical user describes the check in a plain-language intent file
 (`*.ai`), and an admin runs a supervised session that explores the site and
-writes a deterministic test — no hand-written code. The deployed check runs
-with no AI at run time.
+writes a deterministic test — no hand-written code. The session works
+directly in the service folder `etc/check_cep/tests/<host>/<service>/`, so
+the authored test is the scheduled test; it runs with no AI at run time.
 
 Build the image once (`make image-ai`, see *Makefile Targets* above), then,
-for example for the basket of the hosted demo portal (see above):
+for example for the basket of the hosted demo portal (see above), prepare
+the service folder and start a session:
 
 ```bash
+mkdir -p "$OMD_ROOT/etc/check_cep/tests/DEMOHOST/Basket/assets"
+cp .agents/skills/cep-test-authoring/references/intent-template.ai \
+   "$OMD_ROOT/etc/check_cep/tests/DEMOHOST/Basket/Basket.ai"     # then describe the flow
 check_cep --host-name DEMOHOST --service-description Basket \
           --image localhost/check_cep:ai-latest --probe-location dev --authoring
 ```
 
-See the **AI-Assisted Test Authoring** chapter in
-[WRITING-TESTS.md](WRITING-TESTS.md#ai-assisted-test-authoring) for the full
-walkthrough (the intent template, the supervised session, review, and
-packaging).
+The shell opens in the service folder; type `opencode`. Only that folder is
+mounted (read-write); the host-level `KNOWLEDGE.md` (shared by all services
+of the host) is available as a copy at `$CEP_KNOWLEDGE_FILE` and copied back
+after the session. Exploration output belongs in `/home/pwuser/scratch/`,
+which disappears with the container; new files outside the test layout are
+reported at session end. Disable the service's active checks while
+authoring: a check that runs anyway ends `UNKNOWN - authoring in progress`.
+
+See [GUIDE.md](GUIDE.md) for the hands-on walkthrough and the
+**AI-Assisted Test Authoring** chapter in
+[WRITING-TESTS.md](WRITING-TESTS.md#ai-assisted-test-authoring) for the
+reference.
 
 ## 3. Run the Test
 
@@ -504,7 +518,7 @@ check_cep sets these variables itself; `--environ` rejects them with UNKNOWN
   `PROBE_LOCATION`, `TESTIDENT`, `TERM`, `FORCE_COLOR`, `CEP_STARTED`,
   `DEBUG`, `HEADED`, `BROWSER`, `REPORT_PATH`, `CEP_SLOW_MO`,
   `CEP_VISION_HIGHLIGHT_MS`, `CEP_PLUGIN_VERSION`,
-  `PLAYWRIGHT_MCP_HEADLESS`
+  `PLAYWRIGHT_MCP_HEADLESS`, `CEP_KNOWLEDGE_FILE`
 - prefixes: `NAGIOS_`, `TEST_ARTIFACT`, `S3_`, `AWS_`, `LOKI_`
 
 The display variables (`DISPLAY`, `WAYLAND_DISPLAY`, `XDG_RUNTIME_DIR`,
@@ -953,6 +967,14 @@ In a production OMD environment, the default paths are:
 
 Both support `%h` (hostname) and `%s` (service description) template variables.
 
+Outside an OMD site (`OMD_ROOT` unset or empty, e.g. a repository clone on a
+notebook), every default resolves against the current directory instead:
+`./etc/check_cep/tests/%h/%s`, `./var/tmp/check_cep/%h/%s`,
+`./var/tmp/testscripts_cache`, the PID file `./var/tmp/check_cep.<id>.pid`
+and the log `./var/log/check_cep.log` (skipped if `./var/log/` is missing).
+Run check_cep from the clone root with only `--host-name` and
+`--service-description`; `var/` is git-ignored.
+
 ### Report Viewer
 
 `setup-omd-site.sh` installs a Thruk plugin that lists the run history of a
@@ -1003,10 +1025,10 @@ and writes results to `$OMD_ROOT/var/tmp/check_cep/webserver01/E2E_Login_Check/`
 | `--test-source` | `local` | `local` or `s3` |
 | `--result-dest` | `local` | `local` or `s3` |
 | `--logging` | `none` | `none` or `loki` |
-| `--test-artifact` | `$OMD_ROOT/etc/check_cep/tests/%h/%s` | Test layer: directory or `.tgz`/`.tar.gz` (local), `/bucket/key.tgz` (S3). Repeatable for local sources; merged in order, later wins. Supports `%h`/`%s`. See [Layers](#layers) |
+| `--test-artifact` | `$OMD_ROOT/etc/check_cep/tests/%h/%s` (`./etc/…` without `OMD_ROOT`) | Test layer: directory or `.tgz`/`.tar.gz` (local), `/bucket/key.tgz` (S3). Repeatable for local sources; merged in order, later wins. Supports `%h`/`%s`. See [Layers](#layers) |
 | `--test-dir` | — | Deprecated single test directory (supports `%h`/`%s`); mutually exclusive with `--test-artifact` |
 | `--environ NAME[=VALUE]` | — | Pass an environment variable to the test container in every mode (repeatable). Values are masked as `***` in the output. See [Secrets](#6-secrets-and---environ) |
-| `--result-dir` | `$OMD_ROOT/var/tmp/check_cep/%h/%s` | Host-side result directory. Supports `%h` (hostname), `%s` (service), `%t` (Unix epoch of process start — creates a new directory per run) |
+| `--result-dir` | `$OMD_ROOT/var/tmp/check_cep/%h/%s` (`./var/…` without `OMD_ROOT`) | Host-side result directory. Supports `%h` (hostname), `%s` (service), `%t` (Unix epoch of process start — creates a new directory per run) |
 | `--report-retention` | off | Delete run directories older than this duration after each run (e.g. `24h`, `168h`). Requires `%t` in `--result-dir`. |
 | `--timeout` | `60` | Container timeout in seconds |
 | `--memory-limit` | `2g` | Container memory limit |

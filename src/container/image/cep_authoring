@@ -11,6 +11,11 @@
 # PREFLIGHT failure. Interruptible (SIGINT/SIGTERM) — stops promptly and
 # leaves the workspace inspectable.
 #
+# Layout (spec 030, contracts/authoring-tools.md): the intent file's folder is
+# the service workspace and the test folder at once. Site knowledge lives in
+# $CEP_KNOWLEDGE_FILE (a copy the host syncs back), progress report, metrics
+# and the package go to $CEP_RESULTS_DIR, Playwright output to the scratch area.
+#
 # Exit codes (orchestrator/shell codes, NOT Nagios status codes — this tool is
 # never on the monitoring output path):
 #   0  package produced
@@ -62,12 +67,14 @@ case "$CLEAN_RUNS" in ''|*[!0-9]*) echo "cep_authoring: -r must be an integer" >
 # --- derived paths ----------------------------------------------------------
 [ -f "$INTENT" ] || { echo "cep_authoring: intent file not found: $INTENT" >&2; exit 2; }
 INTENT="$(cd "$(dirname "$INTENT")" && pwd)/$(basename "$INTENT")"
-WORKSPACE="$(dirname "$INTENT")"           # site-level workspace root
+WORKSPACE="$(dirname "$INTENT")"           # the service workspace
 TESTNAME="$(basename "$INTENT" .ai)"
-TESTDIR="$WORKSPACE/$TESTNAME"
-KNOWLEDGE="$WORKSPACE/KNOWLEDGE.md"
-PROGRESS="$WORKSPACE/${TESTNAME}-progress.md"
-METRICS="$WORKSPACE/${TESTNAME}-metrics.json"
+TESTDIR="$WORKSPACE"                       # the test lives at the workspace root
+KNOWLEDGE="${CEP_KNOWLEDGE_FILE:-/home/pwuser/knowledge/KNOWLEDGE.md}"
+RESULTS="${CEP_RESULTS_DIR:-/home/pwuser/results}"
+SCRATCH="/home/pwuser/scratch"             # container-only, discarded with it
+PROGRESS="$RESULTS/${TESTNAME}-progress.md"
+METRICS="$RESULTS/${TESTNAME}-metrics.json"
 SKILL_DIR="${CEP_SKILL_DIR:-/home/pwuser/.agents/skills/cep-test-authoring}"
 CRITIC_PROMPT="$SKILL_DIR/references/critic-prompt.md"
 
@@ -107,10 +114,10 @@ preflight() {
     done < <(grep -oE '@[[:alnum:]._/-]+' "$INTENT" | sed 's/^@//')
     [ "$missing" -eq 0 ] || return 2
 
-    if [ -f "$KNOWLEDGE" ]; then
+    if [ -s "$KNOWLEDGE" ]; then
         log "PREFLIGHT: site knowledge found: $KNOWLEDGE"
     else
-        log "PREFLIGHT: no KNOWLEDGE.md yet (will be created on first findings)"
+        log "PREFLIGHT: site knowledge $KNOWLEDGE is empty (add findings there)"
     fi
 
     case "$MODEL" in
@@ -157,15 +164,20 @@ phase_author() {
     # "$TESTNAME/" made the model author into the wrong directory, so the RUN
     # phase found no test and the loop burned every iteration. Belt and braces:
     # absolute paths in the prompt AND run opencode from the workspace.
-    local prompt="Use the cep-test-authoring skill. The workspace root is \
-$WORKSPACE (your current directory); every file you create MUST live under it. \
-Author the deterministic \
-Playwright test described in @$INTENT into the folder $TESTDIR/ (use this \
-absolute path; do not create the folder anywhere else). Consult \
-@$KNOWLEDGE first if it exists. Explore with chrome-devtools-mcp to discover \
+    local prompt="Use the cep-test-authoring skill. The service workspace is \
+$WORKSPACE (your current directory). Author the deterministic Playwright test \
+described in @$INTENT at the workspace root: $TESTNAME.test.ts, \
+playwright.config.ts, helpers in functions/, reference images in assets/ \
+(use these absolute paths; create no test folder anywhere else). If a test \
+already exists there, improve it instead of starting over. Write to the \
+intent file only in its Lessons Learned section, and never create another \
+*.ai file. Consult the site knowledge @$KNOWLEDGE first and add your findings \
+to that file; never create a KNOWLEDGE.md in the workspace. Probe scripts, \
+trial screenshots and notes go ONLY to $SCRATCH/, never into the workspace. \
+Explore with chrome-devtools-mcp to discover \
 elements and confirm stable Playwright locators, reuse the sanctioned \
-robustness patterns, emit every requested value as perfdata, update \
-$KNOWLEDGE, and write $TESTDIR/VERIFICATION.md. Credentials come EXCLUSIVELY \
+robustness patterns, emit every requested value as perfdata, and write \
+$TESTDIR/VERIFICATION.md. Credentials come EXCLUSIVELY \
 from .env — never write a hardcoded fallback default (e.g. \`?? 'literal'\`) \
 for a credential value in source code, even if that value is also visible as \
 a public demo default elsewhere (the critic must treat this as a leak, not \
@@ -173,8 +185,9 @@ an exception); load it from .env and assert it is present instead. \
 Your task ends there: a \
 separate orchestrator step runs the independent critic and packages the test \
 automatically once the quality gate passes. Do NOT run cep_package yourself, \
-and do not try to read, locate, or execute anything outside $WORKSPACE — \
-those paths are intentionally unreachable from this session, so stop once \
+and do not try to read, locate, or execute anything outside $WORKSPACE, \
+$KNOWLEDGE and $SCRATCH/ — other paths are intentionally unreachable from \
+this session, so stop once \
 VERIFICATION.md is written rather than retrying denied actions."
     [ -n "$feedback" ] && prompt="$prompt
 
@@ -227,7 +240,9 @@ EOF
     fi
 
     while [ "$n" -lt "$CLEAN_RUNS" ]; do
-        if ( cd "$TESTDIR" && npx playwright test $headed_flag $config_flag ); then
+        # --output keeps test-results/ out of the workspace (spec 030 FR-021)
+        if ( cd "$TESTDIR" && npx playwright test --output "$SCRATCH/test-results" \
+                 $headed_flag $config_flag ); then
             n=$((n + 1))
             log "[iter $iter/$MAX_ITER] RUN: $n/$CLEAN_RUNS clean runs"
         else
@@ -299,6 +314,7 @@ phase_gate() {
 write_metrics() {
     local outcome="$1" iterations="$2"
     local wall=$(( $(date +%s) - START_EPOCH ))
+    mkdir -p "$RESULTS"
     cat > "$METRICS" <<EOF
 {
   "iterations_used": ${iterations},
@@ -314,6 +330,7 @@ EOF
 # --- progress report at cap exhaustion -------------------------------------
 write_progress_report() {
     local reason="$1"
+    mkdir -p "$RESULTS"
     {
         echo "# cep_authoring progress report — $TESTNAME"
         echo
@@ -365,7 +382,7 @@ while [ "$iter" -le "$MAX_ITER" ]; do
     verdict="$(phase_critic "$iter")"
     if phase_gate "$iter" "$verdict"; then
         log "[iter $iter/$MAX_ITER] PACKAGE"
-        if cep_package "$TESTDIR"; then
+        if cep_package "$WORKSPACE"; then
             write_metrics "packaged" "$iter"
             log "DONE: package produced for $TESTNAME"
             exit 0

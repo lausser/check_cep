@@ -1,5 +1,23 @@
 <!--
-Sync Impact Report (2026-12-05, spec 029)
+Sync Impact Report (2026-12-10, spec 030)
+- Version change: 2.5.0 → 2.6.0 (MINOR: the authoring exception now
+  names the service workspace, the knowledge copy and the scratch area)
+- Amended principles:
+  - IV. Container I/O Contract — the `--authoring` rw mount is the
+    service workspace (`tests/<host>/<service>/` or one `--test-artifact`
+    directory) and the shell's working directory; new mounts
+    `/home/pwuser/knowledge` (rw, authoring only) and
+    `/home/pwuser/scratch` (container-internal, authoring image)
+  - V. Security by Default — named exception: the authoring session's
+    rw workspace is also a check-mode test source; the operator
+    disables its active checks first, and a check of the same
+    host/service ends UNKNOWN "authoring in progress"
+- Templates requiring updates: none (plan/spec/tasks templates checked)
+- Approval: Gerhard Lausser (maintainer), 2026-12-10, spec 030 plan
+  review (not yet committed)
+- Follow-up TODOs: none
+
+Previous report (2026-12-05, spec 029)
 - Version change: 2.4.0 → 2.5.0 (MINOR: principle III gains a second,
   operator-controlled source of WARNING/CRITICAL)
 - Amended principles:
@@ -267,8 +285,16 @@ mounts are conditional on the active plugin mode:
 - `/home/pwuser/tests` — the **merged test tree**: built per run inside
   the container by the active source plugin (all local layers merged
   in order, a later layer wins; or the single S3 archive), **writable**,
-  discarded with the container. It is never bind-mounted, except the
-  site authoring workspace in `--authoring` mode (rw).
+  discarded with the container. It is never bind-mounted, except in
+  `--authoring` mode: there the **service authoring workspace**
+  (`tests/<host>/<service>/` or the single `--test-artifact`
+  directory) is mounted read-write and is the shell's working
+  directory.
+- `/home/pwuser/knowledge` — `--authoring` only, read-write: a
+  per-session copy of the host-level `KNOWLEDGE.md`; the host plugin
+  copies it back after the session.
+- `/home/pwuser/scratch` — `--authoring` image only, container-internal
+  scratch space, discarded with the container.
 - `/home/pwuser/results` — results output directory. Host-mounted (rw) when
   `--result-dest=local`; container-internal when `--result-dest=s3`.
 - `/home/pwuser/testscripts-cache` — S3 test script cache. Host-mounted (rw)
@@ -367,6 +393,11 @@ privilege within the constraints of E2E browser testing:
   lives in the container's own filesystem and is discarded with the
   container. The rest of the container filesystem SHOULD be
   read-only where feasible.
+  Exception: an `--authoring` session mounts its service workspace
+  read-write. Because that folder is also a check-mode test source,
+  the operator MUST disable active checks that use it before
+  authoring; a check of the same host/service that runs anyway ends
+  UNKNOWN "authoring in progress" through the per-service PID file.
 - Plugin credentials (S3, Loki, registry) MUST only be used when the
   operator explicitly selects a plugin that requires them. The
   default configuration (`--test-source local`, `--result-dest
@@ -453,4 +484,4 @@ proposals MUST verify compliance with the principles above.
 note confirming which principles were considered and how compliance
 was ensured.
 
-**Version**: 2.5.0 | **Ratified**: 2026-03-02 | **Last Amended**: 2026-12-05
+**Version**: 2.6.0 | **Ratified**: 2026-03-02 | **Last Amended**: 2026-12-10

@@ -15,10 +15,38 @@ package it.
 ## When to Use
 
 Use this skill when an admin has entered `check_cep --authoring` (a bash
-shell in the `ai` image, site workspace mounted read-write; keyless by
-default) and wants to produce a check from an intent file. You are working
-inside the container as `pwuser`; the site workspace is at
-`/home/pwuser/tests`.
+shell in the `ai` image, keyless by default) and wants to produce a check
+from an intent file. You are working inside the container as `pwuser`.
+
+## Where Things Live
+
+| Path | What | Lifetime |
+|---|---|---|
+| `/home/pwuser/tests` — **your current directory** | the **service workspace**: the folder this check runs from on schedule | kept |
+| `$CEP_KNOWLEDGE_FILE` (`/home/pwuser/knowledge/KNOWLEDGE.md`) | site knowledge shared by every service of this website | copied back to the host after the session |
+| `/home/pwuser/scratch/` | your scratch area for exploration | discarded with the container |
+| `/home/pwuser/results/` | progress reports, metrics, packages | kept |
+
+The workspace holds **only** this layout — a scheduled check runs it
+unchanged (no packaging or copy step):
+
+```
+<TestName>.ai              intent (exactly one; you edit only its Lessons Learned)
+<TestName>.test.ts         the test (more *.test.ts / *.spec.ts allowed)
+playwright.config.ts
+functions/                 helpers
+assets/                    reference files: template images for image matching, documents
+variables/  pages/         optional, as in WRITING-TESTS.md
+VERIFICATION.md  README.md  .env
+```
+
+- **Nothing else goes into the workspace.** Probe scripts, trial
+  screenshots, notes, downloaded pages and Playwright output (`--output`)
+  belong in `/home/pwuser/scratch/`. At session end check_cep lists every
+  new file outside this layout as a warning.
+- **Never create `KNOWLEDGE.md` in the workspace** — site knowledge lives
+  only in `$CEP_KNOWLEDGE_FILE`.
+- Other services of the same website are not visible from here, on purpose.
 
 ## The Golden Rule
 
@@ -45,12 +73,16 @@ This section covers PREFLIGHT through COMPARE.
    A missing required section is a hard stop — report which section is
    missing, by name, and ask the admin to complete the intent (FR-001b).
 2. Resolve every `@relative-filename` reference in the file. Each referenced
-   file (e.g. `@login-button.png`) MUST exist next to the intent file. If
-   any is missing, stop and name the missing file — do not proceed
-   (FR-001b).
-3. Read the site-level `KNOWLEDGE.md` (workspace root) before exploring from
+   file (e.g. `@assets/login-button.png`) MUST exist relative to the
+   workspace. If any is missing, stop and name the missing file — do not
+   proceed (FR-001b).
+3. Read the site knowledge `$CEP_KNOWLEDGE_FILE` before exploring from
    scratch — earlier sessions may already have solved consent dialogs,
    selectors, timing, or login quirks (see **Site Knowledge**).
+4. **Returning to an existing test?** If the workspace already holds a test,
+   read it, its `VERIFICATION.md` and the intent's `## Lessons Learned`
+   first, then improve the test **in place** — do not start over, do not
+   create a second intent file.
 
 ### EXPLORE — a two-tool discover-then-confirm workflow
 
@@ -115,12 +147,12 @@ possible.
 
 ### AUTHOR — write the deterministic test
 
-- Your current working directory **is** the site-scoped workspace root
-  already (one per site/hostname) — the intent's `Site:` field is
-  descriptive metadata, not an instruction to create another directory.
-  Create `<TestName>/<TestName>.test.ts` plus a per-test
-  `playwright.config.ts` and any helpers under `functions/` **directly in the
-  current directory** — never nest an extra site-named folder above it.
+- Your current working directory **is** the service workspace — the
+  intent's `Site:` field is descriptive metadata, not an instruction to
+  create another directory. Create `<TestName>.test.ts`,
+  `playwright.config.ts` and any helpers under `functions/` **directly in
+  the current directory**; put reference images in `assets/`. Never create
+  a `<TestName>/` or site-named subfolder.
 - **Keep a consistent viewport.** The exploration browser and the standard
   test runtime both use **1280×720**. Author the test at that viewport (the
   Playwright default, or set it explicitly) unless the intent genuinely needs
@@ -137,8 +169,9 @@ possible.
 
 ### RUN — prove it is stably green
 
-- Run the test with `npx playwright test` (from the test's directory, using
-  its `playwright.config.ts`).
+- Run the test with `npx playwright test --output /home/pwuser/scratch/test-results`
+  from the workspace, using its `playwright.config.ts` — the `--output`
+  keeps `test-results/` out of the workspace.
 - A single green run is not enough. Require the configured number of
   **consecutive clean runs** (default 2) before the test is a candidate for
   packaging — flakiness surfaces on the second and third run, not the first
@@ -151,7 +184,7 @@ possible.
   but skips a success criterion is a failure of authoring, not a success.
 - Anything you assumed (because the intent was silent), could not verify, or
   where the site differed from the described flow goes into the verification
-  report and — for site-general findings — into `KNOWLEDGE.md`.
+  report and — for site-general findings — into `$CEP_KNOWLEDGE_FILE`.
 
 ## Worked examples
 
@@ -270,7 +303,7 @@ items, all must be YES). The behaviours below back it up.
   (FR-012a). (`CEP_SPECTATE` is unrelated — a convenience read only by this
   project's own `pytest` suite, not by a real `check_cep` invocation; never
   recommend it to an admin.)
-- **Write `VERIFICATION.md`** in the test folder, skimmable in 60 seconds,
+- **Write `VERIFICATION.md`** in the workspace, skimmable in 60 seconds,
   with all five mandatory sections (SC-005, FR-014):
   - **Verified** — intent claims demonstrated by passing runs.
   - **Assumed** — defaults chosen where the intent was silent.
@@ -278,13 +311,15 @@ items, all must be YES). The behaviours below back it up.
   - **Deviations** — where the site differed from the described flow.
   - **Human inspection advisory** — the headed-mode re-run invitation.
 - **Package.** Only when every checklist item is YES, build the deployable
-  archive by invoking the shared tool on the finished test folder (FR-018):
+  archive by invoking the shared tool in the workspace (FR-018):
 
   ```bash
-  cep_package <TestName>/        # → <TestName>-<YYYYMMDD>.tar.gz
+  cep_package        # → /home/pwuser/results/<TestName>-<YYYYMMDD>.tar.gz
   ```
 
-  `cep_package` also refuses to build if it finds a secret outside `.env`.
+  The archive is only needed to deploy the test elsewhere: the workspace
+  itself is already what the scheduled check runs. `cep_package` also
+  refuses to build if it finds a secret outside `.env`.
 
 ## Site Knowledge
 
@@ -292,15 +327,15 @@ Findings compound. A later session for the same site should start from
 experience, not re-explore from scratch.
 
 - **Read before exploring.** At the start of every session, read the
-  site-level `KNOWLEDGE.md` at the workspace root (`./KNOWLEDGE.md` — your
-  current directory, not a `<site>/` subfolder of it) before touching the
-  browser. It may already document the consent-dialog
+  site knowledge file `$CEP_KNOWLEDGE_FILE`
+  (`/home/pwuser/knowledge/KNOWLEDGE.md`, outside the workspace) before
+  touching the browser. It may already document the consent-dialog
   handling, reliable roles/selectors, iframe quirks, timing/polling behaviour,
   or login peculiarities you would otherwise rediscover (FR-017).
-- **Write at session end.** Append or update `KNOWLEDGE.md` with the new
+- **Write at session end.** Append or update `$CEP_KNOWLEDGE_FILE` with the new
   **site-general** findings from this session. Keep it terse and durable —
   what a future author needs to know about *this site*, not this one test.
-- **Never write credentials** into `KNOWLEDGE.md` (or `VERIFICATION.md`, or
+- **Never write credentials** into the knowledge file (or `VERIFICATION.md`, or
   `README.md`, or the intent file). Secrets live only in `.env` (FR-019,
   FR-016).
 
@@ -308,12 +343,12 @@ experience, not re-explore from scratch.
 
 | Where | Scope | Written by | Contains |
 |---|---|---|---|
-| `KNOWLEDGE.md` (workspace root — your current directory) | site-general | authoring sessions | consent dialogs, reliable roles/selectors, iframe/timing/login quirks — anything true for the whole site |
+| `$CEP_KNOWLEDGE_FILE` (outside the workspace; never a `KNOWLEDGE.md` in it) | site-general | authoring sessions | consent dialogs, reliable roles/selectors, iframe/timing/login quirks — anything true for the whole site |
 | `<TestName>.ai` → `## Lessons Learned` | this test's attempts | authoring sessions (below the marker only) | dated bullets: what was tried on this test, what failed, what to do instead |
-| `<TestName>/README.md` | this one test | optional | test-specific notes (existing convention) |
+| `README.md` (workspace) | this one test | optional | test-specific notes (existing convention) |
 
 - **Write site-generic helpers.** Helpers you create (cookie/consent
   handling, login, credential loading) belong to the whole site — keep them
   reusable so the next test imports them instead of duplicating the flow
   (FR-010). Site-wide behaviour learned while writing them is exactly what
-  `KNOWLEDGE.md` should capture.
+  the knowledge file should capture.

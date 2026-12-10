@@ -410,9 +410,9 @@ def test_authoring_environ_passthrough_and_mount(tmp_path, monkeypatch):
     they are passed to podman as a bare `--env NAME`; the value lives only in
     build_env_vars(ctx), which becomes the podman process environment, so it
     never appears on the podman command line (FR-004, D1). --authoring
-    switches the tests mount to the site-level dir, read-write."""
+    switches the tests mount to the service workspace, read-write (spec 030)."""
     omd_root = str(tmp_path)
-    site = tmp_path / "etc" / "check_cep" / "tests" / "testhost"
+    site = tmp_path / "etc" / "check_cep" / "tests" / "testhost" / "Portfolio"
     site.mkdir(parents=True)
 
     monkeypatch.setenv("GEMINI_API_KEY", "host-env-key-456")
@@ -432,7 +432,7 @@ def test_authoring_environ_passthrough_and_mount(tmp_path, monkeypatch):
     assert not any("opencode/big-pickle" in tok for tok in cmd)
     mount = _tests_mount(cmd)
     assert mount is not None and mount.endswith(":/home/pwuser/tests:rw,z")
-    assert str(site) in mount, f"expected site-level mount, got {mount}"
+    assert mount == f"{site}:/home/pwuser/tests:rw,z", f"expected service mount, got {mount}"
 
     # (2) authoring + bare --environ NAME: the host value is resolved into the
     # builder; the command line carries only the name
@@ -567,10 +567,12 @@ def _fake_podman(tmp_path):
     bin_dir = tmp_path / "fakebin"
     bin_dir.mkdir(exist_ok=True)
     podman = bin_dir / "podman"
+    # `podman run` records its argv, one argument per line (spec 030 tests)
     podman.write_text(
         "#!/bin/sh\n"
         'case "$1" in\n'
         '  info) printf "host:\\n  cgroupVersion: v1\\n" ;;\n'
+        f'  run) printf "%s\\n" "$@" > "{tmp_path}/podman-run.args" ;;\n'
         "  *) exit 0 ;;\n"
         "esac\n"
     )
@@ -606,24 +608,28 @@ def test_authoring_refuses_s3(tmp_path):
     """--authoring --test-source s3 exits 3 with an actionable message."""
     out, code = _run_authoring(tmp_path, ["--test-source", "s3"])
     assert code == 3, out
-    assert "authoring works on a local site workspace" in out
+    assert "authoring works on a local service workspace" in out
     assert "test-source s3" in out
 
 
 def test_authoring_refuses_missing_workspace(tmp_path):
     """--authoring against a non-existent workspace exits 3, naming the dir."""
-    out, code = _run_authoring(tmp_path, [])  # no site dir created under OMD_ROOT
+    out, code = _run_authoring(tmp_path, [])  # no service dir under OMD_ROOT
+    ws = tmp_path / "omd" / "etc" / "check_cep" / "tests" / "testhost" / "Portfolio"
     assert code == 3, out
-    assert "workspace does not exist" in out
-    assert "etc/check_cep/tests/testhost" in out
+    assert out.strip() == (
+        f"UNKNOWN - --authoring workspace does not exist: {ws} (create the service "
+        f"folder, e.g. mkdir -p {ws}/assets, and put the intent file Portfolio.ai there)")
+    assert not (tmp_path / "podman-run.args").exists()
 
 
 def test_authoring_keyless_starts_without_warning(tmp_path):
     """--authoring with no --environ at all (the default, keyless free-tier
     path) still starts cleanly (exit 0 via fake podman) with no credential
     warning — keyless is the normal path, not a degraded one (spec 022)."""
-    site = tmp_path / "omd" / "etc" / "check_cep" / "tests" / "testhost"
+    site = tmp_path / "omd" / "etc" / "check_cep" / "tests" / "testhost" / "Portfolio"
     site.mkdir(parents=True)
+    (site / "Portfolio.ai").write_text("intent\n")
     result_dir = tmp_path / "results"
     out, code = _run_authoring(
         tmp_path,
@@ -694,3 +700,89 @@ def test_opencode_config_missing_file_exits_3(tmp_path):
     assert code == 3, out
     assert "not a file" in out
     assert str(missing) in out or "no-such-providers.json" in out
+
+
+# ---------------------------------------------------------------------------
+# Spec 030: service workspace, usage errors, defaults without OMD_ROOT
+# ---------------------------------------------------------------------------
+
+def _podman_run_args(tmp_path):
+    path = tmp_path / "podman-run.args"
+    return path.read_text().splitlines() if path.exists() else None
+
+
+def test_authoring_mounts_only_the_service_folder(tmp_path):
+    """US1: the service folder is the rw tests mount and the working
+    directory; neither the host folder nor a sibling service is mounted;
+    the knowledge copy is mounted from a temp folder (FR-005, FR-006)."""
+    host = tmp_path / "omd" / "etc" / "check_cep" / "tests" / "testhost"
+    ws = host / "Portfolio"
+    (ws / "assets").mkdir(parents=True)
+    (ws / "Portfolio.ai").write_text("intent\n")
+    (host / "Order").mkdir()
+    out, code = _run_authoring(tmp_path, ["--result-dir", str(tmp_path / "results")])
+    assert code == 0, out
+    args = _podman_run_args(tmp_path)
+    vols = [args[i + 1] for i, a in enumerate(args) if a == "--volume"]
+    assert f"{ws}:/home/pwuser/tests:rw,z" in vols
+    assert args[args.index("--workdir") + 1] == "/home/pwuser/tests"
+    assert not any(a.startswith(f"{host}:") or "Order" in a for a in args)
+    knowledge = [v for v in vols if v.endswith(":/home/pwuser/knowledge:rw,z")]
+    assert len(knowledge) == 1
+    assert not os.path.exists(knowledge[0].split(":")[0]), "temp folder removed after the session"
+    assert "WARNING" not in out
+
+
+@pytest.mark.parametrize("extra,message", [
+    (["--test-artifact", "some.tgz"], "--authoring needs a directory, not an archive: {cwd}/some.tgz"),
+    (["--test-artifact", "a", "--test-artifact", "b"],
+     "--authoring takes exactly one --test-artifact directory (got 2)"),
+    (["--test-source", "s3"], None),
+])
+def test_authoring_usage_errors_start_no_container(tmp_path, extra, message):
+    """US5 / quickstart C: each exits 3 with one UNKNOWN line, no container."""
+    out, code = _run_authoring(tmp_path, extra)
+    assert code == 3, out
+    lines = out.strip().splitlines()
+    assert len(lines) == 1 and lines[0].startswith("UNKNOWN - "), out
+    if message:
+        assert lines[0] == "UNKNOWN - " + message.format(cwd=os.getcwd())
+    assert _podman_run_args(tmp_path) is None
+
+
+def test_authoring_single_artifact_directory(tmp_path):
+    """US5: one --test-artifact directory replaces the derived workspace."""
+    ws = tmp_path / "elsewhere" / "Login"
+    ws.mkdir(parents=True)
+    (ws / "Portfolio.ai").write_text("intent\n")
+    out, code = _run_authoring(tmp_path, ["--test-artifact", str(ws),
+                                          "--result-dir", str(tmp_path / "results")])
+    assert code == 0, out
+    assert f"{ws}:/home/pwuser/tests:rw,z" in _podman_run_args(tmp_path)
+
+
+def test_check_without_omd_root_from_clone(tmp_path):
+    """US4: with OMD_ROOT unset, a check run from the clone root mounts
+    ./etc/check_cep/tests/<host>/<service> and writes below ./var/tmp; a
+    relative --test-artifact resolves against the current directory."""
+    ws = tmp_path / "etc" / "check_cep" / "tests" / "testhost" / "Portfolio"
+    ws.mkdir(parents=True)
+    env = {k: v for k, v in os.environ.items() if k != "OMD_ROOT"}
+    env["PATH"] = _fake_podman(tmp_path) + os.pathsep + env["PATH"]
+    base = ["python3", str(CEP_PLUGIN), "--host-name", "testhost",
+            "--service-description", "Portfolio", "--image", "check_cep:test",
+            "--probe-location", "local"]
+    proc = subprocess.run(base, capture_output=True, text=True, timeout=60,
+                          env=env, cwd=str(tmp_path))
+    args = _podman_run_args(tmp_path)
+    assert args is not None, proc.stdout + proc.stderr
+    assert f"{ws}:/home/pwuser/layers/01:ro,z" in args
+    results = tmp_path / "var" / "tmp" / "check_cep" / "testhost" / "Portfolio"
+    assert f"{results}:/home/pwuser/results:rw,z" in args
+    assert results.is_dir()
+
+    (tmp_path / "podman-run.args").unlink()
+    (tmp_path / "rel").mkdir()
+    subprocess.run(base + ["--test-artifact", "rel"], capture_output=True, text=True,
+                   timeout=60, env=env, cwd=str(tmp_path))
+    assert f"{tmp_path}/rel:/home/pwuser/layers/01:ro,z" in _podman_run_args(tmp_path)

@@ -22,8 +22,9 @@ button labels, unusual layouts, things that appear only sometimes,
 where on the page things are. You can attach small screenshots of
 elements (crop them tightly around the button/field) and reference
 them here by filename with a leading @, e.g.:
-"the login button looks like @login-button.png".
-Keep the image files next to this document and send them along.>
+"the login button looks like `@assets/login-button.png`" (the backticks
+keep a following full stop out of the file name).
+Keep the image files in the assets/ folder next to this document.>
 
 ## Values to Capture
 

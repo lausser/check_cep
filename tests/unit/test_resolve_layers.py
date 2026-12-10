@@ -150,7 +150,55 @@ def test_s3_single_artifact_no_layers(tmp_path):
     assert cep.select_layers(config, str(tmp_path), "h", "s", "1") == ()
 
 
-def test_authoring_ignores_artifacts_with_warning(tmp_path, capsys):
-    config = make_config(authoring=True, shell=True, test_artifacts=("/x", "/y"))
+# --authoring validates its single workspace artifact (spec 030 FR-009)
+
+def _authoring(**overrides):
+    return make_config(authoring=True, shell=True, **overrides)
+
+
+def test_authoring_more_than_one_artifact(tmp_path):
+    config = _authoring(test_artifacts=(str(tmp_path), str(tmp_path)))
+    with pytest.raises(ValueError) as exc:
+        cep.select_layers(config, str(tmp_path), "h", "s", "1")
+    assert str(exc.value) == "--authoring takes exactly one --test-artifact directory (got 2)"
+
+
+def test_authoring_artifact_and_test_dir(tmp_path):
+    config = _authoring(test_artifacts=(str(tmp_path),), test_dir=str(tmp_path))
+    with pytest.raises(ValueError) as exc:
+        cep.select_layers(config, str(tmp_path), "h", "s", "1")
+    assert str(exc.value) == "--authoring: use either --test-artifact or --test-dir, not both"
+
+
+@pytest.mark.parametrize("name", ["t.tgz", "t.tar.gz", "missing.tgz"])
+def test_authoring_archive(tmp_path, name):
+    archive = tmp_path / name
+    if name != "missing.tgz":
+        archive.write_bytes(b"x")
+    config = _authoring(test_artifacts=(str(archive),))
+    with pytest.raises(ValueError) as exc:
+        cep.select_layers(config, str(tmp_path), "h", "s", "1")
+    assert str(exc.value) == f"--authoring needs a directory, not an archive: {archive}"
+
+
+@pytest.mark.parametrize("make_file", [False, True])
+def test_authoring_missing_or_not_a_directory(tmp_path, make_file):
+    path = tmp_path / "ws"
+    if make_file:
+        path.write_text("x")
+    config = _authoring(test_artifacts=(str(path),))
+    with pytest.raises(ValueError) as exc:
+        cep.select_layers(config, str(tmp_path), "h", "s", "1")
+    assert str(exc.value) == (
+        f"--authoring workspace does not exist: {path} (create the service folder, "
+        f"e.g. mkdir -p {path}/assets, and put the intent file s.ai there)")
+
+
+def test_authoring_single_directory_ok(tmp_path, capsys):
+    config = _authoring(test_artifacts=(str(tmp_path),))
     assert cep.select_layers(config, str(tmp_path), "h", "s", "1") == ()
-    assert "WARNING: --authoring ignores --test-artifact (2 given)" in capsys.readouterr().err
+    assert capsys.readouterr().err == ""
+
+
+def test_authoring_without_artifact_ok(tmp_path):
+    assert cep.select_layers(_authoring(), str(tmp_path), "h", "s", "1") == ()

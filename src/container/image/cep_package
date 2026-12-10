@@ -1,12 +1,16 @@
 #!/bin/bash
-# cep_package <TestDir> — build a deployable test archive from a finished
-# authoring test folder (spec 020, contracts/package-layout.md).
+# cep_package [<dir>] — build a deployable test archive from a finished
+# service workspace (spec 020, contracts/package-layout.md; spec 030
+# contracts/authoring-tools.md).
 #
-# Produces <TestName>-<YYYYMMDD>.tar.gz in the site-level workspace, containing
-# a top-level <TestName>/ folder with: the Playwright test, playwright.config.ts,
-# functions/, the vision template *.png the test uses, the .env credentials
-# file, the intent file (+ its @-referenced attachments), a KNOWLEDGE.md
-# snapshot, and VERIFICATION.md.
+# <dir> (default: the current directory) is the service workspace: it holds
+# exactly one intent file <TestName>.ai, the Playwright test(s),
+# playwright.config.ts, functions/, assets/, .env and VERIFICATION.md. The test
+# name is taken from the intent file.
+#
+# Produces $CEP_RESULTS_DIR/<TestName>-<YYYYMMDD>.tar.gz (default results dir
+# /home/pwuser/results), containing a top-level <TestName>/ folder with the
+# whole workspace and a KNOWLEDGE.md snapshot from $CEP_KNOWLEDGE_FILE.
 #
 # Single implementation for both paths: invoked directly at the end of a
 # supervised session, and by the cep_authoring orchestrator's PACKAGE phase.
@@ -16,22 +20,42 @@
 # Exit codes: 0 packaged · 1 refused (secret leak) · 2 usage / missing input.
 set -euo pipefail
 
-usage() { echo "usage: cep_package <TestDir>" >&2; exit 2; }
+usage() { echo "usage: cep_package [<dir>]" >&2; exit 2; }
 
-[ $# -eq 1 ] || usage
-[ -d "$1" ] || { echo "cep_package: not a directory: $1" >&2; exit 2; }
+[ $# -le 1 ] || usage
+SRC="${1:-.}"
+[ -d "$SRC" ] || { echo "cep_package: not a directory: $SRC" >&2; exit 2; }
 
-TESTDIR="$(cd "$1" && pwd)"          # absolute path to the per-test folder
-TESTNAME="$(basename "$TESTDIR")"
-WORKSPACE="$(dirname "$TESTDIR")"    # site-level workspace root (holds KNOWLEDGE.md, *.ai)
+TESTDIR="$(cd "$SRC" && pwd)"        # absolute path to the service workspace
+KNOWLEDGE="${CEP_KNOWLEDGE_FILE:-/home/pwuser/knowledge/KNOWLEDGE.md}"
+RESULTS="${CEP_RESULTS_DIR:-/home/pwuser/results}"
+
+# --- test name from the single intent file ----------------------------------
+shopt -s nullglob
+intents=("$TESTDIR"/*.ai)
+shopt -u nullglob
+if [ "${#intents[@]}" -ne 1 ]; then
+    echo "cep_package: expected exactly one *.ai intent file in $TESTDIR (found ${#intents[@]})" >&2
+    exit 2
+fi
+TESTNAME="$(basename "${intents[0]}" .ai)"
 DATE="$(date +%Y%m%d)"
-ARCHIVE="$WORKSPACE/${TESTNAME}-${DATE}.tar.gz"
+ARCHIVE="$RESULTS/${TESTNAME}-${DATE}.tar.gz"
 
 # --- required contents ------------------------------------------------------
-require() { [ -f "$TESTDIR/$1" ] || { echo "cep_package: missing $1 in $TESTNAME/ ($2)" >&2; exit 2; }; }
-require "$TESTNAME.test.ts" "the deterministic Playwright test"
-require "playwright.config.ts" "the per-test Playwright config"
-require "VERIFICATION.md" "run the quality gate first — it writes VERIFICATION.md"
+have_any() {
+    local pattern
+    for pattern in "$@"; do
+        compgen -G "$TESTDIR/$pattern" >/dev/null && return 0
+    done
+    return 1
+}
+have_any '*.test.ts' '*.test.js' '*.spec.ts' '*.spec.js' \
+    || { echo "cep_package: missing the Playwright test (*.test.ts|js or *.spec.ts|js) in $TESTDIR" >&2; exit 2; }
+have_any 'playwright.config.ts' 'playwright.config.js' \
+    || { echo "cep_package: missing playwright.config.ts in $TESTDIR (the per-test Playwright config)" >&2; exit 2; }
+[ -f "$TESTDIR/VERIFICATION.md" ] \
+    || { echo "cep_package: missing VERIFICATION.md in $TESTDIR (run the quality gate first — it writes VERIFICATION.md)" >&2; exit 2; }
 
 # --- assemble a staging tree named <TestName>/ ------------------------------
 STAGE="$(mktemp -d)"
@@ -39,27 +63,15 @@ trap 'rm -rf "$STAGE"' EXIT
 DEST="$STAGE/$TESTNAME"
 mkdir -p "$DEST"
 
-# Whole test folder: test(s), config, functions/, *.png, .env, VERIFICATION.md,
+# Whole workspace: intent (+ its @-referenced attachments, which live in the
+# workspace too), test(s), config, functions/, assets/, .env, VERIFICATION.md,
 # README.md, ... (dotfiles included).
 cp -a "$TESTDIR/." "$DEST/"
 
-# Intent file + its @-referenced attachments, from the workspace root.
-if [ -f "$WORKSPACE/$TESTNAME.ai" ]; then
-    cp -a "$WORKSPACE/$TESTNAME.ai" "$DEST/"
-    # `grep -oE` exits 1 when the intent has no @-references (most text-only
-    # intents) — under `pipefail` that would kill this script via `set -e`
-    # before the archive is ever built, so tolerate "no matches" explicitly.
-    grep -oE '@[[:alnum:]._/-]+' "$WORKSPACE/$TESTNAME.ai" | sed 's/^@//' | while read -r ref; do
-        [ -n "$ref" ] || continue
-        if [ -f "$WORKSPACE/$ref" ]; then
-            mkdir -p "$DEST/$(dirname "$ref")"
-            cp -a "$WORKSPACE/$ref" "$DEST/$ref"
-        fi
-    done || true
+# KNOWLEDGE.md snapshot, also when empty (spec 030 FR-019).
+if [ -f "$KNOWLEDGE" ]; then
+    cp "$KNOWLEDGE" "$DEST/KNOWLEDGE.md"
 fi
-
-# KNOWLEDGE.md snapshot from the workspace root.
-[ -f "$WORKSPACE/KNOWLEDGE.md" ] && cp -a "$WORKSPACE/KNOWLEDGE.md" "$DEST/"
 
 # --- secret scan: .env is the ONLY sanctioned place for credentials ---------
 # Heuristic: flag a private-key block, or a secret-named field assigned to a
@@ -81,5 +93,6 @@ done < <(find "$DEST" -type f -print0)
 [ "$leak" -eq 0 ] || exit 1
 
 # --- build the archive ------------------------------------------------------
+mkdir -p "$RESULTS"
 tar -C "$STAGE" -czf "$ARCHIVE" "$TESTNAME"
 echo "cep_package: wrote $ARCHIVE"

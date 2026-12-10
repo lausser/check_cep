@@ -1,4 +1,6 @@
 """Unit tests for RunConfig, RunContext, build_env_vars, and build_podman_command."""
+import os
+
 import pytest
 
 from conftest import (
@@ -232,3 +234,111 @@ def test_podman_local_deprecated_test_dir_mounts_layer(tmp_path):
     volumes = _cmd_volumes(_local_ctx(tmp_path, test_dir=str(tmp_path / "legacy")))
     assert f"{tmp_path / 'legacy'}:/home/pwuser/layers/01:ro,z" in volumes
     assert not any(":/home/pwuser/tests:" in v for v in volumes)
+
+
+# ---------------------------------------------------------------------------
+# site_root (spec 030 FR-001/FR-002, R1)
+# ---------------------------------------------------------------------------
+
+def test_site_root_uses_omd_root(monkeypatch):
+    monkeypatch.setenv("OMD_ROOT", "/omd/sites/x")
+    assert _cep_mod.site_root() == "/omd/sites/x"
+
+
+def test_site_root_unset_is_cwd(monkeypatch):
+    monkeypatch.delenv("OMD_ROOT", raising=False)
+    assert _cep_mod.site_root() == "."
+
+
+def test_site_root_empty_is_cwd(monkeypatch):
+    monkeypatch.setenv("OMD_ROOT", "")
+    assert _cep_mod.site_root() == "."
+
+
+# ---------------------------------------------------------------------------
+# Defaults with and without OMD_ROOT (spec 030 FR-001/FR-002, contracts/cli-authoring.md)
+# ---------------------------------------------------------------------------
+
+_REQUIRED = ["--host-name", "h", "--service-description", "s",
+             "--image", "i", "--probe-location", "l"]
+
+
+@pytest.mark.parametrize("value", [None, ""])
+def test_parser_defaults_without_omd_root(monkeypatch, value):
+    if value is None:
+        monkeypatch.delenv("OMD_ROOT", raising=False)
+    else:
+        monkeypatch.setenv("OMD_ROOT", value)
+    args = _cep_mod.build_argument_parser().parse_args(_REQUIRED)
+    assert args.result_dir == "./var/tmp/check_cep/%h/%s"
+    assert args.testscripts_cache == "./var/tmp/testscripts_cache"
+
+
+def test_parser_defaults_inside_omd(monkeypatch):
+    monkeypatch.setenv("OMD_ROOT", "/omd/sites/x")
+    args = _cep_mod.build_argument_parser().parse_args(_REQUIRED)
+    assert args.result_dir == "/omd/sites/x/var/tmp/check_cep/%h/%s"
+    assert args.testscripts_cache == "/omd/sites/x/var/tmp/testscripts_cache"
+
+
+class _FakeContainerEnv:
+    ok = True
+    failure = None
+    container_bin = "podman"
+    has_cgroups2 = False
+
+
+def _main_paths(monkeypatch, cwd, omd_root):
+    """Run a check through main() with a fake container; return what it used."""
+    import sys
+    if omd_root is None:
+        monkeypatch.delenv("OMD_ROOT", raising=False)
+    else:
+        monkeypatch.setenv("OMD_ROOT", omd_root)
+    monkeypatch.chdir(cwd)
+    monkeypatch.setattr(_cep_mod, "ContainerEnv", _FakeContainerEnv)
+    monkeypatch.setattr(_cep_mod, "container_cleanup", lambda *a: None)
+    seen = {}
+
+    def fake_build(ctx, *a, **k):
+        seen["ctx"] = ctx
+        seen["pid_exists"] = os.path.exists(ctx.pid_file)
+        return ["podman"]
+
+    monkeypatch.setattr(_cep_mod, "build_podman_command", fake_build)
+    monkeypatch.setattr(_cep_mod, "execute_container", lambda *a, **k: (b"", b"", 0))
+    monkeypatch.setattr(sys, "argv", ["check_cep", "--host-name", "web01",
+                                      "--service-description", "Login",
+                                      "--image", "i", "--probe-location", "l"])
+    seen["rc"] = _cep_mod.main()
+    return seen
+
+
+def test_check_without_omd_root_uses_cwd(tmp_path, monkeypatch, capsys):
+    ws = tmp_path / "etc" / "check_cep" / "tests" / "web01" / "Login"
+    ws.mkdir(parents=True)
+    seen = _main_paths(monkeypatch, tmp_path, None)
+    ctx = seen["ctx"]
+    assert ctx.layers[0].host_path == str(ws)
+    assert os.path.abspath(ctx.result_dir) == str(tmp_path / "var" / "tmp" / "check_cep" / "web01" / "Login")
+    assert ctx.pid_file == "./var/tmp/check_cep.web01__Login.pid"
+    assert seen["pid_exists"]
+    assert (tmp_path / "var" / "tmp" / "check_cep" / "web01" / "Login").is_dir()
+    assert not (tmp_path / "var" / "log").exists()     # log silently skipped
+
+
+def test_check_without_omd_root_missing_tests(tmp_path, monkeypatch, capsys):
+    seen = _main_paths(monkeypatch, tmp_path, None)
+    assert seen["rc"] == 3
+    out = capsys.readouterr().out
+    assert f"test directory ({tmp_path}/etc/check_cep/tests/web01/Login) does not exist" in out
+
+
+def test_check_inside_omd_paths_unchanged(tmp_path, monkeypatch, capsys):
+    site = tmp_path / "site"
+    (site / "etc" / "check_cep" / "tests" / "web01" / "Login").mkdir(parents=True)
+    seen = _main_paths(monkeypatch, tmp_path, str(site))
+    ctx = seen["ctx"]
+    assert ctx.omd_root == str(site)
+    assert ctx.result_dir == f"{site}/var/tmp/check_cep/web01/Login"
+    assert ctx.pid_file == f"{site}/var/tmp/check_cep.web01__Login.pid"

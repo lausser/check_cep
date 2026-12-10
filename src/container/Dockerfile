@@ -191,5 +191,12 @@ COPY image/cep_authoring image/cep_package image/cep-cdp-mcp /home/pwuser/.local
 RUN chmod 755 /home/pwuser/.local/bin/cep_authoring /home/pwuser/.local/bin/cep_package /home/pwuser/.local/bin/cep-cdp-mcp && \
     chown pwuser:pwuser /home/pwuser/.local/bin/cep_authoring /home/pwuser/.local/bin/cep_package /home/pwuser/.local/bin/cep-cdp-mcp
 
+# Authoring scratch area (spec 030 FR-020): exploration output stays out of the
+# service workspace and lives in the container layer, discarded with --rm.
+RUN mkdir -p /home/pwuser/scratch && chown pwuser:pwuser /home/pwuser/scratch
+# playwright-cli otherwise writes its snapshots to ./.playwright-cli in the
+# working directory, which is the service workspace (verified with 0.30.0).
+ENV PLAYWRIGHT_MCP_OUTPUT_DIR=/home/pwuser/scratch/.playwright-cli
+
 USER pwuser
 CMD ["python3", "./run.py"]

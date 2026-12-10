@@ -115,11 +115,14 @@ EXT/E2E_MON_Checks/Supermarket/YBIYRI/etl/prod/
 
 #### Flat layout
 
-Each test case is self-contained with its own subdirectories:
+Each test case is self-contained with its own subdirectories. This is also
+the layout of an AI-authored service folder (see
+[AI-Assisted Test Authoring](#ai-assisted-test-authoring)), plus its intent
+file `<TestName>.ai`, `VERIFICATION.md` and an optional `.env`:
 
 ```
 MyTestCase/
-  assets/               # Template PNGs for vision matching
+  assets/               # Reference files: template PNGs for vision matching, documents
     login-btn.png
   functions/            # Case-specific helpers (or empty)
   variables/
@@ -1302,9 +1305,21 @@ An AI-assisted **authoring** workflow turns a plain-language description of a
 check into a deterministic Playwright test — no hand-written test code. A
 non-technical user describes what the check should do in an **intent file**
 (`*.ai`); a monitoring admin runs a supervised authoring session in the `ai`
-container image that explores the site and writes the test. The deployed
-check then runs on schedule like any other — **with no AI involved at run
-time**.
+container image that explores the site and writes the test. The session
+works directly in the **service folder** `etc/check_cep/tests/<host>/<service>/`
+— the folder the scheduled check runs from — so there is no packaging or
+deploy step. The check then runs on schedule like any other — **with no AI
+involved at run time**.
+
+```
+etc/check_cep/tests/<host>/
+├── KNOWLEDGE.md              site knowledge, shared by all services of the host
+└── <service>/                service folder = authoring workspace = scheduled test
+    ├── <service>.ai          intent (exactly one)
+    ├── <service>.test.ts     test(s), playwright.config.ts, functions/,
+    ├── assets/               reference files (cropped screenshots, documents)
+    └── VERIFICATION.md, README.md, .env
+```
 
 This chapter has two parts: one for the person describing the check, one for
 the admin who runs the session.
@@ -1313,7 +1328,7 @@ the admin who runs the session.
 
 You do not write any code or selectors. You fill in an **intent template**
 in plain language. Ask your admin for `intent-template.ai` (it ships with
-the `cep-test-authoring` skill), copy it to `<TestName>.ai`, and fill in:
+the `cep-test-authoring` skill), copy it to `<service>.ai`, and fill in:
 
 - **Title / identity** — the test name, the site, who requested it, the date.
 - **`## Target URL`** — the address where the check should start.
@@ -1325,8 +1340,8 @@ the `cep-test-authoring` skill), copy it to `<TestName>.ai`, and fill in:
   button labels, unusual layouts, elements that appear only sometimes. You
   may attach **small, tightly-cropped screenshots** of tricky elements and
   reference them by filename with a leading `@`, e.g. *"the login button
-  looks like `@login-button.png`"*. Keep the image files next to the
-  document and send them along.
+  looks like `@assets/login-button.png`"*. Keep the image files in an
+  `assets/` folder next to the document and send them along.
 - **`## Values to Capture`** *(optional)* — which numbers on the pages
   should be recorded every run (e.g. "the basket total in EUR"). **Do not
   set alert thresholds here** — thresholds ("warn if …", "critical if …")
@@ -1342,7 +1357,7 @@ lines are the contract the test is measured against. Only the *Lessons
 Learned* section below the marker is touched (automatically, by authoring
 sessions).
 
-Send `<TestName>.ai` plus any referenced images to your admin.
+Send `<service>.ai` plus the `assets/` folder to your admin.
 
 ### Part 2 — For the admin (running the session)
 
@@ -1354,8 +1369,21 @@ authoring skills on top of the base image — see *Makefile Targets* in
 make image-ai        # → localhost/check_cep:ai-latest
 ```
 
-**Enter authoring mode** — a bash shell in the `ai` image with the
-site-level workspace mounted read-write. The default backend, opencode's free
+**Prepare the service folder** with the intent file and its `assets/`:
+
+```bash
+mkdir -p "$OMD_ROOT/etc/check_cep/tests/DEMOHOST/Basket/assets"
+cp Basket.ai "$OMD_ROOT/etc/check_cep/tests/DEMOHOST/Basket/"
+```
+
+**Disable the service's active checks** on every monitoring host that runs
+it, and re-enable them after the session: the session writes into the folder
+the check runs from. Never author one folder in two sessions at once. A check
+that runs anyway ends `UNKNOWN - authoring in progress for <service> (PID N)`.
+
+**Enter authoring mode** — a bash shell in the `ai` image, started **in the
+service folder**, which is mounted read-write (`/home/pwuser/tests`); other
+services of the host are not visible. The default backend, opencode's free
 `opencode/big-pickle` model, is **keyless** — nothing to export for the common
 case:
 
@@ -1364,6 +1392,10 @@ check_cep --host-name DEMOHOST --service-description Basket \
           --image localhost/check_cep:ai-latest --probe-location dev \
           --authoring
 ```
+
+A folder outside the standard tree is passed with exactly one
+`--test-artifact <directory>` (archives and several artifacts are refused
+with UNKNOWN).
 
 Optional connections go through the generic `--environ NAME[=VALUE]`
 (repeatable; bare `--environ NAME` forwards the host env var's current value
@@ -1412,20 +1444,37 @@ The overlay is a normal `opencode.json` fragment — typically just `provider`
 }
 ```
 
-Place `<TestName>.ai` (and any `@`-referenced images) in the workspace root
-(`/home/pwuser/tests`), then run a supervised session:
+Then run a supervised session:
 
 ```
 opencode
-> Use the cep-test-authoring skill. Author the test described in
-> @Basket.ai. Consult @KNOWLEDGE.md first.
+> Use the cep-test-authoring skill. Author the test described in @Basket.ai.
 ```
 
 The session explores the site (discovering elements with the browser
 inspection tool, confirming stable Playwright locators), **asks you** when
 the intent has gaps (login walls, consent dialogs, ambiguous success — it is
-instructed to ask rather than guess), writes the test, runs it until it is
-stably green, and records site findings in `KNOWLEDGE.md`.
+instructed to ask rather than guess), writes the test into the service
+folder, runs it until it is stably green, and records site findings in the
+site knowledge.
+
+**Where things go:**
+
+- **Site knowledge** — the host's `KNOWLEDGE.md` is in the container as a
+  copy at `$CEP_KNOWLEDGE_FILE` (`/home/pwuser/knowledge/KNOWLEDGE.md`).
+  After the session check_cep copies it back. If someone changed the host
+  file meanwhile, your version is saved as
+  `KNOWLEDGE.md.<service>.<YYYYMMDD-HHMMSS>.new` next to it and a warning
+  names both files — merge by hand.
+- **Exploration output** (probe scripts, trial screenshots, Playwright
+  output) — `/home/pwuser/scratch/`, discarded with the container.
+- **Progress reports, metrics, packages** of `cep_authoring`/`cep_package`
+  — the run's results folder.
+- At session end, check_cep warns about every new file in the service
+  folder outside the layout above; it deletes nothing.
+
+End the session with `exit`, not by closing the terminal: a killed check_cep
+cannot copy the knowledge back.
 
 **Watch the session (optional).** Add `--headed` (or `--vnc` where direct
 display forwarding fails) to the authoring command and **both** browsers of
@@ -1449,7 +1498,7 @@ explicit timeout with whoever owns the service definition.
 
 **Review before deploying:**
 
-- Read `Basket/VERIFICATION.md` — a 60-second report of what was
+- Read `Basket/VERIFICATION.md` in the service folder — a 60-second report of what was
   *Verified*, *Assumed*, *Could not verify*, and where the site *Deviated*
   from the described flow.
 - Recommended: watch the finished test once yourself by re-running it with
@@ -1463,9 +1512,21 @@ explicit timeout with whoever owns the service definition.
 previous attempts' lessons are already recorded in the file. Hand-editing the
 generated test breaks the guarantee that the test matches the intent.
 
-When you are satisfied, the session packages the test into a
-`<TestName>-<date>.tar.gz` deployable through the normal
-`--test-artifact` / S3 mechanisms (see the deployment sections above).
+When you are satisfied, re-enable the active checks: the service folder is
+already what the scheduled check runs. To deploy the test elsewhere (another
+site, S3), `cep_package` builds `<service>-<date>.tar.gz` in the run's
+results folder, usable with `--test-artifact` / S3 (see the deployment
+sections above).
+
+**Returning to a test later** — start the same authoring command again. The
+intent (with its *Lessons Learned*), the test and `assets/` are there as
+left; ask the agent to improve the existing test in place.
+
+**Coming from check_cep before 0.30.0?** The host-level layout
+(`tests/<host>/<service>.ai` next to `tests/<host>/<service>/`) is neither
+detected nor migrated. Move `<service>.ai` and its images into the service
+folder (images into `assets/`, references as `@assets/<name>`); see
+[GUIDE.md](GUIDE.md#migrating-from-the-host-level-layout-check_cep-before-0300).
 
 ### Deployment is AI-free (no `OPENCODE_API_KEY`/`GEMINI_API_KEY`, no browser inspection)
 

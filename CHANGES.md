@@ -9,6 +9,92 @@ From 0.23.0 on, each release has a versioned heading
 
 ---
 
+## Spec 030 — Service-Scoped Authoring Workspace
+
+### Breaking for authoring users
+
+`--authoring` now works on **one service folder**,
+`etc/check_cep/tests/<host>/<service>/`, instead of the host folder
+`tests/<host>/`. The authored test lives where the scheduled check of that
+service runs it, so there is no packaging or deploy step any more. The old
+host-level layout is neither detected nor migrated; move each service by hand
+(GUIDE.md → *Migrating from the host-level layout*):
+
+```bash
+cd "$OMD_ROOT/etc/check_cep/tests/<host>"
+mkdir -p <service>/assets
+mv <service>.ai <service>/            # the intent goes into the service folder
+mv <images the intent names> <service>/assets/   # and @name.png becomes @assets/name.png
+```
+
+`KNOWLEDGE.md` stays at host level.
+
+### Changed
+
+- The authoring shell starts in the service folder (`--workdir
+  /home/pwuser/tests`); typing `opencode` is enough. Other services of the
+  host are not mounted.
+- The host's `KNOWLEDGE.md` reaches the container as a copy at
+  `/home/pwuser/knowledge/KNOWLEDGE.md` (new reserved variable
+  `CEP_KNOWLEDGE_FILE`). After the session check_cep copies a changed version
+  back, keeping the file's mode (and group where possible). If the host file
+  was changed meanwhile, the session's version goes to a new side file
+  `KNOWLEDGE.md.<service>.<YYYYMMDD-HHMMSS>.new` with a warning; if the host
+  folder is not writable, to `KNOWLEDGE.md` in the run's results folder. If
+  it can be saved nowhere, the temp folder is kept and the session exits 3.
+  Concurrent sessions of one host serialize the copy-back with an `flock` on
+  the host folder (no lock file).
+- At session end, check_cep warns about each new file in the service folder
+  outside the test layout (`*.ai`, `*.test.*`/`*.spec.*`,
+  `playwright.config.*`, `VERIFICATION.md`, `README.md`, `.env`, `assets/`,
+  `functions/`, `variables/`, `pages/`); it deletes nothing.
+- The `ai` image has a scratch folder `/home/pwuser/scratch` for exploration
+  output, discarded with the container; `playwright-cli` writes its
+  snapshots there (`PLAYWRIGHT_MCP_OUTPUT_DIR`) instead of
+  `./.playwright-cli/`. `cep_authoring` writes Playwright
+  output there (`--output`), and its progress report and metrics to the
+  results folder. `cep_package [<dir>]` takes the test name from the single
+  `*.ai`, accepts `*.spec.*` tests and `playwright.config.js`, takes the
+  knowledge snapshot from `$CEP_KNOWLEDGE_FILE` and writes the archive to the
+  results folder; the archive content is unchanged.
+- Reference files (template images, documents) live in `assets/`; intent
+  references read `@assets/<name>`.
+- `--authoring` refuses, with UNKNOWN before any container starts, what it
+  used to ignore with a warning: several `--test-artifact`s (`--authoring
+  takes exactly one --test-artifact directory (got N)`), an archive
+  (`--authoring needs a directory, not an archive: <path>`), and
+  `--test-artifact` together with `--test-dir` (`--authoring: use either
+  --test-artifact or --test-dir, not both`). A single `--test-artifact`
+  directory is now the workspace. A missing workspace reads `--authoring
+  workspace does not exist: <path> (create the service folder, e.g. mkdir -p
+  <path>/assets, and put the intent file <service>.ai there)`; a failing
+  knowledge copy `cannot prepare the knowledge copy: <reason>`. No or several
+  `*.ai` files give a warning; the session starts anyway.
+- A check of a host/service whose authoring session is running ends
+  `UNKNOWN - authoring in progress for <service> (PID N)` instead of the
+  generic duplicate message (the PID file gets a second line `authoring`).
+  This is a courtesy, not a lock: disable active checks before authoring.
+- Constitution 2.6.0: Principles IV and V name the service workspace, the
+  knowledge copy and the scratch area.
+
+### Fixed
+
+- The PID file is removed only after all work of a run, also after a
+  registry-login retry (it was removed before the retry started the
+  container again).
+
+### Without OMD_ROOT
+
+With `OMD_ROOT` unset or empty, every default resolves against the current
+directory: tests `./etc/check_cep/tests/%h/%s`, results
+`./var/tmp/check_cep/%h/%s`, S3 cache `./var/tmp/testscripts_cache`, log
+`./var/log/check_cep.log` (skipped if missing) and the PID file
+`./var/tmp/check_cep.<id>.pid` (was `/tmp/var/tmp/…`). Inside OMD all paths
+are unchanged. Running from a repository clone needs only `--host-name` and
+`--service-description`; `var/` is git-ignored.
+
+---
+
 ## 0.29.2 — 2026-12-08 — Headed authoring browsers
 
 - `--headed`/`--vnc` now also set `PLAYWRIGHT_MCP_HEADLESS=false`, so the

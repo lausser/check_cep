@@ -13,7 +13,7 @@ supervised session walks it before invoking `cep_package`.
 | 2 | **Every interaction validated** | After every meaningful action the test asserts the observable consequence (navigation, element/text appeared, value present). No unasserted clicks. | FR-013 |
 | 3 | **Credentials only in `.env`** | No secret appears inline, in the test, in helpers, in `README.md`, `KNOWLEDGE.md`, `VERIFICATION.md`, or the intent file. `.env` is the only place. | FR-019 |
 | 4 | **Requested values emitted** | Every value in the intent's `## Values to Capture` is emitted as perfdata (`NagiosPerfData:` stdout line or a `perfdata_*` annotation). No thresholds. | FR-009 |
-| 5 | **KNOWLEDGE.md updated** | New site-general findings from this session are appended to the site `KNOWLEDGE.md` (no credentials). | FR-016 |
+| 5 | **KNOWLEDGE.md updated** | New site-general findings from this session are appended to the site knowledge file `$CEP_KNOWLEDGE_FILE` (no credentials); no `KNOWLEDGE.md` was created in the workspace. | FR-016 |
 | 6 | **Screenshots honored** | Each `@`-attached screenshot was tried as a vision template or replaced by a fresh crop; every template the test actually uses is copied into the test folder. | FR-008a |
 | 7 | **Consecutive clean runs** | The required number of consecutive clean `npx playwright test` runs was achieved (default 2; recommend 3 for volatile sites). | FR-015 |
 | 8 | **Critic pass / resolved** | The independent critic verdict is `pass`, or every finding it raised has been explicitly resolved. The critic also flags apparent edits to the immutable intent region (convention-based, no hash). | FR-012, FR-011 |

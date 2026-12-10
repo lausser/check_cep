@@ -9,6 +9,9 @@ mounts, runs the container, parses results, and produces Nagios-compatible outpu
 from argparse import ArgumentParser, ArgumentTypeError
 import base64
 import binascii
+import errno
+import fcntl
+import fnmatch
 from decimal import Decimal, InvalidOperation
 import io
 import json
@@ -20,12 +23,13 @@ import shutil
 import stat
 import subprocess
 import sys
+import tempfile
 import threading
 import time
 import unicodedata
 import urllib.parse
 from logging.handlers import RotatingFileHandler
-from typing import Any, Dict, List, NamedTuple, Optional, Tuple
+from typing import Any, Dict, List, NamedTuple, Optional, Set, Tuple
 
 # stamped by scripts/release.py from VERSION — do not edit
 CEP_VERSION = "0.29.2"
@@ -64,6 +68,11 @@ CONTAINER_GID = 1001
 # baked ~/.config/opencode/opencode.json) and pointed at by OPENCODE_CONFIG so
 # opencode deep-merges providers/models on top of MCP/critic/permissions.
 OPENCODE_CONFIG_CONTAINER_PATH = "/home/pwuser/.config/opencode/providers.json"
+# Authoring mode (spec 030, contracts/container-io-authoring.md)
+AUTHORING_TESTS_DIR = "/home/pwuser/tests"
+KNOWLEDGE_CONTAINER_DIR = "/home/pwuser/knowledge"
+KNOWLEDGE_CONTAINER_FILE = KNOWLEDGE_CONTAINER_DIR + "/KNOWLEDGE.md"
+KNOWLEDGE_FILE_NAME = "KNOWLEDGE.md"
 
 # Cgroup v2 resource monitoring
 CGROUP_POLL_INTERVAL_SEC = 0.250  # 4 samples/sec
@@ -593,6 +602,15 @@ class RunContext(NamedTuple):
 # Test name derivation and path template resolution
 # ---------------------------------------------------------------------------
 
+def site_root() -> str:
+    """Root for every OMD_ROOT-derived default (spec 030 FR-001/FR-002).
+
+    $OMD_ROOT when set and non-empty, else "." — outside an OMD site the
+    defaults resolve against the current directory (a repository clone).
+    """
+    return os.environ.get("OMD_ROOT") or "."
+
+
 def derive_testname(hostname: str, servicedescription: str) -> str:
     """Derive TESTNAME from hostname and service description.
 
@@ -655,11 +673,20 @@ def resolve_layers(config: RunConfig, omd_root: str, hostname: str,
     return layers
 
 
+def workspace_missing_message(path: str, servicedescription: str) -> str:
+    """The UNKNOWN text for a missing authoring workspace (spec 030 FR-007)."""
+    return (f"--authoring workspace does not exist: {path} (create the service "
+            f"folder, e.g. mkdir -p {path}/assets, and put the intent file "
+            f"{servicedescription}.ai there)")
+
+
 def select_layers(config: RunConfig, omd_root: str, hostname: str,
                   servicedescription: str, started_str: str) -> Tuple[Layer, ...]:
     """The layers this run mounts; empty for S3 and --authoring (FR-028/029).
 
-    Raises ValueError for usage errors; warns when --authoring ignores layers.
+    Raises ValueError for usage errors. With --authoring, a --test-artifact
+    must be exactly one existing directory, never combined with --test-dir
+    (spec 030 FR-009): nothing on the command line is silently ignored.
     """
     count = len(config.test_artifacts)
     if config.test_source == "s3":
@@ -668,8 +695,16 @@ def select_layers(config: RunConfig, omd_root: str, hostname: str,
         return ()
     if config.authoring:
         if count > 1:
-            print(f"WARNING: --authoring ignores --test-artifact ({count} given)",
-                  file=sys.stderr, flush=True)
+            raise ValueError(f"--authoring takes exactly one --test-artifact directory (got {count})")
+        if count == 1 and config.test_dir is not None:
+            raise ValueError("--authoring: use either --test-artifact or --test-dir, not both")
+        if count == 1:
+            path = os.path.abspath(resolve_path_template(
+                config.test_artifacts[0], hostname, servicedescription, started_str))
+            if not os.path.isdir(path):
+                if path.endswith((".tgz", ".tar.gz")):
+                    raise ValueError(f"--authoring needs a directory, not an archive: {path}")
+                raise ValueError(workspace_missing_message(path, servicedescription))
         return ()
     return tuple(resolve_layers(config, omd_root, hostname, servicedescription, started_str))
 
@@ -692,15 +727,24 @@ def is_process_running(pid: int) -> bool:
     return True
 
 
-def check_pid_file(pid_file_path: str) -> Optional[int]:
-    """Check PID file. Returns existing PID if running, None otherwise."""
+def check_pid_file(pid_file_path: str) -> Optional[Tuple[int, Optional[str]]]:
+    """Check PID file. Returns (pid, mode) if that process runs, else None.
+
+    Line 1 is the PID; an optional line 2 names the mode (`authoring`,
+    spec 030 FR-013a). A one-line file (a check run) has mode None.
+    """
     if not os.path.exists(pid_file_path):
         return None
     try:
         with open(pid_file_path, "r") as f:
-            existing_pid = int(f.read().strip())
+            lines = f.read().splitlines()
+        if not lines:
+            raise ValueError("empty PID file")
+        existing_pid = int(lines[0].strip())
+        mode = lines[1].strip() if len(lines) > 1 else ""
+        mode = mode or None
         if is_process_running(existing_pid):
-            return existing_pid
+            return existing_pid, mode
         else:
             logger.debug(f"Found stale PID {existing_pid}. Overwriting.")
             return None
@@ -709,10 +753,10 @@ def check_pid_file(pid_file_path: str) -> Optional[int]:
         return None
 
 
-def write_pid_file(pid_file_path: str) -> None:
-    """Write current PID to file."""
+def write_pid_file(pid_file_path: str, mode: Optional[str] = None) -> None:
+    """Write current PID to file, and the run's mode as a second line if given."""
     with open(pid_file_path, "w") as f:
-        f.write(str(os.getpid()))
+        f.write(str(os.getpid()) if mode is None else f"{os.getpid()}\n{mode}")
 
 
 def remove_pid_file(pid_file_path: str) -> None:
@@ -916,7 +960,7 @@ RESERVED_ENV_NAMES = frozenset({
     "TEST_SOURCE", "RESULT_DEST", "LOGGING", "PWTIMEOUT", "PROBE_LOCATION",
     "TESTIDENT", "TERM", "FORCE_COLOR", "CEP_STARTED", "DEBUG", "HEADED",
     "BROWSER", "REPORT_PATH", "CEP_SLOW_MO", "CEP_VISION_HIGHLIGHT_MS",
-    "CEP_PLUGIN_VERSION", "PLAYWRIGHT_MCP_HEADLESS",
+    "CEP_PLUGIN_VERSION", "PLAYWRIGHT_MCP_HEADLESS", "CEP_KNOWLEDGE_FILE",
 })
 RESERVED_ENV_PREFIXES = ("NAGIOS_", "TEST_ARTIFACT", "S3_", "AWS_", "LOKI_")
 
@@ -973,7 +1017,7 @@ def run_cleanup(plugin: ReportCleanupPlugin, ctx: RunContext) -> CleanupResult:
 # Container environment variable assembly
 # ---------------------------------------------------------------------------
 
-def build_env_vars(ctx: RunContext) -> Dict[str, str]:
+def build_env_vars(ctx: RunContext, knowledge_dir: Optional[str] = None) -> Dict[str, str]:
     """Build the complete container environment (spec 023, design D1).
 
     The single builder: every value is real, and the dict is written in
@@ -1057,6 +1101,10 @@ def build_env_vars(ctx: RunContext) -> Dict[str, str]:
     # bind-mounted file is what opencode actually reads.
     if ctx.config.authoring and ctx.config.opencode_config:
         env["OPENCODE_CONFIG"] = OPENCODE_CONFIG_CONTAINER_PATH
+    # The knowledge copy's container path (spec 030 FR-015); present exactly
+    # when build_podman_command() mounts the knowledge folder.
+    if knowledge_dir:
+        env["CEP_KNOWLEDGE_FILE"] = KNOWLEDGE_CONTAINER_FILE
 
     # The plugin's display variables win over an --environ of the same name.
     # With --vnc the container starts its own X server, which a forwarded
@@ -1119,16 +1167,252 @@ def display_forwarding(ctx: RunContext) -> Tuple[Dict[str, str], List[str]]:
 # ---------------------------------------------------------------------------
 
 def authoring_workspace_dir(ctx: RunContext) -> str:
-    """Resolve the site-level authoring workspace (--authoring mode only).
+    """Resolve the service authoring workspace (--authoring mode only).
 
-    Unlike the per-service test mount (`.../tests/%h/%s`), authoring mounts the
-    SITE-LEVEL directory (`.../tests/%h`) so the session can read/write the
-    shared KNOWLEDGE.md and create sibling test folders. Overridable via
-    --test-dir. Returns an absolute path (may not exist — callers validate).
+    The workspace is the service folder a scheduled check of the same
+    host/service runs (spec 030 FR-004, FR-008, FR-010): the single
+    --test-artifact directory, else --test-dir, else
+    `<site_root>/etc/check_cep/tests/%h/%s`. Its parent folder holds the
+    shared KNOWLEDGE.md (FR-014). Returns an absolute path (may not exist —
+    callers validate).
     """
-    raw_dir = ctx.config.test_dir or (ctx.omd_root + "/etc/check_cep/tests/%h")
+    if ctx.config.test_artifacts:
+        raw_dir = ctx.config.test_artifacts[0]
+    else:
+        raw_dir = ctx.config.test_dir or (ctx.omd_root + "/etc/check_cep/tests/%h/%s")
     return os.path.abspath(resolve_path_template(
         raw_dir, ctx.hostname, ctx.servicedescription, ctx.started_str))
+
+
+def intent_file_warnings(workspace: str, servicedescription: str) -> List[str]:
+    """Warnings when the workspace holds no or several `*.ai` files (FR-011)."""
+    intents = sorted(name for name in os.listdir(workspace)
+                     if name.endswith(".ai")
+                     and os.path.isfile(os.path.join(workspace, name)))
+    if not intents:
+        return [f"WARNING: no intent file in {workspace} "
+                f"(expected {servicedescription}.ai)"]
+    if len(intents) > 1:
+        return [f"WARNING: several intent files in {workspace}: "
+                f"{', '.join(intents)} — one per service is expected"]
+    return []
+
+
+# ---------------------------------------------------------------------------
+# Host-level knowledge: copy in, copy back (spec 030 FR-014…FR-019)
+# ---------------------------------------------------------------------------
+
+def knowledge_prepare(host_level: str) -> Tuple[str, Optional[bytes]]:
+    """Copy `<host_level>/KNOWLEDGE.md` (or an empty file) into a new 0700
+    temp folder. Returns (temp folder, original bytes or None if absent).
+
+    On OSError the partly created temp folder is removed and the error
+    re-raised.
+    """
+    original: Optional[bytes] = None
+    try:
+        with open(os.path.join(host_level, KNOWLEDGE_FILE_NAME), "rb") as f:
+            original = f.read()
+    except FileNotFoundError:
+        pass
+    temp_dir = tempfile.mkdtemp(prefix="check_cep-knowledge-")
+    try:
+        os.chmod(temp_dir, 0o700)
+        with open(os.path.join(temp_dir, KNOWLEDGE_FILE_NAME), "wb") as f:
+            f.write(original or b"")
+    except OSError:
+        shutil.rmtree(temp_dir, ignore_errors=True)
+        raise
+    return temp_dir, original
+
+
+def _read_session_knowledge(path: str) -> Tuple[Optional[bytes], str]:
+    """Read the session copy without following links or blocking on a FIFO.
+
+    The temp folder is container-writable, so its content is hostile input
+    (constitution V). Returns (bytes, "") for a regular file, (None,
+    "deleted") if it is gone, else (None, reason).
+    """
+    try:
+        fd = os.open(path, os.O_RDONLY | os.O_NOFOLLOW | os.O_NONBLOCK)
+    except FileNotFoundError:
+        return None, "deleted"
+    except OSError as exc:
+        if exc.errno == errno.ELOOP:
+            return None, "symbolic link"
+        return None, exc.strerror or str(exc)
+    try:
+        mode = os.fstat(fd).st_mode
+        if not stat.S_ISREG(mode):
+            kind = ("directory" if stat.S_ISDIR(mode)
+                    else "FIFO" if stat.S_ISFIFO(mode) else "special file")
+            return None, kind
+        chunks = []
+        while True:
+            chunk = os.read(fd, 65536)
+            if not chunk:
+                break
+            chunks.append(chunk)
+        return b"".join(chunks), ""
+    finally:
+        os.close(fd)
+
+
+def _replace_file(path: str, data: bytes, like: Optional[str]) -> None:
+    """Atomically write `data` to `path` via a temp file in the same folder.
+
+    With `like`, keep that file's mode bits and (best effort, silently) its
+    group (FR-016a); without it the new file gets mode 0644.
+    """
+    folder = os.path.dirname(path)
+    fd, tmp = tempfile.mkstemp(dir=folder, prefix=".KNOWLEDGE.md.")
+    try:
+        with os.fdopen(fd, "wb") as f:
+            f.write(data)
+        if like is None:
+            os.chmod(tmp, 0o644)
+        else:
+            shutil.copymode(like, tmp)
+            try:
+                os.chown(tmp, -1, os.stat(like).st_gid)
+            except OSError:
+                pass
+        os.replace(tmp, path)
+    except BaseException:
+        try:
+            os.remove(tmp)
+        except OSError:
+            pass
+        raise
+
+
+def _create_side_file(host_level: str, service: str, data: bytes) -> str:
+    """Exclusively create `KNOWLEDGE.md.<service>.<YYYYMMDD-HHMMSS>.new`
+    (mode 0644, a `-N` suffix on a name clash); returns its path."""
+    stamp = time.strftime("%Y%m%d-%H%M%S")
+    suffix = 0
+    while True:
+        tag = stamp if suffix == 0 else f"{stamp}-{suffix}"
+        path = os.path.join(host_level, f"{KNOWLEDGE_FILE_NAME}.{service}.{tag}.new")
+        try:
+            fd = os.open(path, os.O_WRONLY | os.O_CREAT | os.O_EXCL | os.O_NOFOLLOW, 0o644)
+        except FileExistsError:
+            suffix += 1
+            continue
+        with os.fdopen(fd, "wb") as f:
+            os.fchmod(f.fileno(), 0o644)
+            f.write(data)
+        return path
+
+
+def _write_host_knowledge(host_level: str, service: str, original: Optional[bytes],
+                          session: bytes) -> None:
+    """K3/K3n/K4: under an flock on the host folder, replace the host file
+    if nobody changed it during the session, else write a side file."""
+    host_path = os.path.join(host_level, KNOWLEDGE_FILE_NAME)
+    dir_fd = os.open(host_level, os.O_RDONLY | os.O_DIRECTORY)
+    try:
+        fcntl.flock(dir_fd, fcntl.LOCK_EX)
+        try:
+            with open(host_path, "rb") as f:
+                current: Optional[bytes] = f.read()
+        except FileNotFoundError:
+            current = None
+        if current == original:
+            _replace_file(host_path, session, None if original is None else host_path)
+            return
+        side = _create_side_file(host_level, service, session)
+        print(f"WARNING: {host_path} changed during this session; your version "
+              f"is in {side} — merge by hand", file=sys.stderr, flush=True)
+    finally:
+        os.close(dir_fd)
+
+
+def knowledge_sync_back(temp_dir: str, original: Optional[bytes], host_level: str,
+                        service: str, result_dir: str) -> Optional[int]:
+    """Bring the session's knowledge back to the host level (data-model.md
+    "Knowledge sync — states" K1–K6b). Returns 3 if the session's version
+    could be saved nowhere (K5b; the temp folder is then kept), else None.
+    """
+    session_path = os.path.join(temp_dir, KNOWLEDGE_FILE_NAME)
+    host_path = os.path.join(host_level, KNOWLEDGE_FILE_NAME)
+    keep_temp = False
+    try:
+        session, reason = _read_session_knowledge(session_path)
+        if session is None:
+            if reason == "deleted":
+                print(f"WARNING: KNOWLEDGE.md was deleted in this session; "
+                      f"{host_path} left unchanged", file=sys.stderr, flush=True)
+            else:
+                print(f"WARNING: {session_path} is not a regular file ({reason}); "
+                      f"{host_path} left unchanged", file=sys.stderr, flush=True)
+            return None
+        if session == (original or b""):
+            return None
+        try:
+            _write_host_knowledge(host_level, service, original, session)
+            return None
+        except OSError as exc:
+            host_error = exc.strerror or str(exc)
+        fallback = os.path.join(result_dir, KNOWLEDGE_FILE_NAME)
+        try:
+            fd = os.open(fallback, os.O_WRONLY | os.O_CREAT | os.O_EXCL | os.O_NOFOLLOW, 0o600)
+            with os.fdopen(fd, "wb") as f:
+                f.write(session)
+        except OSError as exc:
+            keep_temp = True
+            print(f"WARNING: could not save your KNOWLEDGE.md to {host_path} "
+                  f"({host_error}) or {fallback} ({exc.strerror or exc}); it is "
+                  f"kept in {temp_dir}", file=sys.stderr, flush=True)
+            return 3
+        print(f"WARNING: could not write {host_path} ({host_error}); your "
+              f"version is in {fallback}", file=sys.stderr, flush=True)
+        return None
+    finally:
+        if not keep_temp:
+            shutil.rmtree(temp_dir, ignore_errors=True)
+
+
+# ---------------------------------------------------------------------------
+# Leftover report (spec 030 FR-022, FR-024)
+# ---------------------------------------------------------------------------
+
+ALLOWED_WORKSPACE_DIRS = ("assets", "functions", "variables", "pages")
+ALLOWED_WORKSPACE_FILES = ("*.ai", "*.test.ts", "*.test.js", "*.spec.ts", "*.spec.js",
+                           "playwright.config.ts", "playwright.config.js",
+                           "VERIFICATION.md", "README.md", ".env")
+
+
+def workspace_snapshot(workspace: str) -> Set[str]:
+    """All workspace-relative paths (files and folders); links not followed."""
+    paths: Set[str] = set()
+    for dirpath, dirnames, filenames in os.walk(workspace):
+        rel = os.path.relpath(dirpath, workspace)
+        for name in dirnames + filenames:
+            paths.add(name if rel == "." else os.path.join(rel, name))
+    return paths
+
+
+def leftover_entries(before: Set[str], after: Set[str]) -> List[str]:
+    """New workspace entries outside the allowed layout, each collapsed to
+    its top-most new ancestor, sorted (data-model.md "Leftover report")."""
+    new = after - before
+    report: Set[str] = set()
+    for path in new:
+        parts = path.split(os.sep)
+        if parts[0] in ALLOWED_WORKSPACE_DIRS:
+            continue
+        if len(parts) == 1 and any(fnmatch.fnmatchcase(path, pattern)
+                                   for pattern in ALLOWED_WORKSPACE_FILES):
+            continue
+        top = path
+        for i in range(1, len(parts)):
+            ancestor = os.sep.join(parts[:i])
+            if ancestor in new:
+                top = ancestor
+                break
+        report.add(top)
+    return sorted(report)
 
 
 # ---------------------------------------------------------------------------
@@ -1136,8 +1420,13 @@ def authoring_workspace_dir(ctx: RunContext) -> str:
 # ---------------------------------------------------------------------------
 
 def build_podman_command(ctx: RunContext, container_bin: str,
-                         env_vars: Dict[str, str]) -> List[str]:
-    """Build complete podman run command."""
+                         env_vars: Dict[str, str],
+                         knowledge_dir: Optional[str] = None) -> List[str]:
+    """Build complete podman run command.
+
+    `knowledge_dir` (authoring only) is the host temp folder with the
+    session's KNOWLEDGE.md copy, mounted at /home/pwuser/knowledge.
+    """
     cgroup_parent = ctx.container_name.replace("-", "_") + ".slice"
 
     cmd = [
@@ -1174,11 +1463,14 @@ def build_podman_command(ctx: RunContext, container_bin: str,
 
     # Conditional volume mounts
     if ctx.config.authoring:
-        # Authoring mode (spec 020): mount the SITE-LEVEL workspace READ-WRITE
-        # so the session can read/write KNOWLEDGE.md and create sibling test
-        # folders. Gated behind --authoring; scheduled runs never take this path.
+        # Authoring mode (spec 030): mount the SERVICE workspace READ-WRITE and
+        # start the shell in it; sibling services stay unreachable. Gated
+        # behind --authoring; scheduled runs never take this path.
         cmd.extend(["--volume",
-                    f"{authoring_workspace_dir(ctx)}:/home/pwuser/tests:rw,z"])
+                    f"{authoring_workspace_dir(ctx)}:{AUTHORING_TESTS_DIR}:rw,z",
+                    "--workdir", AUTHORING_TESTS_DIR])
+        if knowledge_dir:
+            cmd.extend(["--volume", f"{knowledge_dir}:{KNOWLEDGE_CONTAINER_DIR}:rw,z"])
         # Provider/model overlay — beside the baked opencode.json, never over it.
         if ctx.config.opencode_config:
             cmd.extend(["--volume",
@@ -1198,8 +1490,8 @@ def build_podman_command(ctx: RunContext, container_bin: str,
     cmd.extend(display_forwarding(ctx)[1])
 
     # Authoring mode: map the container user to the host operator so writes to
-    # the read-write site workspace are owned correctly (create test folders,
-    # KNOWLEDGE.md, packages). Mirrors the headed keep-id; skipped when headed
+    # the read-write service workspace and the knowledge copy are owned
+    # correctly. Mirrors the headed keep-id; skipped when headed
     # already added it. Authoring-only — scheduled runs are untouched.
     if ctx.config.authoring and not (ctx.config.headed or ctx.config.vnc):
         cmd.extend([
@@ -2106,7 +2398,7 @@ def build_argument_parser() -> ArgumentParser:
                         help="Log shipping backend (default: none)")
 
     # Path arguments
-    omd_root = os.environ.get("OMD_ROOT", "")
+    omd_root = site_root()
     parser.add_argument("--test-artifact", dest="test_artifacts", action="append", default=[],
                         help="Test script artifact: /bucket/key/tests.tgz (S3) or "
                              "local directory / .tgz file path")
@@ -2138,7 +2430,9 @@ def build_argument_parser() -> ArgumentParser:
     parser.add_argument("--authoring", action="store_true", default=False,
                         help="Enter AI-assisted test authoring mode (implies shell "
                              "semantics; intended for the 'ai' image). Mounts the "
-                             "site-level tests dir read-write. Keyless by default "
+                             "service folder tests/%%h/%%s (or one --test-artifact "
+                             "directory) read-write and starts the shell in it. "
+                             "Keyless by default "
                              "(free opencode/big-pickle model); use --environ for "
                              "paid Zen or Gemini connections and --opencode-config "
                              "to overlay extra providers. Never affects "
@@ -2342,7 +2636,7 @@ def main() -> int:
     # ---------------------------------------------------------------------------
     # Logging setup (T032)
     # ---------------------------------------------------------------------------
-    omd_root = os.environ.get("OMD_ROOT", "")
+    omd_root = site_root()
     log_path = omd_root + "/var/log/check_cep.log"
 
     logger.setLevel(logging.DEBUG if config.debug else logging.CRITICAL)
@@ -2393,21 +2687,22 @@ def main() -> int:
     # ---------------------------------------------------------------------------
     # Test artifact / test-dir validation (017-s3-tgz-source)
     # ---------------------------------------------------------------------------
-    if config.test_dir is not None and config.test_artifacts:
+    # --authoring has its own wording for this (select_layers, spec 030)
+    if config.test_dir is not None and config.test_artifacts and not config.authoring:
         return nagios_exit("UNKNOWN",
                            "--test-dir and --test-artifact are mutually exclusive; "
                            "use --test-artifact only")
     if config.test_dir is not None:
         print("WARNING: --test-dir is deprecated, use --test-artifact instead",
               file=sys.stderr)
-    # Authoring works on a local site workspace; refuse S3 sourcing up front
+    # Authoring works on a local service workspace; refuse S3 sourcing up front
     # (before the S3-arg validation) so the message is authoring-specific.
     if config.authoring and config.test_source == "s3":
         return nagios_exit("UNKNOWN",
-                           "--authoring works on a local site workspace and "
+                           "--authoring works on a local service workspace and "
                            "cannot be combined with --test-source s3; omit "
                            "--test-source (or use local) and run against the "
-                           "site-level tests directory")
+                           "service's tests directory")
     # Test layers (spec 023): validated before the PID file and any container
     try:
         layers = select_layers(config, omd_root, config.host_name,
@@ -2453,7 +2748,7 @@ def main() -> int:
                                          config.service_description,
                                          started_str),
         omd_root=omd_root,
-        pid_file=os.path.join(omd_root or "/tmp", "var", "tmp", f"check_cep.{_testident}.pid"),
+        pid_file=os.path.join(omd_root, "var", "tmp", f"check_cep.{_testident}.pid"),
         layers=layers,
         config=config,
     )
@@ -2462,22 +2757,26 @@ def main() -> int:
     # ---------------------------------------------------------------------------
     # Authoring-mode validation (spec 020, contracts/authoring-cli.md §1)
     # ---------------------------------------------------------------------------
+    workspace = ""
     if config.authoring:
         workspace = authoring_workspace_dir(ctx)
         if not os.path.isdir(workspace):
-            return nagios_exit("UNKNOWN",
-                               f"--authoring workspace does not exist: {workspace} "
-                               "(create the site-level tests directory, e.g. "
-                               "$OMD_ROOT/etc/check_cep/tests/<host>, or pass "
-                               "--test-dir)")
+            return nagios_exit("UNKNOWN", workspace_missing_message(
+                workspace, ctx.servicedescription))
+        for warning in intent_file_warnings(workspace, ctx.servicedescription):
+            print(warning, file=sys.stderr, flush=True)
 
     # ---------------------------------------------------------------------------
     # PID file concurrency check — before the run folder exists, so a
     # duplicate invocation leaves no empty run folder behind (spec 026 FR-022)
     # ---------------------------------------------------------------------------
     os.makedirs(os.path.dirname(ctx.pid_file), mode=PERM_WORLD_RWX, exist_ok=True)
-    existing_pid = check_pid_file(ctx.pid_file)
-    if existing_pid is not None:
+    holder = check_pid_file(ctx.pid_file)
+    if holder is not None:
+        existing_pid, holder_mode = holder
+        if holder_mode == "authoring":
+            return nagios_exit("UNKNOWN", f"authoring in progress for "
+                               f"{ctx.servicedescription} (PID {existing_pid})")
         return nagios_exit("UNKNOWN", f"test {ctx.servicedescription} duplicate, "
                           f"process with PID {existing_pid} is already running")
 
@@ -2511,8 +2810,59 @@ def main() -> int:
                 except OSError:
                     pass
 
-    write_pid_file(ctx.pid_file)
+    write_pid_file(ctx.pid_file, "authoring" if config.authoring else None)
+    # The PID file guards the whole run, including the registry-login retry
+    # and the authoring post-processing (spec 030 FR-013c).
+    try:
+        if config.authoring:
+            return run_authoring_session(ctx, containerenv, workspace)
+        return run_check(ctx, containerenv)
+    finally:
+        remove_pid_file(ctx.pid_file)
 
+
+def run_authoring_session(ctx: RunContext, containerenv: ContainerEnv,
+                          workspace: str) -> int:
+    """Run an --authoring shell on the service workspace (spec 030).
+
+    Before: snapshot the workspace and copy the host-level KNOWLEDGE.md into
+    a temp folder. After, whatever happened to the container: sync the
+    knowledge back, then report unexpected new workspace entries. Returns
+    the shell's exit code, or 3 when the session's knowledge could be saved
+    nowhere (contracts/cli-authoring.md "Exit code").
+    """
+    before = workspace_snapshot(workspace)
+    host_level = os.path.dirname(workspace)
+    try:
+        knowledge_dir, original = knowledge_prepare(host_level)
+    except OSError as exc:
+        return nagios_exit("UNKNOWN", f"cannot prepare the knowledge copy: {exc}")
+    sync_rc: Optional[int] = None
+    try:
+        container_cleanup(containerenv.container_bin, ctx.container_name)
+        env_vars = build_env_vars(ctx, knowledge_dir)
+        cmd = build_podman_command(ctx, containerenv.container_bin, env_vars, knowledge_dir)
+        podman_env = {**os.environ, **env_vars}
+        if ctx.config.vnc:
+            print("VNC: connect with:  vncviewer SecurityTypes=None 127.0.0.1::5900",
+                  file=sys.stderr, flush=True)
+        _, _, returncode = execute_container(cmd, shell_mode=True, env=podman_env)
+    finally:
+        try:
+            sync_rc = knowledge_sync_back(knowledge_dir, original, host_level,
+                                          ctx.servicedescription, ctx.result_dir)
+        finally:
+            for entry in leftover_entries(before, workspace_snapshot(workspace)):
+                print(f"WARNING: authoring left unexpected file in workspace: {entry}",
+                      file=sys.stderr, flush=True)
+    return 3 if sync_rc == 3 else returncode
+
+
+def run_check(ctx: RunContext, containerenv: ContainerEnv) -> int:
+    """Run the container and turn its outcome into the Nagios result.
+
+    Called by main() with the PID file in place; also the `--shell` path.
+    """
     # ---------------------------------------------------------------------------
     # Container lifecycle helpers
     # ---------------------------------------------------------------------------
@@ -2544,9 +2894,6 @@ def main() -> int:
         cgroup_poller.stop()
 
     wall_duration = int(time.time() - container_start_time)
-
-    # Cleanup PID file
-    remove_pid_file(ctx.pid_file)
 
     # Shell mode: just exit
     if ctx.config.shell:
