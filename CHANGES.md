@@ -59,6 +59,13 @@ mv <images the intent names> <service>/assets/   # and @name.png becomes @assets
   results folder; the archive content is unchanged.
 - Reference files (template images, documents) live in `assets/`; intent
   references read `@assets/<name>`.
+- Authored tests read credentials from environment variables that the intent
+  names (pass them with `--environ`); a `.env` file in the service folder
+  stays allowed. Before, the authoring instructions required `.env`.
+- A cleartext password in the intent is allowed. A supervised session asks
+  whether to use an environment variable instead; `cep_authoring` keeps it.
+  Both warn. `cep_package` now warns about a likely cleartext secret (without
+  printing it) instead of refusing to build the archive.
 - `--authoring` refuses, with UNKNOWN before any container starts, what it
   used to ignore with a warning: several `--test-artifact`s (`--authoring
   takes exactly one --test-artifact directory (got N)`), an archive

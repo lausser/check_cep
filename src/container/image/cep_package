@@ -15,9 +15,10 @@
 # Single implementation for both paths: invoked directly at the end of a
 # supervised session, and by the cep_authoring orchestrator's PACKAGE phase.
 #
-# Refuses to package if it finds an obvious secret OUTSIDE .env (FR-019).
+# Warns, but still packages, if it finds what looks like a cleartext secret
+# outside .env: revealing it is the author's decision.
 #
-# Exit codes: 0 packaged · 1 refused (secret leak) · 2 usage / missing input.
+# Exit codes: 0 packaged (possibly with a warning) · 2 usage / missing input.
 set -euo pipefail
 
 usage() { echo "usage: cep_package [<dir>]" >&2; exit 2; }
@@ -73,11 +74,11 @@ if [ -f "$KNOWLEDGE" ]; then
     cp "$KNOWLEDGE" "$DEST/KNOWLEDGE.md"
 fi
 
-# --- secret scan: .env is the ONLY sanctioned place for credentials ---------
+# --- secret scan: warn about cleartext credentials outside .env -------------
 # Heuristic: flag a private-key block, or a secret-named field assigned to a
 # quoted literal (e.g. password: "hunter2", apiKey='sk-...'). A bare variable
 # reference (const password = creds.password) is NOT flagged (no quote after
-# the =/:). This catches obvious hardcoded leaks with low false-positive rate.
+# the =/:). It is a heuristic: it catches obvious cases, not every password.
 SECRET_RE='(-----BEGIN [A-Z ]*PRIVATE KEY-----)|(([Pp]assword|[Pp]asswd|[Ss]ecret|[Aa]pi[_-]?[Kk]ey|[Aa]pikey|[Tt]oken)["'"'"'`]?[[:space:]]*[:=][[:space:]]*["'"'"'`][^"'"'"'`[:space:]])'
 leak=0
 while IFS= read -r -d '' f; do
@@ -85,12 +86,16 @@ while IFS= read -r -d '' f; do
     [ "$base" = ".env" ] && continue
     case "$base" in *.png|*.jpg|*.jpeg|*.gif|*.webp|*.pdf) continue;; esac
     if grep -InE "$SECRET_RE" "$f" >/dev/null 2>&1; then
-        echo "cep_package: possible secret outside .env in ${f#$STAGE/} — refusing to package (FR-019)" >&2
-        grep -InE "$SECRET_RE" "$f" | head -3 >&2
+        # File and line numbers only: never print the secret itself.
+        lines="$(grep -InE "$SECRET_RE" "$f" | head -3 | cut -d: -f1 | paste -sd, -)"
+        echo "cep_package: WARNING: CLEARTEXT PASSWORD? ${f#$STAGE/} line $lines" >&2
         leak=1
     fi
 done < <(find "$DEST" -type f -print0)
-[ "$leak" -eq 0 ] || exit 1
+if [ "$leak" -ne 0 ]; then
+    echo "cep_package: WARNING: the archive contains these values in cleartext." >&2
+    echo "cep_package: WARNING: if they are real, use an environment variable (--environ) instead." >&2
+fi
 
 # --- build the archive ------------------------------------------------------
 mkdir -p "$RESULTS"

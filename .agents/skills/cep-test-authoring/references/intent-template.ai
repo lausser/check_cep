@@ -13,7 +13,11 @@ Date: <YYYY-MM-DD>
 <Plain-language description of what should happen, step by step.
 Best: the protocol of a manual session you performed yourself —
 "I opened ..., I clicked ..., I typed ..., then I saw ...".
-Be generous with detail; more is better.>
+Be generous with detail; more is better.
+For passwords or tokens, better say where they are, e.g.:
+"You find the password in the environment variable APP_PASSWORD."
+Writing them here in cleartext works too (fine for a demo or a local
+test application); the session will warn you.>
 
 ## Element Hints
 

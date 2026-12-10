@@ -11,7 +11,7 @@ supervised session walks it before invoking `cep_package`.
 |---|-----------|-----------|-----|
 | 1 | **Robustness patterns** | Every interactive action on an element that could move/re-render/vary uses a sanctioned fallback (`clickBestEffort`, `clickByImageOr`/`typeByImageOr`, or an equivalent chain) — not a bespoke sleep/retry. | FR-008 |
 | 2 | **Every interaction validated** | After every meaningful action the test asserts the observable consequence (navigation, element/text appeared, value present). No unasserted clicks. | FR-013 |
-| 3 | **Credentials only in `.env`** | No secret appears inline, in the test, in helpers, in `README.md`, `KNOWLEDGE.md`, `VERIFICATION.md`, or the intent file. `.env` is the only place. | FR-019 |
+| 3 | **Credentials handled as the author chose** | The test reads them from `process.env`, or uses a cleartext value that is in the intent and the author accepted (unattended: no choice possible). A cleartext value is announced with a `WARNING: CLEARTEXT PASSWORD` line in `VERIFICATION.md`. Never copy a value into `README.md`, `KNOWLEDGE.md` or `VERIFICATION.md`. | FR-019 |
 | 4 | **Requested values emitted** | Every value in the intent's `## Values to Capture` is emitted as perfdata (`NagiosPerfData:` stdout line or a `perfdata_*` annotation). No thresholds. | FR-009 |
 | 5 | **KNOWLEDGE.md updated** | New site-general findings from this session are appended to the site knowledge file `$CEP_KNOWLEDGE_FILE` (no credentials); no `KNOWLEDGE.md` was created in the workspace. | FR-016 |
 | 6 | **Screenshots honored** | Each `@`-attached screenshot was tried as a vision template or replaced by a fresh crop; every template the test actually uses is copied into the test folder. | FR-008a |

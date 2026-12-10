@@ -40,7 +40,10 @@ Check, specifically:
    at run time: dependence on a model/AI, on randomness, on a value that
    changes every load without a stable success signal, or on network state
    the test does not control.
-5. **Secrets.** Flag any credential material outside a `.env` file.
+5. **Secrets.** Flag credential material in the test files that is not in the
+   intent file and not in a `.env` file. A cleartext password that the intent
+   file itself contains is the author's decision: report it as a `low` note,
+   never as a reason to fail.
 
 Return **only** a JSON object, no prose around it, of exactly this shape:
 
@@ -60,7 +63,7 @@ Rules for the verdict:
 
 - `"pass"` **only** if every success criterion is genuinely asserted, no
   assertion is weaker than the intent, the immutable region is intact, the
-  test is deterministic, and no secrets leak. `findings` may still list
+  test is deterministic, and no secrets leak (see point 5). `findings` may still list
   low-severity notes.
 - `"fail"` if any of the above is violated. Put each violation in
   `findings`. Do not soften a `fail` into a `pass` — a false pass defeats the

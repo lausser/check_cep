@@ -401,3 +401,15 @@ def test_package_name_with_spaces(tmp_path):
     assert len(archives) == 1, out
     with tarfile.open(str(archives[0])) as tar:
         assert tar.extractfile("My Login/KNOWLEDGE.md").read() == b"- k\n"
+
+
+def test_package_cleartext_password_warns_without_printing_it(tmp_path):
+    """A cleartext password is the author's decision: the archive is built,
+    the warning names file and line but never the value."""
+    ws = _package_ws(tmp_path)
+    (ws / "Login.test.ts").write_text("// t\nconst password = 'hunter2';\n")
+    out, code = _package(ws, tmp_path)
+    assert code == 0, out
+    assert "WARNING: CLEARTEXT PASSWORD? Login/Login.test.ts line 2" in out
+    assert "hunter2" not in out
+    assert len(list((tmp_path / "results").glob("Login-*.tar.gz"))) == 1, out

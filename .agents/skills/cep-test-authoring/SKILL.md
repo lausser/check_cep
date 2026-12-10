@@ -51,7 +51,7 @@ VERIFICATION.md  README.md  .env
 ## The Golden Rule
 
 The output is a **deterministic Playwright test**. Once packaged and
-deployed, it runs on a schedule with **no AI, no credential, and no
+deployed, it runs on a schedule with **no AI, no AI credential, and no
 browser-inspection tooling** (FR-007, FR-020). Never author anything that
 would need a model at run time. If you cannot express a check
 deterministically, say so — do not fake it.
@@ -76,10 +76,14 @@ This section covers PREFLIGHT through COMPARE.
    file (e.g. `@assets/login-button.png`) MUST exist relative to the
    workspace. If any is missing, stop and name the missing file — do not
    proceed (FR-001b).
-3. Read the site knowledge `$CEP_KNOWLEDGE_FILE` before exploring from
+3. **Cleartext password in the intent?** That is allowed. Say so right away
+   and ask: *"The intent contains a password in cleartext. Do you want me to
+   use an environment variable instead (I suggest `APP_PASSWORD`)?"* Suggest a
+   name that fits the site. See **Credentials** for what each answer means.
+4. Read the site knowledge `$CEP_KNOWLEDGE_FILE` before exploring from
    scratch — earlier sessions may already have solved consent dialogs,
    selectors, timing, or login quirks (see **Site Knowledge**).
-4. **Returning to an existing test?** If the workspace already holds a test,
+5. **Returning to an existing test?** If the workspace already holds a test,
    read it, its `VERIFICATION.md` and the intent's `## Lessons Learned`
    first, then improve the test **in place** — do not start over, do not
    create a second intent file.
@@ -126,8 +130,8 @@ possible.
 - **Recognise non-technical omissions and ASK — do not guess** (FR-006).
   The intent author performed a manual session and may not have mentioned
   things a machine must handle:
-  - **Login walls / auth** — where do credentials come from? (They belong
-    in `.env`, never inline — see **Reuse Conventions**.)
+  - **Login walls / auth** — where do credentials come from? (See
+    **Credentials**.)
   - **Consent / cookie dialogs** — do they appear on every run, only the
     first, region-dependent?
   - **Dynamic values** — a total that changes each load, a timestamp, a
@@ -241,8 +245,33 @@ Write helpers that are useful to the **whole site**, not just this one test
 — `acceptCookies(page)`, `openLoginPage(page)`, `logout(page)`,
 `loadCredentials()`. Put them under the test's `functions/` and keep them
 reusable so a later test for the same site imports them instead of
-duplicating the flow. Credentials come from `.env` via a loader; never
-inline them.
+duplicating the flow.
+
+### Credentials
+
+Who sees a password is the author's decision. Never refuse a cleartext one:
+the tested application may be a local fixture or a demo.
+
+- **The intent names an environment variable** ("you find the password in
+  environment variable X"): read `process.env.X`. The admin passes it with
+  `--environ`, in this session and in the scheduled check. No hardcoded
+  fallback; fail with a clear message when it is missing.
+- **A `.env` file** in the workspace is allowed too. Load it only when it
+  exists (`if (existsSync('.env')) process.loadEnvFile('.env')`), so that
+  `--environ` works without it.
+- **The intent contains the password itself**: ask once (PREFLIGHT).
+  - Author wants a variable: `export NAME=...` for your own test runs, read
+    `process.env.NAME` in the test, and tell the author that the scheduled
+    check needs `--environ NAME`. The value is still in the intent file;
+    removing it there is the author's job.
+  - Author keeps cleartext: use it in the test as written.
+  - Nobody can be asked (unattended run): keep cleartext.
+- **You find no password anywhere**: ask.
+
+When the test holds a cleartext password, end the session with a loud warning
+that names the files, and put a line starting with
+`WARNING: CLEARTEXT PASSWORD` into `VERIFICATION.md`. Never repeat the value
+in the warning, `VERIFICATION.md`, `README.md` or the knowledge file.
 
 ### Perfdata emission (FR-009)
 
@@ -318,8 +347,9 @@ items, all must be YES). The behaviours below back it up.
   ```
 
   The archive is only needed to deploy the test elsewhere: the workspace
-  itself is already what the scheduled check runs. `cep_package` also
-  refuses to build if it finds a secret outside `.env`.
+  itself is already what the scheduled check runs. `cep_package` warns when
+  it finds what looks like a cleartext secret outside `.env`; pass that warning
+  on to the author.
 
 ## Site Knowledge
 
@@ -336,8 +366,7 @@ experience, not re-explore from scratch.
   **site-general** findings from this session. Keep it terse and durable —
   what a future author needs to know about *this site*, not this one test.
 - **Never write credentials** into the knowledge file (or `VERIFICATION.md`, or
-  `README.md`, or the intent file). Secrets live only in `.env` (FR-019,
-  FR-016).
+  `README.md`, or the intent file): see **Credentials** (FR-019, FR-016).
 
 **Which note goes where** — three distinct places, do not conflate them:
 

@@ -177,11 +177,13 @@ trial screenshots and notes go ONLY to $SCRATCH/, never into the workspace. \
 Explore with chrome-devtools-mcp to discover \
 elements and confirm stable Playwright locators, reuse the sanctioned \
 robustness patterns, emit every requested value as perfdata, and write \
-$TESTDIR/VERIFICATION.md. Credentials come EXCLUSIVELY \
-from .env — never write a hardcoded fallback default (e.g. \`?? 'literal'\`) \
-for a credential value in source code, even if that value is also visible as \
-a public demo default elsewhere (the critic must treat this as a leak, not \
-an exception); load it from .env and assert it is present instead. \
+$TESTDIR/VERIFICATION.md. Credentials: if the intent names an environment \
+variable or a .env file, read the value from process.env (load .env only if it \
+exists), assert it is present, and never add a hardcoded fallback default \
+(e.g. \`?? 'literal'\`). If the intent itself contains a password or token in \
+cleartext, that is allowed: nobody can be asked in this unattended run, so use \
+it as written and put a line starting with 'WARNING: CLEARTEXT PASSWORD' into \
+VERIFICATION.md that names the files holding it, without repeating the value. \
 Your task ends there: a \
 separate orchestrator step runs the independent critic and packages the test \
 automatically once the quality gate passes. Do NOT run cep_package yourself, \
@@ -383,11 +385,14 @@ while [ "$iter" -le "$MAX_ITER" ]; do
     if phase_gate "$iter" "$verdict"; then
         log "[iter $iter/$MAX_ITER] PACKAGE"
         if cep_package "$WORKSPACE"; then
+            if grep -q 'WARNING: CLEARTEXT PASSWORD' "$TESTDIR/VERIFICATION.md" 2>/dev/null; then
+                log "!!! WARNING: CLEARTEXT PASSWORD in the authored test — see VERIFICATION.md !!!"
+            fi
             write_metrics "packaged" "$iter"
             log "DONE: package produced for $TESTNAME"
             exit 0
         fi
-        # cep_package refused (e.g. secret outside .env) — treat as a gate fail.
+        # cep_package failed (e.g. a required file is missing) — a gate fail.
         feedback="Packaging was refused (see cep_package output above); fix and retry."
     else
         feedback="Critic verdict was '${verdict:-unparseable}'. Resolve every \
