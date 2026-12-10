@@ -9,7 +9,7 @@ From 0.23.0 on, each release has a versioned heading
 
 ---
 
-## Spec 030 — Service-Scoped Authoring Workspace
+## 0.30.0 — 2026-12-11 — Spec 030 — Service-Scoped Authoring Workspace
 
 ### Breaking for authoring users
 
