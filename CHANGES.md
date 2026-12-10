@@ -18,7 +18,7 @@ From 0.23.0 on, each release has a versioned heading
 `tests/<host>/`. The authored test lives where the scheduled check of that
 service runs it, so there is no packaging or deploy step any more. The old
 host-level layout is neither detected nor migrated; move each service by hand
-(GUIDE.md → *Migrating from the host-level layout*):
+(AI-AUTHORING.md → *Migrating from the host-level layout*):
 
 ```bash
 cd "$OMD_ROOT/etc/check_cep/tests/<host>"
@@ -45,8 +45,8 @@ mv <images the intent names> <service>/assets/   # and @name.png becomes @assets
   Concurrent sessions of one host serialize the copy-back with an `flock` on
   the host folder (no lock file).
 - At session end, check_cep warns about each new file in the service folder
-  outside the test layout (`*.ai`, `*.test.*`/`*.spec.*`,
-  `playwright.config.*`, `VERIFICATION.md`, `README.md`, `.env`, `assets/`,
+  outside the test layout (`*.ai`, `*.test.ts|js`/`*.spec.ts|js`,
+  `playwright.config.ts|js`, `VERIFICATION.md`, `README.md`, `.env`, `assets/`,
   `functions/`, `variables/`, `pages/`); it deletes nothing.
 - The `ai` image has a scratch folder `/home/pwuser/scratch` for exploration
   output, discarded with the container; `playwright-cli` writes its
@@ -89,6 +89,12 @@ mv <images the intent names> <service>/assets/   # and @name.png becomes @assets
 - The PID file is removed only after all work of a run, also after a
   registry-login retry (it was removed before the retry started the
   container again).
+
+### Documentation
+
+- New `AI-AUTHORING.md` holds everything about AI-assisted authoring, from a
+  first check to the internals; the chapter in `WRITING-TESTS.md` now points
+  there, and `README.md` has a quick start that works without OMD.
 
 ### Without OMD_ROOT
 

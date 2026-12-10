@@ -1,0 +1,452 @@
+# AI-Assisted Test Authoring
+
+You describe a check in plain language. An AI agent, supervised by you, explores
+the website and writes an ordinary Playwright test. When that test later runs on
+a schedule, **no AI is involved**.
+
+| You want to … | Read |
+|---|---|
+| see it work in a few minutes, on a demo website | the [quick start in README.md](README.md#dont-want-to-write-the-test-yourself) |
+| build a check for your own website | [1. Your first own check](#1-your-first-own-check) |
+| only describe what should be checked (no coding) | [2. Writing a good intent file](#2-writing-a-good-intent-file) |
+| use it on a production monitoring system | [3. Running it for real](#3-running-it-for-real) |
+| fix a problem, or improve a test you already have | [Troubleshooting](#troubleshooting), [Improving a test later](#improving-a-test-later) |
+| know what happens inside | [4. Under the hood](#4-under-the-hood) |
+
+To try it out, section 1 is all you need.
+
+Three words you will meet:
+
+- **Intent file** (`<service>.ai`): your plain-language description of the check.
+- **Service folder**: `etc/check_cep/tests/<host>/<service>/`. It holds the
+  intent file and the generated test, and the scheduled check runs it from
+  there. `<host>` names the monitored website, `<service>` one check of it.
+- **Authoring session**: a shell inside the `ai` container image, started with
+  `check_cep --authoring`, in which you run the AI agent `opencode`.
+
+---
+
+## 1. Your first own check
+
+One pass through the whole loop: prepare, describe, author, review, run.
+
+### What you need
+
+- **Podman**, rootless is fine. On an OMD site, do the one-time
+  [rootless Podman setup](README.md#rootless-podman-setup-for-omd-site-users)
+  first.
+- **A clone of this repository**
+  (`git clone https://github.com/lausser/check_cep.git`).
+- **Internet access**, to build the images and to reach the AI model. The
+  default model is free and needs no key.
+
+OMD is optional. The commands below use `${OMD_ROOT:-.}`, which means your OMD
+site if you are in one and the current directory otherwise.
+
+### Step 1: Build the images (once)
+
+```bash
+cd /path/to/check_cep       # your clone
+make image image-ai
+alias check_cep="python3 $PWD/src/check_cep"   # so the commands below work as written
+```
+
+`localhost/check_cep:latest` runs checks. `localhost/check_cep:ai-latest` adds
+the authoring tools. Rebuild after you update the clone.
+
+### Step 2: Create the service folder
+
+```bash
+export MYHOST=webserver01        # the website this check monitors
+export SERVICE=LoginCheck        # the name of this check
+export DIR="${OMD_ROOT:-.}/etc/check_cep/tests/$MYHOST/$SERVICE"
+mkdir -p "$DIR/assets"
+cp .agents/skills/cep-test-authoring/references/intent-template.ai "$DIR/$SERVICE.ai"
+```
+
+### Step 3: Describe the check
+
+Edit `$DIR/$SERVICE.ai`. Use your own website, or practise on
+`https://practice.expandtesting.com/`, a public site made for this:
+
+```text
+## Target URL
+https://practice.expandtesting.com/login
+
+## Desired Flow
+I opened the login page. I typed the username practice and the password, which
+you find in the environment variable PRACTICE_PASSWORD, then clicked "Login".
+
+## Success Criteria
+I am logged in and see the message "You logged into a secure area!"
+```
+
+[Section 2](#2-writing-a-good-intent-file) explains all sections of the file.
+
+### Step 4: Start the authoring session
+
+```bash
+export PRACTICE_PASSWORD='SuperSecretPassword!'   # the practice site's public password
+check_cep --host-name "$MYHOST" --service-description "$SERVICE" \
+          --image localhost/check_cep:ai-latest --probe-location dev \
+          --environ PRACTICE_PASSWORD --authoring
+```
+
+(`--probe-location` is a label for the place the check runs from; any word will
+do while you experiment.)
+
+You are now in a shell inside the container, already in your service folder.
+Want to watch the AI's browser on your desktop? Add `--headed`, see
+[Watching the session](#watching-the-session).
+
+### Step 5: Let the AI write the test
+
+```bash
+opencode
+```
+
+Then give it this prompt (with the name of your intent file):
+
+```text
+Use the cep-test-authoring skill. Author the test described in @LoginCheck.ai.
+```
+
+The agent explores the website, writes the test, and runs it until it passes
+reliably. It **asks you** when your description has gaps, for example a cookie
+dialog you did not mention. It does not invent a passing test: if the website
+does not do what you described, it tells you.
+
+### Step 6: Review what it did
+
+When the agent is done, quit opencode and read its report, `VERIFICATION.md`:
+
+```bash
+cat VERIFICATION.md
+exit                 # leaves the container
+```
+
+The report says what was *Verified*, *Assumed*, *Could not verify*, and where
+the website *Deviated* from your description. If something is wrong, **change
+the intent file and run the session again**. Do not patch the generated test by
+hand: then it no longer matches the intent.
+
+Leave with `exit`, not by closing the terminal. A killed `check_cep` cannot
+save what the session learned about the website.
+
+### Step 7: Run your check
+
+```bash
+check_cep --host-name "$MYHOST" --service-description "$SERVICE" \
+          --image localhost/check_cep:latest --probe-location dev \
+          --environ PRACTICE_PASSWORD
+```
+
+You should get an `OK - ...` line. Note the image: the plain one, without AI.
+
+That is the whole loop. To put the check into monitoring, see
+[Adding it to Naemon](#adding-it-to-naemon).
+
+---
+
+## 2. Writing a good intent file
+
+This part is for the person who knows **what** should be checked. You write no
+code and no selectors. Ask your admin for `intent-template.ai`, copy it to
+`<service>.ai`, and fill it in.
+
+| Section | What to write |
+|---|---|
+| Title, site, requested by, date | Who wants this check |
+| `## Target URL` | The address where the check starts |
+| `## Desired Flow` | **The most important part.** The protocol of a session you did yourself: "I opened …, I clicked …, I typed …, then I saw …". More detail is better. |
+| `## Element Hints` *(optional)* | Anything that helps to find things: button labels, unusual layouts, elements that appear only sometimes |
+| `## Values to Capture` *(optional)* | Numbers to record at every run, e.g. "the basket total in EUR". No alert thresholds: those are configured in monitoring, not in the test. |
+| `## Success Criteria` | What must be true for the check to be OK, e.g. *"I am logged in, the basket shows the item I added, and the total is greater than zero."* |
+| `## Lessons Learned` | Leave empty. The authoring sessions fill it. |
+
+**Screenshots.** For a tricky element, crop a small screenshot, put it into the
+`assets/` folder next to the intent file, and refer to it as
+`@assets/login-button.png`.
+
+**Passwords.** Better write where the password is than the password itself:
+*"You find the password in the environment variable `APP_PASSWORD`."* Tell your
+admin the value separately. Writing it in cleartext is allowed, for example for
+a demo or a test application that protects nothing. Then everyone who can read
+the files sees it, and the session [warns you](#passwords-and-tokens).
+
+**The one rule.** The line *"DO NOT ALTER THE LINES ABOVE"* splits the file:
+
+- **Above it is yours.** The test is measured against it, and the AI never
+  changes it. You may change it between sessions, not while one is running.
+- **Below it is the AI's**: it writes its *Lessons Learned* there.
+
+When you are done, send `<service>.ai` and the `assets/` folder to your admin.
+
+---
+
+## 3. Running it for real
+
+### A service that is already monitored
+
+The session writes into the folder the check runs from. So **disable the
+service's active checks** on every monitoring host that uses the folder, and
+enable them again afterwards. Never author one folder in two sessions at once.
+
+A check that is started on the same site with the same host name and service
+description ends with `UNKNOWN - authoring in progress for <service> (PID N)`.
+That is a courtesy, not a lock: a check on another monitoring host, or one that
+reaches the folder under another name, runs the half-written test.
+
+### Passwords and tokens
+
+Pass each variable that the intent file names to the session, the same way the
+production check gets it:
+
+```bash
+export APP_PASSWORD=...
+check_cep … --authoring --environ APP_PASSWORD
+```
+
+The generated test reads the variable, so the check command in monitoring needs
+the same `--environ`. The bare form `--environ NAME` forwards the value from
+your shell, so it does not appear in the process list.
+
+A `.env` file in the service folder works too (see
+[Secrets in tests](WRITING-TESTS.md#secrets-in-tests)). Protecting it is the
+monitoring admin's responsibility.
+
+**Cleartext passwords.** If the intent file contains one, the agent asks whether
+to use an environment variable instead. If you say no, the test uses the
+password as written. The unattended `cep_authoring` run cannot ask and keeps it.
+In both cases you get a `WARNING: CLEARTEXT PASSWORD`, also noted in
+`VERIFICATION.md`.
+
+### Adding it to Naemon
+
+A normal service and command definition. Host name and service description
+select the service folder:
+
+```
+define service {
+    host_name               webserver01
+    service_description     LoginCheck
+    check_command           check_cep_login!localhost/check_cep:latest!dev
+    _PRACTICE_PASSWORD      SuperSecretPassword!
+    ...
+}
+
+define command {
+    command_name    check_cep_login
+    command_line    $USER1$/check_cep \
+                    --host-name '$HOSTNAME$' \
+                    --service-description '$SERVICEDESC$' \
+                    --image '$ARG1$' \
+                    --probe-location '$ARG2$' \
+                    --environ 'PRACTICE_PASSWORD=$_SERVICEPRACTICE_PASSWORD$'
+}
+```
+
+This form is easy to read but shows the value in the process list. See
+[Secrets and `--environ`](README.md#6-secrets-and---environ) for the
+alternatives, and [OMD Integration](README.md#9-omd-integration) for more about
+the definitions.
+
+### Services with layers or archives
+
+"The authored test is the scheduled test" holds when the check command reads the
+default service folder. If it passes `--test-artifact` layers or a `.tgz`, the
+session sees neither. Then:
+
+1. Author the layer you want to change:
+   `check_cep … --authoring --test-artifact <layer directory>` (exactly one
+   directory; archives are refused). `KNOWLEDGE.md` is then taken from its
+   parent folder.
+2. Rebuild the archive, if the command uses one.
+3. Run the full check command once before you enable the check again.
+
+### Watching the session
+
+Add `--headed` to the authoring command (or `--vnc` where that fails, e.g.
+Wayland with SELinux). See
+[Headed Mode](README.md#8-headed-mode--watch-tests-live-on-your-desktop) for
+what your desktop needs. Two browsers appear in turn:
+
+- the AI's **exploration** browser, while it looks for stable ways to find the
+  elements;
+- the **verification** run of the generated test. `export CEP_SLOW_MO=400`
+  slows it down enough to follow.
+
+The scheduled check never opens a window. (`CEP_SPECTATE` is something else: it
+is only read by this project's own test suite.)
+
+### Keep the check short
+
+The check runs under `check_cep --timeout`, by default **60 s**. A monitoring
+check should be quick and focused, not a tour through the website. If a flow
+needs longer, agree on a timeout with whoever owns the service.
+
+### Improving a test later
+
+Start the same authoring command again. The intent file with its *Lessons
+Learned*, the test and `assets/` are there as you left them. Change the intent
+if the goal changed, then ask the agent to improve the existing test.
+
+### Moving the test somewhere else
+
+For another monitoring site or for S3, run `cep_package` in the authoring shell.
+It builds `<name>-<YYYYMMDD>.tar.gz` in the results folder
+(`var/tmp/check_cep/<host>/<service>/`), where `<name>` is the name of the `.ai`
+file. Everything sits in a top-level folder `<name>/`. Use it with
+`--test-artifact <archive>` or upload it to S3.
+
+The archive includes the intent file, the test and any `.env`. If those hold
+real credentials, treat the archive as a secret. `cep_package` warns when it
+finds what looks like a cleartext password.
+
+### Troubleshooting
+
+| You see | What to do |
+|---|---|
+| `--authoring workspace does not exist` | Create the folder the message names (`mkdir -p <path>/assets`) and put the intent file there |
+| `WARNING: no intent file` or `several intent files` | The session starts anyway. Keep exactly one `<service>.ai` in the folder |
+| `UNKNOWN - authoring in progress for <service> (PID N)` on a scheduled check | A session holds the service. End it with `exit` |
+| `WARNING: authoring left unexpected file in workspace` | The session left something that is not part of a test. Nothing is deleted; remove it if the check does not need it |
+| A warning that `KNOWLEDGE.md` changed during the session | [Merge the two files by hand](#site-knowledge) |
+| cannot create or write the test folder | The folder is not writable for the user who runs `check_cep`. On OMD, run `--authoring` as the site user |
+| `crun: make '…/overlay/…/merged' private: Permission denied` | See [this fix](README.md#permission-denied-making-overlay-merged-private) |
+| Long silence, no output | The free model has a daily limit and may stall instead of failing. Retry later, or use [another model](#other-ai-models) |
+| The agent will not call the test done | It found a real difference between your description and the website. Change the intent file, not the test |
+
+### Coming from check_cep before 0.30.0
+
+See [Migrating from the host-level layout](#migrating-from-the-host-level-layout-check_cep-before-0300).
+
+---
+
+## 4. Under the hood
+
+### The service folder
+
+```
+etc/check_cep/tests/<host>/
+├── KNOWLEDGE.md              what sessions learned about the website, shared by its services
+└── <service>/                service folder = authoring workspace = scheduled test
+    ├── <service>.ai          intent (exactly one)
+    ├── <service>.test.ts     the generated test
+    ├── playwright.config.ts
+    ├── functions/            helpers
+    ├── assets/               reference files: cropped screenshots, documents
+    ├── VERIFICATION.md       the session's report
+    └── .env                  optional
+```
+
+[Where check_cep reads and writes](WRITING-TESTS.md#where-check_cep-reads-and-writes)
+compares the paths of a scheduled check and an authoring session.
+
+### What the session sees
+
+| In the container | What it is | After the session |
+|---|---|---|
+| `/home/pwuser/tests` | the service folder, read-write; the shell starts here. Other services are not visible | kept |
+| `$CEP_KNOWLEDGE_FILE` (`/home/pwuser/knowledge/KNOWLEDGE.md`) | a copy of the host's `KNOWLEDGE.md` | copied back |
+| `/home/pwuser/scratch/` | for exploration: probe scripts, trial screenshots, Playwright output | discarded |
+| `/home/pwuser/results/` | progress reports, metrics, packages | kept |
+
+At the end, `check_cep` warns about every new file in the service folder that is
+not part of the layout above. It deletes nothing.
+
+The `ai` image adds the agent `opencode`, `playwright-cli`,
+`chrome-devtools-mcp` (the agent's view into the browser) and the
+`cep-test-authoring` skill with the agent's instructions.
+
+### Site knowledge
+
+After the session, `check_cep` copies the changed `KNOWLEDGE.md` back.
+
+- If someone else changed the host's file meanwhile (for example a second
+  session on another service), your version is saved next to it as
+  `KNOWLEDGE.md.<service>.<YYYYMMDD-HHMMSS>.new`, and a warning names both
+  files. Merge them by hand, then delete the `.new` file.
+- If the host folder is not writable, your version goes to `KNOWLEDGE.md` in the
+  results folder.
+- If it can be saved nowhere, the temporary folder is kept and `check_cep`
+  exits 3.
+
+### No AI at run time
+
+A scheduled check is an ordinary deterministic Playwright test. It needs no AI
+credential (the credentials of the tested website are still needed) and none of
+the authoring tools. Nothing is forwarded into the container implicitly: only
+the names you give with `--environ` arrive there, even if your shell has
+`OPENCODE_API_KEY` or `GEMINI_API_KEY` set.
+
+### Other AI models
+
+The default is opencode's free model `opencode/big-pickle`. Others are chosen
+with `--environ`:
+
+```bash
+# a paid model of the same provider
+export OPENCODE_API_KEY=...
+check_cep … --authoring \
+    --environ OPENCODE_MODEL=opencode/<paid-model> --environ OPENCODE_API_KEY
+
+# Google Gemini
+export GEMINI_API_KEY=...
+check_cep … --authoring \
+    --environ OPENCODE_MODEL=google/gemini-3.1-flash-lite --environ GEMINI_API_KEY
+
+# your own or a third-party provider, described in a file
+check_cep … --authoring \
+    --opencode-config ~/.config/opencode/cep-providers.json \
+    --environ OPENCODE_MODEL=consol-litellm/lassi \
+    --environ CONSOL_LITELLM_API_KEY
+```
+
+The file given to `--opencode-config` is an `opencode.json` fragment, typically
+just `provider`. opencode merges it over the configuration in the image, so do
+not copy the other sections.
+
+```json
+{
+  "$schema": "https://opencode.ai/config.json",
+  "provider": {
+    "consol-litellm": {
+      "npm": "@ai-sdk/openai-compatible",
+      "name": "ConSol LiteLLM",
+      "options": {
+        "baseURL": "https://litellm.example/v1",
+        "apiKey": "{env:CONSOL_LITELLM_API_KEY}"
+      },
+      "models": {
+        "lassi": { "name": "lassi", "tools": true }
+      }
+    }
+  }
+}
+```
+
+### Migrating from the host-level layout (check_cep before 0.30.0)
+
+Earlier versions mounted the whole folder `tests/<host>/` and kept the intent
+file next to the test folder. This layout is neither detected nor migrated. Move
+the files by hand, once per service:
+
+```bash
+cd "$OMD_ROOT/etc/check_cep/tests/$MYHOST"
+mkdir -p "$SERVICE/assets"
+mv "$SERVICE.ai" "$SERVICE/"                  # the intent goes into the service folder
+mv *.png "$SERVICE/assets/" 2>/dev/null       # reference images the intent names
+rm -f "$SERVICE"-progress.md "$SERVICE"-metrics.json   # these now go to the results folder
+```
+
+Change `@name.png` in the intent file to `@assets/name.png`. `KNOWLEDGE.md`
+stays where it is. Old `<service>-<date>.tar.gz` archives in the host folder are
+no longer needed.
+
+### How the workflow is tested
+
+The workflow runs against a self-contained sample application with hand-written
+pairs of intent and ideal test in `tests/authoring-eval/`. The evaluation with a
+real AI model only runs with `CEP_AI_EVAL=1`. See
+[tests/authoring-eval/README.md](tests/authoring-eval/README.md).

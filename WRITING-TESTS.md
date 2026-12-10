@@ -10,7 +10,8 @@ between DOM and vision selectors.
 where the tutorial leaves off.
 
 **Audience**: Test writers authoring Playwright test suites that run
-inside check_cep's Podman container.  For general Playwright usage,
+inside check_cep's Podman container. (Want an AI to write the test for you?
+Read [AI-AUTHORING.md](AI-AUTHORING.md) instead.)  For general Playwright usage,
 refer to the [Playwright documentation](https://playwright.dev/docs/intro).
 
 ---
@@ -29,7 +30,8 @@ resolve against the current directory.
 **The service folder** `<site root>/etc/check_cep/tests/<host>/<service>/`
 is the one place a test lives. The scheduled check runs it, and an
 authoring session writes into it. No copy or deployment step sits in
-between.
+between, unless the check command names other sources with `--test-artifact`
+or `--test-dir`.
 
 ```
 <site root>/
@@ -248,17 +250,17 @@ if (!password) throw new Error('APP_PASSWORD not set (pass --environ APP_PASSWOR
 await page.fill('#password', password);
 ```
 
-Never put real secrets into a layer. For local development you may keep
-values in a `.env` file next to the config; Node's built-in loader needs no
-extra package and never overrides a variable that is already set, so
-`--environ` always wins:
+In production, pass passwords and tokens with `--environ`. A `.env` file next
+to the config is also allowed; protecting it is the monitoring admin's
+responsibility. Node's built-in loader needs no extra package and never
+overrides a variable that is already set, so `--environ` always wins:
 
 ```ts
 import { existsSync } from 'node:fs';
 if (existsSync('.env')) process.loadEnvFile('.env'); // never overrides --environ
 ```
 
-Prefer `--environ` over `.env` files in deployed layers. Avoid printing
+Avoid printing
 secrets or typing them where traces, screenshots or videos record them:
 masking (`***`) covers only the Nagios output.
 
@@ -1389,270 +1391,6 @@ See [tc_vision_example_login/README.md](tests/fixtures/tc_vision_example_login/R
 
 ## AI-Assisted Test Authoring
 
-An AI-assisted **authoring** workflow turns a plain-language description of a
-check into a deterministic Playwright test — no hand-written test code. A
-non-technical user describes what the check should do in an **intent file**
-(`*.ai`); a monitoring admin runs a supervised authoring session in the `ai`
-container image that explores the site and writes the test. The session
-works directly in the **service folder** `etc/check_cep/tests/<host>/<service>/`
-— the folder the scheduled check runs from — so there is no packaging or
-deploy step. The check then runs on schedule like any other — **with no AI
-involved at run time**.
-
-```
-etc/check_cep/tests/<host>/
-├── KNOWLEDGE.md              site knowledge, shared by all services of the host
-└── <service>/                service folder = authoring workspace = scheduled test
-    ├── <service>.ai          intent (exactly one)
-    ├── <service>.test.ts     test(s), playwright.config.ts, functions/,
-    ├── assets/               reference files (cropped screenshots, documents)
-    └── VERIFICATION.md, README.md, .env
-```
-
-This chapter has two parts: one for the person describing the check, one for
-the admin who runs the session.
-
-### Part 1 — For the person describing the check (no coding)
-
-You do not write any code or selectors. You fill in an **intent template**
-in plain language. Ask your admin for `intent-template.ai` (it ships with
-the `cep-test-authoring` skill), copy it to `<service>.ai`, and fill in:
-
-- **Title / identity** — the test name, the site, who requested it, the date.
-- **`## Target URL`** — the address where the check should start.
-- **`## Desired Flow`** — the most valuable section. Write it as the
-  **protocol of a manual session you performed yourself**: "I opened …, I
-  clicked …, I typed …, then I saw …". Be generous with detail — more is
-  better. This is what the session reproduces.
-- **`## Element Hints`** *(optional)* — anything that helps locate things:
-  button labels, unusual layouts, elements that appear only sometimes. You
-  may attach **small, tightly-cropped screenshots** of tricky elements and
-  reference them by filename with a leading `@`, e.g. *"the login button
-  looks like `@assets/login-button.png`"*. Keep the image files in an
-  `assets/` folder next to the document and send them along.
-- **`## Values to Capture`** *(optional)* — which numbers on the pages
-  should be recorded every run (e.g. "the basket total in EUR"). **Do not
-  set alert thresholds here** — thresholds ("warn if …", "critical if …")
-  are configured later in the metrics/alerting system, not in the test.
-- **`## Success Criteria`** — what must be true for the check to count as OK,
-  in your words. Example, for the [demo portal](demo-portal/README.md): *"I am logged in
-  as mmuster, the basket shows the item I added, and the total is a number
-  greater than zero."*
-
-**The one rule:** everything above the *"DO NOT ALTER THE LINES ABOVE"*
-marker is yours. Once test development has started, do not change it — those
-lines are the contract the test is measured against. Only the *Lessons
-Learned* section below the marker is touched (automatically, by authoring
-sessions).
-
-Send `<service>.ai` plus the `assets/` folder to your admin.
-
-### Part 2 — For the admin (running the session)
-
-**Build the `ai` image once** (adds OpenCode `@opencode/cli` 2.4.1, `playwright-cli`, and the
-authoring skills on top of the base image — see *Makefile Targets* in
-`README.md`):
-
-```bash
-make image-ai        # → localhost/check_cep:ai-latest
-```
-
-**Prepare the service folder** with the intent file and its `assets/`:
-
-```bash
-mkdir -p "$OMD_ROOT/etc/check_cep/tests/DEMOHOST/Basket/assets"
-cp Basket.ai "$OMD_ROOT/etc/check_cep/tests/DEMOHOST/Basket/"
-```
-
-**Disable the service's active checks** on every monitoring host that runs
-it, and re-enable them after the session: the session writes into the folder
-the check runs from. Never author one folder in two sessions at once. A check
-that runs anyway ends `UNKNOWN - authoring in progress for <service> (PID N)`.
-
-**Enter authoring mode** — a bash shell in the `ai` image, started **in the
-service folder**, which is mounted read-write (`/home/pwuser/tests`); other
-services of the host are not visible. The default backend, opencode's free
-`opencode/big-pickle` model, is **keyless** — nothing to export for the common
-case:
-
-```bash
-check_cep --host-name DEMOHOST --service-description Basket \
-          --image localhost/check_cep:ai-latest --probe-location dev \
-          --authoring
-```
-
-A folder outside the standard tree is passed with exactly one
-`--test-artifact <directory>` (archives and several artifacts are refused
-with UNKNOWN).
-
-Optional connections go through the generic `--environ NAME[=VALUE]`
-(repeatable; bare `--environ NAME` forwards the host env var's current value
-so the secret never appears in `ps`). Custom providers (in-house LiteLLM,
-NVIDIA NIM, …) are an overlay file via `--opencode-config` — opencode
-**merges** it on top of the baked image config (MCP, critic, permissions
-stay). Do not copy those sections into the overlay.
-
-```bash
-# curated paid Zen model
-export OPENCODE_API_KEY=...
-check_cep … --authoring \
-    --environ OPENCODE_MODEL=opencode/<paid-model> --environ OPENCODE_API_KEY
-
-# Gemini connection
-export GEMINI_API_KEY=...
-check_cep … --authoring \
-    --environ OPENCODE_MODEL=google/gemini-3.1-flash-lite --environ GEMINI_API_KEY
-
-# house / third-party providers (overlay JSON, keys via --environ)
-check_cep … --authoring \
-    --opencode-config ~/.config/opencode/cep-providers.json \
-    --environ OPENCODE_MODEL=consol-litellm/lassi \
-    --environ CONSOL_LITELLM_API_KEY
-```
-
-The overlay is a normal `opencode.json` fragment — typically just `provider`
-(and `{env:VAR}` for secrets). Example:
-
-```json
-{
-  "$schema": "https://opencode.ai/config.json",
-  "provider": {
-    "consol-litellm": {
-      "npm": "@ai-sdk/openai-compatible",
-      "name": "ConSol LiteLLM",
-      "options": {
-        "baseURL": "https://litellm.example/v1",
-        "apiKey": "{env:CONSOL_LITELLM_API_KEY}"
-      },
-      "models": {
-        "lassi": { "name": "lassi", "tools": true }
-      }
-    }
-  }
-}
-```
-
-Then run a supervised session:
-
-```
-opencode
-> Use the cep-test-authoring skill. Author the test described in @Basket.ai.
-```
-
-The session explores the site (discovering elements with the browser
-inspection tool, confirming stable Playwright locators), **asks you** when
-the intent has gaps (login walls, consent dialogs, ambiguous success — it is
-instructed to ask rather than guess), writes the test into the service
-folder, runs it until it is stably green, and records site findings in the
-site knowledge.
-
-**Where things go:**
-
-- **Site knowledge** — the host's `KNOWLEDGE.md` is in the container as a
-  copy at `$CEP_KNOWLEDGE_FILE` (`/home/pwuser/knowledge/KNOWLEDGE.md`).
-  After the session check_cep copies it back. If someone changed the host
-  file meanwhile, your version is saved as
-  `KNOWLEDGE.md.<service>.<YYYYMMDD-HHMMSS>.new` next to it and a warning
-  names both files — merge by hand.
-- **Exploration output** (probe scripts, trial screenshots, Playwright
-  output) — `/home/pwuser/scratch/`, discarded with the container.
-- **Progress reports, metrics, packages** of `cep_authoring`/`cep_package`
-  — the run's results folder.
-- At session end, check_cep warns about every new file in the service
-  folder outside the layout above; it deletes nothing.
-
-End the session with `exit`, not by closing the terminal: a killed check_cep
-cannot copy the knowledge back.
-
-**Watch the session (optional).** Add `--headed` (or `--vnc` where direct
-display forwarding fails) to the authoring command and **both** browsers of
-the workflow open **visibly** on your desktop:
-
-- the AI's **exploration** browser — navigating and inspecting the live site
-  while it works out the locators, and
-- the **verification** run — the generated `npx playwright test` executing, so
-  you can watch the finished script actually pass (`CEP_SLOW_MO` slows it down
-  to a watchable pace, as with regular headed checks).
-
-Without `--headed` both run headless. The agent drives the exploration browser
-programmatically (fast). None of this touches the deployed check — it never
-opens a visible browser and needs no AI.
-
-**Choose a realistic maximum runtime.** The authored check runs on a
-schedule under the normal `check_cep --timeout` (default **60 s**). Keep the
-test well inside that budget — a monitoring check should be quick and
-focused, not an exhaustive tour. If a flow genuinely needs longer, agree an
-explicit timeout with whoever owns the service definition.
-
-**Review before deploying:**
-
-- Read `Basket/VERIFICATION.md` in the service folder — a 60-second report of what was
-  *Verified*, *Assumed*, *Could not verify*, and where the site *Deviated*
-  from the described flow.
-- Recommended: watch the finished test once yourself by re-running it with
-  `--headed` (add `CEP_SLOW_MO=400` if it goes by too fast to follow — see
-  *Headed Mode* above). `CEP_SPECTATE` is a separate convenience read only by
-  this project's own `pytest` suite; it has no effect on a real `check_cep`
-  invocation like this one.
-
-**If it is not right, refine the intent — never hand-patch the test.** Edit
-`Basket.ai` (with the person who requested it) and re-run the session;
-previous attempts' lessons are already recorded in the file. Hand-editing the
-generated test breaks the guarantee that the test matches the intent.
-
-When you are satisfied, re-enable the active checks: the service folder is
-already what the scheduled check runs. To deploy the test elsewhere (another
-site, S3), `cep_package` builds `<service>-<date>.tar.gz` in the run's
-results folder, usable with `--test-artifact` / S3 (see the deployment
-sections above).
-
-**Returning to a test later** — start the same authoring command again. The
-intent (with its *Lessons Learned*), the test and `assets/` are there as
-left; ask the agent to improve the existing test in place.
-
-**Coming from check_cep before 0.30.0?** The host-level layout
-(`tests/<host>/<service>.ai` next to `tests/<host>/<service>/`) is neither
-detected nor migrated. Move `<service>.ai` and its images into the service
-folder (images into `assets/`, references as `@assets/<name>`); see
-[GUIDE.md](GUIDE.md#migrating-from-the-host-level-layout-check_cep-before-0300).
-
-### Deployment is AI-free (no `OPENCODE_API_KEY`/`GEMINI_API_KEY`, no browser inspection)
-
-An AI-authored check is an ordinary deterministic Playwright test. When it
-runs on a schedule it needs **no** credential and involves **no**
-`chrome-devtools-mcp` or any other authoring tooling — those exist only in
-authoring mode:
-
-- A deployed check receives no AI credential unless the operator explicitly
-  passes one with `--environ`. `--environ` works in every mode, but only the
-  names given on the command line reach the container; nothing — not even
-  an `OPENCODE_API_KEY` or `GEMINI_API_KEY` set in the host environment — is
-  forwarded implicitly.
-- The browser-inspection MCP server is registered only in the `ai` image and
-  is never invoked by a packaged test at run time.
-
-To confirm on a production host: the deployed check runs green with no AI
-credential set, and its command definition contains no `--environ` for an
-AI credential.
-
-### Evaluating the authoring workflow (spec 021/022)
-
-The authoring workflow is exercised against a self-contained, deterministic
-**sample app** and hand-written **golden pairs** under `tests/authoring-eval/`:
-
-- `sample-app/` — a realistic multi-page fake-bank journey plus eight isolated
-  hard-case probe routes (consent, ambiguous elements, no stable locator,
-  stable-vs-dynamic values, async loading, responsive breakpoint, iframe,
-  moving element). See `sample-app/README.md` for the hard-case catalogue.
-- `golden/<Capability>/` — proven `(intent → ideal test)` pairs; the ideal
-  tests pass deterministically offline (no AI, no cost).
-
-A **gated behavioural eval** (`tests/integration/test_authoring_eval.py`) runs
-the real `cep_authoring` orchestrator against the sample app and asserts
-capability *outcomes* — never the generated source text. Because the default
-model is keyless, the eval can't be gated on credential presence: it is gated
-**solely on the explicit `CEP_AI_EVAL=1` opt-in**. Unset ⇒ every case skips
-and the fast suite stays green; `CEP_AI_EVAL=1` ⇒ the cases run (use
-`-m "not authoring_eval"` to exclude). See `tests/authoring-eval/README.md`
-for the offline and gated run recipes (including the headed + `CEP_SLOW_MO`
-watch mode).
+You do not have to write tests by hand. Describe the check in plain language and
+let an AI agent write the Playwright test; no AI is involved when it runs later.
+Everything about this is in **[AI-AUTHORING.md](AI-AUTHORING.md)**.

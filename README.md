@@ -5,6 +5,9 @@
 This tutorial walks you through building the container image, writing your first
 Playwright test, and running it with `check_cep`.
 
+Rather not write test code? An AI agent can write it for you from a
+plain-language description: [try AI-assisted authoring](#dont-want-to-write-the-test-yourself).
+
 ## Prerequisites
 
 - **Podman** installed and working (rootless mode is fine)
@@ -263,37 +266,85 @@ site's `DEMOHOST/DEMOPORTAL` service checks it.
 
 ### Don't want to write the test yourself?
 
-The `ai` image includes an **AI-assisted authoring** workflow: a
-non-technical user describes the check in a plain-language intent file
-(`*.ai`), and an admin runs a supervised session that explores the site and
-writes a deterministic test — no hand-written code. The session works
-directly in the service folder `etc/check_cep/tests/<host>/<service>/`, so
-the authored test is the scheduled test; it runs with no AI at run time.
+With **AI-assisted authoring** you describe the check in plain language, in an
+*intent file* (`*.ai`). An AI agent, supervised by you in a shell inside a
+container, explores the website and writes an ordinary Playwright test. No AI
+is involved when the check runs later.
 
-Build the image once (`make image-ai`, see *Makefile Targets* above), then,
-for example for the basket of the hosted demo portal (see above), prepare
-the service folder and start a session:
+Try it on the demo portal (see above). You need Podman, internet access and a
+clone of this repository
+(`git clone https://github.com/lausser/check_cep.git && cd check_cep`); run all
+commands from its top folder. The default AI
+model is free and needs no key. You do not need OMD: `${OMD_ROOT:-.}` means
+your OMD site if you are in one, and the current directory otherwise.
+
+**1. Build the two images** (once): the plain one that runs checks, and the
+`ai` one for authoring.
 
 ```bash
-mkdir -p "$OMD_ROOT/etc/check_cep/tests/DEMOHOST/Basket/assets"
-cp .agents/skills/cep-test-authoring/references/intent-template.ai \
-   "$OMD_ROOT/etc/check_cep/tests/DEMOHOST/Basket/Basket.ai"     # then describe the flow
-check_cep --host-name DEMOHOST --service-description Basket \
-          --image localhost/check_cep:ai-latest --probe-location dev --authoring
+make image image-ai
 ```
 
-The shell opens in the service folder; type `opencode`. Only that folder is
-mounted (read-write); the host-level `KNOWLEDGE.md` (shared by all services
-of the host) is available as a copy at `$CEP_KNOWLEDGE_FILE` and copied back
-after the session. Exploration output belongs in `/home/pwuser/scratch/`,
-which disappears with the container; new files outside the test layout are
-reported at session end. Disable the service's active checks while
-authoring: a check that runs anyway ends `UNKNOWN - authoring in progress`.
+**2. Create the folder for the new check** and copy the intent template into it.
+`DEMOHOST` names the monitored website, `Basket` this one check.
 
-See [GUIDE.md](GUIDE.md) for the hands-on walkthrough and the
-**AI-Assisted Test Authoring** chapter in
-[WRITING-TESTS.md](WRITING-TESTS.md#ai-assisted-test-authoring) for the
-reference.
+```bash
+mkdir -p "${OMD_ROOT:-.}/etc/check_cep/tests/DEMOHOST/Basket/assets"
+cp .agents/skills/cep-test-authoring/references/intent-template.ai \
+   "${OMD_ROOT:-.}/etc/check_cep/tests/DEMOHOST/Basket/Basket.ai"
+```
+
+**3. Edit `Basket.ai`** and replace the `<...>` placeholders. The three
+sections that matter:
+
+```text
+## Target URL
+https://lausser.github.io/check_cep/demo_webapp/index.html
+
+## Desired Flow
+I signed in as user mmuster, put one item into the basket and opened the
+basket. You find the password in the environment variable PORTAL_PASSWORD.
+
+## Success Criteria
+The basket shows the item and a total greater than zero.
+```
+
+Here the intent names an environment variable that holds the password, and the
+next steps pass its value with `--environ`. That is how production checks do
+it. Writing the password into the intent file also works, for demos and test
+applications: the AI then asks you about it and warns you.
+
+**4. Start the authoring session:**
+
+```bash
+export PORTAL_PASSWORD=demo      # the demo portal's public password
+python3 src/check_cep --host-name DEMOHOST --service-description Basket \
+    --image localhost/check_cep:ai-latest --probe-location dev \
+    --environ PORTAL_PASSWORD --authoring
+```
+
+**5. You are now in a shell inside the container**, in the folder from step 2.
+Type `opencode`, then give it this prompt and answer its questions:
+
+```text
+Use the cep-test-authoring skill. Author the test described in @Basket.ai.
+```
+
+When it is done, quit opencode. Have a look at `VERIFICATION.md`, the agent's
+report on what it could and could not verify, then leave with `exit` (do not
+just close the terminal).
+
+**6. Run your new test**, now without AI:
+
+```bash
+python3 src/check_cep --host-name DEMOHOST --service-description Basket \
+    --image localhost/check_cep:latest --probe-location dev \
+    --environ PORTAL_PASSWORD
+```
+
+Next: [AI-AUTHORING.md](AI-AUTHORING.md) walks you through a check for your own
+website, and covers what you need before using this on a service that is already
+monitored.
 
 ## 3. Run the Test
 
@@ -357,7 +408,7 @@ After a run, the result directory contains:
 ```
 
 All files are owned by the user who called `check_cep` — not by a container
-internal uid. See [File Ownership](#file-ownership-in-local-mode) below for
+internal uid. See [File Ownership](#5-file-ownership-in-local-mode) below for
 details.
 
 ### View the HTML Report
@@ -825,8 +876,9 @@ If the environment doesn't support headed mode, `check_cep` exits UNKNOWN:
 ### Permission denied making overlay merged private
 
 `--headed`, `--vnc`, and `--authoring` add `--userns=keep-id` so the container
-user maps to the site user on the host (display sockets, writable authoring
-workspace). Headless scheduled checks do **not** use keep-id and are unaffected.
+user maps to the user who runs `check_cep` (display sockets, writable authoring
+workspace). In an OMD site, run `--authoring` as the site user, or the scheduled
+check may not be able to read the authored files. Headless scheduled checks do **not** use keep-id and are unaffected.
 
 With keep-id, the container's root is a **subordinate UID** from `/etc/subuid`.
 That UID must walk from `/` to Podman's overlay store:
@@ -1421,7 +1473,7 @@ must therefore list the complete desired set, not just `io`.
 ### 4. keep-id and directory traverse bits
 
 `--headed`, `--vnc`, and `--authoring` pass `--userns=keep-id:uid=1001,gid=1001`.
-That maps the host site user to `pwuser` (uid 1001) inside the container, and
+That maps the user who runs `check_cep` to `pwuser` (uid 1001) inside the container, and
 maps **container root** to the first subordinate UID from `/etc/subuid`.
 
 `crun` then has to `mount --make-private` the overlay `merged` directory under
