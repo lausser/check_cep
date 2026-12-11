@@ -143,7 +143,7 @@ test layers:
 
 ```bash
 check_cep --host-name demo --service-description portal \
-  --image check_cep:latest --probe-location local \
+  --image ghcr.io/lausser/check_cep:latest --probe-location local \
   --test-artifact demo-portal/portal --test-artifact demo-portal/check \
   --result-dir /tmp/demo-portal
 ```
@@ -163,7 +163,7 @@ Needed when the symbols or the browser in the image change. From the repository 
 
 ```bash
 podman run --rm --userns=keep-id:uid=1001,gid=1001 --security-opt label=disable \
-  -v ./demo-portal:/home/pwuser/demo-portal:rw check_cep:latest \
+  -v ./demo-portal:/home/pwuser/demo-portal:rw ghcr.io/lausser/check_cep:latest \
   node demo-portal/check/capture-templates.mjs
 ```
 
@@ -174,7 +174,7 @@ It writes the five files in `check/assets/`.
 `setup-omd-site.sh` installs the service `DEMOPORTAL` on `DEMOHOST`
 (`omd-demo/.../cep-demo.cfg`). It runs the smoke check against the hosted copy
 every five minutes with the rare error on (`?rare404`), notifications off, and
-links report and history to the [report viewer](../docs/REPORT-VIEWER.md). The
+links report and history to the [report viewer](../REPORT-VIEWER.md). The
 setup copies `check/` to `$OMD_ROOT/etc/check_cep/demo-portal/check/`.
 
 Before running the setup on a site in use: it overwrites files of the same name
@@ -190,7 +190,7 @@ folder (`%t`); one CRITICAL is a hard state at once; 168 hours keep about 20
 errors. Copy `portal/` to `$OMD_ROOT/etc/check_cep/demo-portal/portal` first
 (the setup has copied `check/`), and replace `<site>`. Host and command come from
 `cep-demo.cfg`. `--history-url` and `--report-url` need the
-[report viewer](../docs/REPORT-VIEWER.md). In the history, the admin picks the red
+[report viewer](../REPORT-VIEWER.md). In the history, the admin picks the red
 run and opens its report, which contains a screenshot of the 404 page.
 
 ```
@@ -200,7 +200,7 @@ define service {
     service_description     DEMOPORTAL_LOCAL
     check_command           cep_execute!$USER2$/check_cep \
         --host-name '$HOSTNAME$' --service-description '$SERVICEDESC$' \
-        --image 'localhost/check_cep:latest' \
+        --image 'ghcr.io/lausser/check_cep:latest' \
         --probe-location 'local' \
         --test-artifact '$USER4$/etc/check_cep/demo-portal/portal' \
         --test-artifact '$USER4$/etc/check_cep/demo-portal/check' \

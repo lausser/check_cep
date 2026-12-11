@@ -5,9 +5,8 @@ folder conventions, the `check-cep-vision` visual matching API,
 persistent template images, regions, click offsets, and choosing
 between DOM and vision selectors.
 
-**Prerequisite**: You have completed the [README.md](README.md) setup
-(container image built, first test passing).  This handbook picks up
-where the tutorial leaves off.
+**Prerequisite**: You have run your first check as shown in the
+[README](README.md#check-your-own-website).  This handbook picks up from there.
 
 **Audience**: Test writers authoring Playwright test suites that run
 inside check_cep's Podman container. (Want an AI to write the test for you?
@@ -71,29 +70,29 @@ instead of running a half-written test.
 **Inside an OMD site** (`OMD_ROOT=/omd/sites/prod`):
 
 ```bash
-check_cep --host-name asfinag --service-description Login …
-# tests:   /omd/sites/prod/etc/check_cep/tests/asfinag/Login
-# results: /omd/sites/prod/var/tmp/check_cep/asfinag/Login
+check_cep --host-name acme --service-description Login …
+# tests:   /omd/sites/prod/etc/check_cep/tests/acme/Login
+# results: /omd/sites/prod/var/tmp/check_cep/acme/Login
 ```
 
 **From a repository clone**, without `OMD_ROOT`:
 
 ```bash
 cd ~/git/check_cep
-env -u OMD_ROOT src/check_cep --host-name asfinag --service-description Login …
-# tests:   ./etc/check_cep/tests/asfinag/Login
-# results: ./var/tmp/check_cep/asfinag/Login
+env -u OMD_ROOT src/check_cep --host-name acme --service-description Login …
+# tests:   ./etc/check_cep/tests/acme/Login
+# results: ./var/tmp/check_cep/acme/Login
 ```
 
 **With an explicit `--test-artifact`**, for a folder outside the standard
 tree, or layers in a scheduled check:
 
 ```bash
-check_cep --host-name asfinag --service-description Login \
+check_cep --host-name acme --service-description Login \
           --test-artifact /srv/cep/shared \
-          --test-artifact /srv/cep/asfinag/Login.tgz …
+          --test-artifact /srv/cep/acme/Login.tgz …
 # scheduled check: shared/ first, then the archive on top
-# results: still <site root>/var/tmp/check_cep/asfinag/Login
+# results: still <site root>/var/tmp/check_cep/acme/Login
 ```
 
 In an authoring session, the single `--test-artifact` directory takes the
@@ -110,7 +109,7 @@ host/service pair.
 Every check runs on one tree, the *check root*: check_cep merges all
 `--test-artifact` layers, in order, into `/home/pwuser/tests` inside the
 container (see
-[README — Layers](README.md#layers)). The tree is a writable copy per run;
+[Reference — Layers](REFERENCE.md#layers)). The tree is a writable copy per run;
 the sources stay untouched. check_cep then picks one of two run modes,
 based on the merged tree as a whole.
 
@@ -242,7 +241,7 @@ discovery. A merged tree without any test file gives UNKNOWN
 ### Secrets in tests
 
 Read secrets from `process.env` and pass them with `--environ` (see
-[README — Secrets](README.md#6-secrets-and---environ)):
+[Reference — Secrets](REFERENCE.md#secrets-and---environ)):
 
 ```ts
 const password = process.env.APP_PASSWORD;
@@ -411,7 +410,7 @@ Run this inside the container to ensure container fonts are used:
 ```bash
 podman run --rm \
   --volume ./tests/fixtures/MyTestCase:/home/pwuser/tests:rw,z \
-  check_cep:test \
+  ghcr.io/lausser/check_cep:latest \
   node /home/pwuser/tests/capture-templates.mjs
 ```
 
@@ -969,19 +968,17 @@ them.  Results are written to the results directory.
 
 ### Quick Local Run
 
-```bash
-make test-local
-```
-
-Or run a specific fixture:
+Run your test folder once, the same way the monitoring will:
 
 ```bash
-pytest tests/integration/test_modes.py -k "tc_vision_example_form and local" -v
+python3 src/check_cep --host-name demo --service-description mycheck \
+  --image ghcr.io/lausser/check_cep:latest --probe-location local \
+  --test-artifact /path/to/my-check --result-dir /tmp/my-check-results
 ```
 
 ### Interactive Development
 
-Use `--headed --shell` for live debugging.  See [README.md, section 8](README.md)
+Use `--headed --shell` for live debugging.  See [DEBUGGING.md](DEBUGGING.md)
 for headed mode setup and usage.
 
 ### Recording Tests with Codegen
@@ -1077,79 +1074,17 @@ This is especially important for forms and multi-step wizards where
 buttons like "Weiter" or "Senden" may sit below the fold at smaller
 viewports.
 
-### Spectate Mode
+### Watching the Browser
 
-Run the integration tests with a visible browser on your desktop.  The
-browser slows down so a human spectator can follow the actions:
-
-```bash
-CEP_SPECTATE=1 pytest tests/integration/test_modes.py -k "vision_example and local" -v
-```
-
-Spectate mode injects `--headed`, enables `CEP_SLOW_MO` (default 400 ms
-between each browser action), and sets `CEP_VISION_HIGHLIGHT_MS`
-(default 2000 ms highlight overlay on vision matches).  Timeouts are
-automatically bumped so slow actions don't cause failures.
-
-Tune the speed with environment variables:
-
-| Variable | Default | Effect |
-|----------|---------|--------|
-| `CEP_SPECTATE` | (unset) | Enable spectate mode when set to any non-empty value |
-| `CEP_SLOW_MO` | `400` | Milliseconds delay before each browser action |
-| `CEP_VISION_HIGHLIGHT_MS` | `2000` | Duration of the vision match highlight overlay |
-| `CEP_VNC` | (unset) | VNC fallback — required on Wayland when running vision tests (see below) |
-
-Example — faster pace:
+Add `--headed` to see the browser on your desktop, and set `CEP_SLOW_MO`
+(milliseconds between actions) to slow it down:
 
 ```bash
-CEP_SPECTATE=1 CEP_SLOW_MO=150 CEP_VISION_HIGHLIGHT_MS=800 \
-  pytest tests/integration/test_modes.py -k "vision_example and local" -v
+CEP_SLOW_MO=400 python3 src/check_cep … --headed --timeout 300
 ```
 
-#### Spectate Mode on Wayland with Vision Tests (`CEP_VNC=1`)
-
-**Problem**: On a Wayland desktop, `CEP_SPECTATE=1` forwards the Wayland compositor
-socket into the container. Chromium then uses its `--ozone-platform=wayland`
-compositing pipeline, which produces slightly different pixel values in CDP
-screenshots (`page.screenshot()`) compared to headless mode. Vision tests use
-reference images captured headlessly, so the pixel difference causes failures even
-though the test logic is correct.
-
-**Solution**: Add `CEP_VNC=1`. This injects `--vnc`, which makes the container start
-an internal Xtigervnc server instead of forwarding the Wayland socket. Chromium
-connects to the Xtigervnc X11 display and uses the X11 rendering path, whose CDP
-screenshot pixel values match the headless baseline. The test passes, and the
-browser is visible via a VNC viewer.
-
-```bash
-# Wayland + vision tests: use CEP_VNC=1
-CEP_SPECTATE=1 CEP_VNC=1 pytest tests/integration/test_modes.py -k "vision_example and local" -v
-```
-
-When `CEP_VNC=1` is active, `check_cep` prints the connect command to stderr:
-
-```
-VNC: connect with:  vncviewer SecurityTypes=None 127.0.0.1::5900
-```
-
-Open a second terminal and run that command before the container's Xtigervnc server
-starts accepting connections (~4 seconds after the container starts). The VNC viewer
-may prompt to reconnect once.
-
-**When is `CEP_VNC=1` needed?**
-
-| Desktop | Has vision tests | Use |
-|---------|-----------------|-----|
-| Wayland (Fedora, Ubuntu 22.04+, KDE 6) | Yes | `CEP_SPECTATE=1 CEP_VNC=1` |
-| Wayland | No | `CEP_SPECTATE=1` |
-| X11 | Yes or No | `CEP_SPECTATE=1` |
-
-If you are not sure which display server you are running: `echo $WAYLAND_DISPLAY`
-returns a non-empty value (e.g. `wayland-0`) on Wayland.
-
-**Host requirement**: `vncviewer` must be installed on the host machine.
-On Fedora: `dnf install tigervnc`. On Debian/Ubuntu: `apt install tigervnc-viewer`.
+On Wayland, tests that match images also need `--vnc`; see
+[DEBUGGING.md](DEBUGGING.md#vnc-fallback-for-wayland--vision-tests---vnc).
 
 ### Debug Artifacts
 
@@ -1341,9 +1276,6 @@ the resource footprint of check_cep monitoring.  A Chromium container
 needs ~500 MB RAM; Lightpanda targets ~50 MB for the same DOM workload.
 For monitoring setups running dozens of browser checks, this would be
 a significant improvement.
-
-For technical details, see
-[docs/lessons-learned/005-lightpanda-browser.md](docs/lessons-learned/005-lightpanda-browser.md).
 
 ---
 

@@ -6,7 +6,6 @@ a schedule, **no AI is involved**.
 
 | You want to … | Read |
 |---|---|
-| see it work in a few minutes, on a demo website | the [quick start in README.md](README.md#dont-want-to-write-the-test-yourself) |
 | build a check for your own website | [1. Your first own check](#1-your-first-own-check) |
 | only describe what should be checked (no coding) | [2. Writing a good intent file](#2-writing-a-good-intent-file) |
 | use it on a production monitoring system | [3. Running it for real](#3-running-it-for-real) |
@@ -33,26 +32,28 @@ One pass through the whole loop: prepare, describe, author, review, run.
 ### What you need
 
 - **Podman**, rootless is fine. On an OMD site, do the one-time
-  [rootless Podman setup](README.md#rootless-podman-setup-for-omd-site-users)
+  [rootless Podman setup](INSTALL.md#rootless-podman-setup-for-omd-site-users)
   first.
 - **A clone of this repository**
   (`git clone https://github.com/lausser/check_cep.git`).
-- **Internet access**, to build the images and to reach the AI model. The
+- **Internet access**, to get the images and to reach the AI model. The
   default model is free and needs no key.
 
 OMD is optional. The commands below use `${OMD_ROOT:-.}`, which means your OMD
 site if you are in one and the current directory otherwise.
 
-### Step 1: Build the images (once)
+### Step 1: Get the images (once)
 
 ```bash
 cd /path/to/check_cep       # your clone
-make image image-ai
+podman pull ghcr.io/lausser/check_cep:latest   # runs checks
+make image-ai                                  # for authoring; takes a few minutes
 alias check_cep="python3 $PWD/src/check_cep"   # so the commands below work as written
 ```
 
-`localhost/check_cep:latest` runs checks. `localhost/check_cep:ai-latest` adds
-the authoring tools. Rebuild after you update the clone.
+The authoring image is not published, so you build it yourself; it is called
+`localhost/check_cep:ai-latest`. Run `make image-ai` again after you update the
+clone.
 
 ### Step 2: Create the service folder
 
@@ -137,7 +138,7 @@ save what the session learned about the website.
 
 ```bash
 check_cep --host-name "$MYHOST" --service-description "$SERVICE" \
-          --image localhost/check_cep:latest --probe-location dev \
+          --image ghcr.io/lausser/check_cep:latest --probe-location dev \
           --environ PRACTICE_PASSWORD
 ```
 
@@ -230,7 +231,7 @@ select the service folder:
 define service {
     host_name               webserver01
     service_description     LoginCheck
-    check_command           check_cep_login!localhost/check_cep:latest!dev
+    check_command           check_cep_login!ghcr.io/lausser/check_cep:latest!dev
     _PRACTICE_PASSWORD      SuperSecretPassword!
     ...
 }
@@ -247,8 +248,8 @@ define command {
 ```
 
 This form is easy to read but shows the value in the process list. See
-[Secrets and `--environ`](README.md#6-secrets-and---environ) for the
-alternatives, and [OMD Integration](README.md#9-omd-integration) for more about
+[Secrets and `--environ`](REFERENCE.md#secrets-and---environ) for the
+alternatives, and [OMD Integration](INSTALL.md#omd-integration) for more about
 the definitions.
 
 ### Services with layers or archives
@@ -268,7 +269,7 @@ session sees neither. Then:
 
 Add `--headed` to the authoring command (or `--vnc` where that fails, e.g.
 Wayland with SELinux). See
-[Headed Mode](README.md#8-headed-mode--watch-tests-live-on-your-desktop) for
+[Headed Mode](DEBUGGING.md#headed-mode--watch-tests-live-on-your-desktop) for
 what your desktop needs. Two browsers appear in turn:
 
 - the AI's **exploration** browser, while it looks for stable ways to find the
@@ -313,7 +314,7 @@ finds what looks like a cleartext password.
 | `WARNING: authoring left unexpected file in workspace` | The session left something that is not part of a test. Nothing is deleted; remove it if the check does not need it |
 | A warning that `KNOWLEDGE.md` changed during the session | [Merge the two files by hand](#site-knowledge) |
 | cannot create or write the test folder | The folder is not writable for the user who runs `check_cep`. On OMD, run `--authoring` as the site user |
-| `crun: make '…/overlay/…/merged' private: Permission denied` | See [this fix](README.md#permission-denied-making-overlay-merged-private) |
+| `crun: make '…/overlay/…/merged' private: Permission denied` | See [this fix](INSTALL.md#permission-denied-making-overlay-merged-private) |
 | Long silence, no output | The free model has a daily limit and may stall instead of failing. Retry later, or use [another model](#other-ai-models) |
 | The agent will not call the test done | It found a real difference between your description and the website. Change the intent file, not the test |
 

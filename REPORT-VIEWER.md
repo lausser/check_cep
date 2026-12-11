@@ -11,7 +11,7 @@ Playwright reports on an OMD site. It does three things:
 - **Access control.** It delivers report files only to users whose Naemon
   contact may see the service in Thruk.
 
-![History page](report-viewer-history.png)
+![History page](docs/report-viewer-history.png)
 
 The page uses the logged-in user's Thruk theme. The result colours are
 Thruk's state colours.

@@ -1,6 +1,6 @@
 # Build-args without defaults (spec 024): the values come from
 # src/container/versions.env and VERSION — build with `make image` (or pass
-# all five --build-arg values, see README "Build the Container Image").
+# all five --build-arg values, see TECHNICAL-DETAILS.md "Building the Image Yourself").
 # PLAYWRIGHT_VERSION has no "v" prefix; the base image is pinned by digest.
 # A missing PLAYWRIGHT_VERSION/PLAYWRIGHT_BASE_DIGEST already fails while
 # resolving FROM (before any RUN can check it); the other args are checked
