@@ -8,7 +8,22 @@ examples/
 !.agents/skills/cep-test-authoring/examples/**
 specs/
 etc/
-docs/
+# Everything under etc/ is private, except the two starter checks. Each level
+# is opened and closed again so that nothing else can slip in.
+!/etc/
+/etc/*
+!/etc/check_cep/
+/etc/check_cep/*
+!/etc/check_cep/tests/
+/etc/check_cep/tests/*
+!/etc/check_cep/tests/acme/
+/etc/check_cep/tests/acme/*
+!/etc/check_cep/tests/acme/portal/
+!/etc/check_cep/tests/consol/
+/etc/check_cep/tests/consol/*
+!/etc/check_cep/tests/consol/homepage/
+/etc/check_cep/tests/*/*/.env
+docs/.teaser.lock
 tasks/
 ai-diary/
 
