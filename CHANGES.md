@@ -9,7 +9,7 @@ From 0.23.0 on, each release has a versioned heading
 
 ---
 
-## 0.31.0 — Unreleased — Spec 031 — Plugin Output Bugfixes and Perfdata Cleanup
+## 0.31.0 — 2026-12-11 — Spec 031 — Plugin Output Bugfixes and Perfdata Cleanup
 
 Update plugin **and** image together: the new `--timeout` handling needs both
 (an older image makes every run that Podman has to stop UNKNOWN).
