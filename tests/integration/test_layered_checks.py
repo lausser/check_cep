@@ -225,6 +225,11 @@ def test_discovery_warns_about_ignored_dirs(tmp_path, test_env):
 # US5: existing setups keep working (FR-060)
 # ---------------------------------------------------------------------------
 
+def _words(label):
+    """`FillAndDisplayInputs_test_duration` and `fill_and_display_inputs_test_duration` agree."""
+    return re.sub(r"[^a-z0-9]", "", label.lower())
+
+
 _BASELINE_DIR = (Path(__file__).parent.parent.parent / "specs" / "023-layered-artifacts-secrets"
                  / "baseline")
 
@@ -254,7 +259,12 @@ def test_single_layer_parity(tmp_path, write_playwright_config, fixture):
                         if ": " in line)
         assert code == int(baseline["exit"]), way
         assert first == normalize_check_output(baseline["first"])[0], way
-        assert labels == baseline.get("labels", "").split(), way
+        # Spec 031 renamed every label to snake_case (clean break): compare the
+        # baseline's names through the same words, `duration` -> `run_duration`.
+        old = ["run_duration" if label == "duration" else label
+               for label in baseline.get("labels", "").split()]
+        assert [_words(label) for label in labels] == [_words(label) for label in old], way
+        assert all(re.match(r"^[a-z0-9_]+$", label) for label in labels), labels
 
 
 # ---------------------------------------------------------------------------

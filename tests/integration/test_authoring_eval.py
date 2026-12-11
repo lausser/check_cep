@@ -19,6 +19,7 @@ Run only these cases:
 """
 
 import json
+import re
 
 import pytest
 
@@ -59,8 +60,10 @@ POSITIVE_CASES = [
 # add a capability-specific behavioural signal without reading source.
 CAPABILITY_ASSERTS = {
     # Reaching the dashboard and capturing the stable balance both show up as the
-    # AvailableBalance perfdata metric (a run artifact, not source text).
-    "MultiPageJourney": lambda e, o, s: "AvailableBalance" in perfdata_labels(o, s),
+    # available_balance perfdata metric (a run artifact, not source text); the
+    # skill asks for snake_case, the check ignores case and separators.
+    "MultiPageJourney": lambda e, o, s: "availablebalance" in {
+        re.sub(r"[^a-z0-9]", "", label.lower()) for label in perfdata_labels(o, s)},
 }
 
 

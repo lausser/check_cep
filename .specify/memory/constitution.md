@@ -1,5 +1,26 @@
 <!--
-Sync Impact Report (2026-12-10, spec 030)
+Sync Impact Report (2026-12-11, spec 031)
+- Version change: 2.6.0 → 2.7.0 (MINOR: the time budget of Principle IV
+  becomes a hard limit for the whole run)
+- Amended principles:
+  - IV. Container I/O Contract — `PWTIMEOUT` is the test budget
+    (`--timeout` minus a cleanup reserve of `min(10 s, N/3)`); run.py
+    interrupts Playwright (SIGINT, then SIGKILL after 3 s) instead of
+    killing it after an extra 10 s; Playwright's output is passed through
+    live; run.py prints `CEPPHASE [[[test]]]` before and
+    `CEPPHASE [[[result N]]]` after Playwright; the host starts the
+    container with `podman run --timeout N−2`, exit 255 then means
+    "ended by the runtime's timeout"
+  - III. Monitoring Compatibility — a run ended by the runtime's timeout is
+    CRITICAL when the test had started, UNKNOWN when it had not; a result
+    already known (`result N`) keeps its status
+  - III. perfdata — generated labels are ASCII snake_case
+- Templates requiring updates: none
+- Approval: Gerhard Lausser (maintainer), 2026-12-11, spec 031 plan review
+  after a codex/grok review of the first draft (not yet committed)
+- Follow-up TODOs: none
+
+Previous report (2026-12-10, spec 030)
 - Version change: 2.5.0 → 2.6.0 (MINOR: the authoring exception now
   names the service workspace, the knowledge copy and the scratch area)
 - Amended principles:
@@ -215,7 +236,8 @@ guidelines:
 - Exit codes: 0 (OK), 1 (WARNING), 2 (CRITICAL), 3 (UNKNOWN).
 - First line of stdout: `STATUS - summary | perfdata`.
 - Performance data MUST use standard Nagios perfdata format with
-  units (e.g., `step_login=1.23s;;;`).
+  units (e.g., `step_login=1.23s;;;`). Labels the plugin generates are
+  lowercase ASCII snake_case (`a-z`, `0-9`, `_`).
 - Multi-line output permitted after the first line for long output.
 - stderr is reserved for debug/log information only.
 
@@ -313,9 +335,18 @@ and the config decides which tests run (project-root mode).
 Otherwise `run.py` selects the test directory deterministically, as
 documented in the container I/O contract (discovery mode).
 
-**Time budget**: acquiring and merging the test tree counts toward
-`PWTIMEOUT`. Source plugins receive the deadline explicitly and MUST
-respect it; exceeding it is a protocol code 3.
+**Time budget**: `--timeout N` is the budget of the whole run. The host
+passes `PWTIMEOUT = N − min(10 s, N/3)` as the test budget, counted from
+the start of `run.py`; acquiring and merging the test tree counts toward
+it. Source plugins receive the deadline explicitly and MUST respect it;
+exceeding it is a protocol code 3. When the budget is used up, `run.py`
+MUST interrupt Playwright (SIGINT, SIGKILL after 3 s) so that report and
+result data are still written, and it MUST NOT extend the budget. The host
+starts the container with `podman run --timeout N−2`; a run ended by the
+runtime that way exits 255. `run.py` prints `CEPPHASE [[[test]]]` before
+Playwright and `CEPPHASE [[[result N]]]` after it, and passes Playwright's
+output through while it runs. Without a `result N` line, a run ended by
+the runtime is CRITICAL if `CEPPHASE [[[test]]]` was seen, else UNKNOWN.
 
 **Output files** (written to `/home/pwuser/results`):
 - `steps.json` — Playwright JSON reporter output.
@@ -484,4 +515,4 @@ proposals MUST verify compliance with the principles above.
 note confirming which principles were considered and how compliance
 was ensured.
 
-**Version**: 2.6.0 | **Ratified**: 2026-03-02 | **Last Amended**: 2026-12-10
+**Version**: 2.7.0 | **Ratified**: 2026-03-02 | **Last Amended**: 2026-12-11

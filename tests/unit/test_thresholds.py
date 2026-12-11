@@ -97,7 +97,7 @@ def test_range_start_after_end_reason():
 # ---------------------------------------------------------------------------
 
 @pytest.mark.parametrize("raw,pattern,range_text", [
-    ("TestDuration=40000", "TestDuration", "40000"),
+    ("test_duration=40000", "test_duration", "40000"),
     ("a=b=10", "a=b", "10"),
     ("'step*'=3000", "step*", "3000"),
     ('"Login*"=5000', "Login*", "5000"),
@@ -119,7 +119,7 @@ def test_rule_parsing(raw, pattern, range_text):
     ("--warningx", '""=10', "empty label"),
     ("--criticalx", "=10", "empty label"),
     ("--warningx", "foo", "expects LABEL=RANGE"),
-    ("--criticalx", "TestDuration=40k", "invalid threshold range '40k'"),
+    ("--criticalx", "test_duration=40k", "invalid threshold range '40k'"),
     ("--warningx", "x=", "invalid threshold range ''"),
     ("--warningx", "x=20:10", "invalid threshold range '20:10' (start > end)"),
     ("--criticalx", "step_(*=10", "invalid regular expression 'step_(*'"),
@@ -425,12 +425,12 @@ def _thr(*pairs):
     return tuple(x for kind, raw in pairs for x in (opt[kind], raw))
 
 
-US1_OPTS = _thr(("w", "TestDuration=20000"), ("c", "TestDuration=40000"))
+US1_OPTS = _thr(("w", "test_duration=20000"), ("c", "test_duration=40000"))
 
 
 @pytest.mark.parametrize("duration,code,status,hints", [
-    (25000, 1, "WARNING", ["WARNING - TestDuration=25000ms (warning range 20000)"]),
-    (45000, 2, "CRITICAL", ["CRITICAL - TestDuration=45000ms (critical range 40000)"]),
+    (25000, 1, "WARNING", ["WARNING - test_duration=25000ms (warning range 20000)"]),
+    (45000, 2, "CRITICAL", ["CRITICAL - test_duration=45000ms (critical range 40000)"]),
     (1500, 0, "OK", []),
 ])
 def test_us1_scenarios_1_to_3(run_check, duration, code, status, hints):
@@ -442,21 +442,21 @@ def test_us1_scenarios_1_to_3(run_check, duration, code, status, hints):
     t_status, t_summary, t_perf, t_long = _split(out)
     assert b_status == "OK" and t_status == status
     assert t_summary == b_summary
-    assert f"'TestDuration'={duration}ms;20000;40000" in t_perf.split()
-    assert t_perf == b_perf.replace(f"'TestDuration'={duration}ms",
-                                    f"'TestDuration'={duration}ms;20000;40000")
+    assert f"'test_duration'={duration}ms;20000;40000" in t_perf.split()
+    assert t_perf == b_perf.replace(f"'test_duration'={duration}ms",
+                                    f"'test_duration'={duration}ms;20000;40000")
     assert t_long == hints + b_long
 
 
 def test_us1_scenario_4_two_hint_lines_in_perfdata_order(run_check):
     report = _report(duration=45000, stdout=["NagiosPerfData: 'step_a'=3500ms"])
     _, base = run_check(report)
-    rc, out = run_check(report, extra=_thr(("w", "step*=3000"), ("c", "TestDuration=40000")))
+    rc, out = run_check(report, extra=_thr(("w", "step*=3000"), ("c", "test_duration=40000")))
     assert rc == 2
     t_status, _, t_perf, t_long = _split(out)
     assert t_status == "CRITICAL"
-    # perfdata order: TestDuration (from the report) before step_a (stdout)
-    assert t_long == ["CRITICAL - TestDuration=45000ms (critical range 40000)",
+    # perfdata order: test_duration (from the report) before step_a (stdout)
+    assert t_long == ["CRITICAL - test_duration=45000ms (critical range 40000)",
                       "WARNING - step_a=3500ms (warning range 3000)"] + _split(base)[3]
     assert "'step_a'=3500ms;3000;" in t_perf.split()
 
@@ -482,7 +482,7 @@ def test_fr012_record_has_final_status(run_check):
     assert rec["summary"] == out.splitlines()[0].split(" | ")[0]
 
 
-@pytest.mark.parametrize("raw", ["TestDuration=40k", "foo", "''=10", "x=20:10", "x(*=1"])
+@pytest.mark.parametrize("raw", ["test_duration=40k", "foo", "''=10", "x=20:10", "x(*=1"])
 @pytest.mark.parametrize("option", ["--warningx", "--criticalx"])
 def test_malformed_rule_unknown_before_container(run_check, option, raw):
     rc, out = run_check(_report(), extra=(option, raw))
@@ -529,7 +529,7 @@ def test_shell_malformed_rule_unknown_before_container(run_check, mode, option, 
 
 def test_shell_valid_rule_has_no_effect(run_check):
     rc, out = run_check(_report(duration=45000), rc=0,
-                        extra=("--shell", "--criticalx", "TestDuration=1"))
+                        extra=("--shell", "--criticalx", "test_duration=1"))
     assert rc == 0
     assert run_check.calls == 1
     assert out == ""
@@ -542,21 +542,21 @@ def test_shell_valid_rule_has_no_effect(run_check):
 def test_us2_pattern_rule_on_step_label(run_check):
     report = _report(duration=1500, steps=[("login page", 6200), ("logout", 100)])
     _, base = run_check(report)
-    rc, out = run_check(report, extra=_thr(("c", "'Login*'=5000")))
+    rc, out = run_check(report, extra=_thr(("c", "'login*'=5000")))
     assert rc == 2
     b_perf, t_perf = _split(base)[2], _split(out)[2]
-    assert t_perf == b_perf.replace("'LoginPage'=6200ms", "'LoginPage'=6200ms;;5000")
-    assert "'Logout'=100ms" in t_perf.split()
+    assert t_perf == b_perf.replace("'login_page'=6200ms", "'login_page'=6200ms;;5000")
+    assert "'logout'=100ms" in t_perf.split()
 
 
 def test_us2_annotation_non_finite_value(run_check):
     report = _report(duration=100, annotations=[{"type": "perfdata_foo", "description": "1..2s"}])
     _, base = run_check(report)
-    assert "'Foo'=1..2s" in _split(base)[2].split()       # unchanged without options
-    rc, out = run_check(report, extra=_thr(("c", "Foo=10")))
+    assert "'foo'=1..2s" in _split(base)[2].split()       # unchanged without options
+    rc, out = run_check(report, extra=_thr(("c", "foo=10")))
     assert rc == 0
     t_perf = _split(out)[2]
-    assert t_perf == _split(base)[2].replace("'Foo'=1..2s", "'Foo'=0s;;10")
+    assert t_perf == _split(base)[2].replace("'foo'=1..2s", "'foo'=0s;;10")
     assert _split(out)[3] == _split(base)[3]
 
 
@@ -566,14 +566,14 @@ def test_us2_annotation_non_finite_value(run_check):
 
 @pytest.mark.parametrize("rc_in,stdout,opts,status,hints", [
     # failed run + warning breach → CRITICAL, unchanged
-    (2, b"", _thr(("w", "TestDuration=20000")), "CRITICAL", []),
+    (2, b"", _thr(("w", "test_duration=20000")), "CRITICAL", []),
     # broken run + critical breach → UNKNOWN, unchanged
-    (3, b"CEPUNKNOWN [[[boom]]]\n", _thr(("c", "TestDuration=40000")), "UNKNOWN", []),
+    (3, b"CEPUNKNOWN [[[boom]]]\n", _thr(("c", "test_duration=40000")), "UNKNOWN", []),
     # author WARNING + warning breach → WARNING, no hint
-    (1, b"", _thr(("w", "TestDuration=20000")), "WARNING", []),
+    (1, b"", _thr(("w", "test_duration=20000")), "WARNING", []),
     # author WARNING + critical breach → CRITICAL, one hint
-    (1, b"", _thr(("w", "TestDuration=20000"), ("c", "TestDuration=40000")), "CRITICAL",
-     ["CRITICAL - TestDuration=45000ms (critical range 40000)"]),
+    (1, b"", _thr(("w", "test_duration=20000"), ("c", "test_duration=40000")), "CRITICAL",
+     ["CRITICAL - test_duration=45000ms (critical range 40000)"]),
 ])
 def test_us5_test_result_wins(run_check, rc_in, stdout, opts, status, hints):
     report = _report(duration=45000)
@@ -584,7 +584,7 @@ def test_us5_test_result_wins(run_check, rc_in, stdout, opts, status, hints):
     assert t_status == status
     assert t_summary == b_summary
     assert t_long == hints + b_long
-    assert any(p.startswith("'TestDuration'=45000ms;") for p in t_perf.split())
+    assert any(p.startswith("'test_duration'=45000ms;") for p in t_perf.split())
     assert t_perf != b_perf
 
 
@@ -625,17 +625,17 @@ def test_us3_rules_match_final_deduplicated_labels(run_check):
 def test_us4_unmatched_rule_byte_identical(run_check):
     report = _report(duration=45000)
     base_rc, base = run_check(report)
-    rc, out = run_check(report, extra=_thr(("c", "TestDuraton=40000")))
+    rc, out = run_check(report, extra=_thr(("c", "test_duraton=40000")))
     assert (rc, out) == (base_rc, base)
 
 
 def test_us4_unmatched_rule_and_breach(run_check):
     report = _report(duration=45000)
     _, base = run_check(report)
-    rc, out = run_check(report, extra=_thr(("c", "TestDuraton=1"), ("c", "TestDuration=40000")))
+    rc, out = run_check(report, extra=_thr(("c", "test_duraton=1"), ("c", "test_duration=40000")))
     assert rc == 2
-    assert _split(out)[3] == ["CRITICAL - TestDuration=45000ms (critical range 40000)"] + _split(base)[3]
-    assert "TestDuraton" not in out
+    assert _split(out)[3] == ["CRITICAL - test_duration=45000ms (critical range 40000)"] + _split(base)[3]
+    assert "test_duraton" not in out
 
 
 def test_us4_unrecognized_perfdata_line_is_unmatched(run_check):
@@ -668,8 +668,8 @@ def test_percent_min_max_without_options(run_check):
     assert rc == 0
     perf = _split(out)[2].split()
     assert "'cpu'=85%;;;0;100" in perf
-    assert "'Load'=40%;;;0;100" in perf
-    assert "'TestDuration'=100ms" in perf
+    assert "'load'=40%;;;0;100" in perf
+    assert "'test_duration'=100ms" in perf
 
 
 def test_percent_min_max_with_threshold(run_check):
@@ -688,9 +688,9 @@ def test_author_warning_mixed_breaches_raised_to_critical(run_check):
     """WARNING → CRITICAL lists every breach, the WARNING one too (FR-010a)."""
     report = _report(duration=45000, stdout=["NagiosPerfData: 'step_a'=3500ms"])
     _, base = run_check(report, rc=1)
-    rc, out = run_check(report, rc=1, extra=_thr(("w", "step*=3000"), ("c", "TestDuration=40000")))
+    rc, out = run_check(report, rc=1, extra=_thr(("w", "step*=3000"), ("c", "test_duration=40000")))
     assert rc == 2
-    assert _split(out)[3] == ["CRITICAL - TestDuration=45000ms (critical range 40000)",
+    assert _split(out)[3] == ["CRITICAL - test_duration=45000ms (critical range 40000)",
                               "WARNING - step_a=3500ms (warning range 3000)"] + _split(base)[3]
 
 
@@ -698,23 +698,23 @@ def test_item_breaching_both_ranges_one_line(run_check):
     report = _report(duration=45000)
     rc, out = run_check(report, extra=US1_OPTS)
     assert rc == 2
-    assert [l for l in _split(out)[3] if "TestDuration" in l] == \
-        ["CRITICAL - TestDuration=45000ms (critical range 40000)"]
+    assert [l for l in _split(out)[3] if "test_duration" in l] == \
+        ["CRITICAL - test_duration=45000ms (critical range 40000)"]
 
 
 def test_step_hint_precedes_testduration(run_check):
     report = _report(duration=45000, steps=[("login page", 6200)])
-    rc, out = run_check(report, extra=_thr(("c", "LoginPage=5000"), ("c", "TestDuration=40000")))
+    rc, out = run_check(report, extra=_thr(("c", "login_page=5000"), ("c", "test_duration=40000")))
     assert rc == 2
-    assert _split(out)[3][:2] == ["CRITICAL - LoginPage=6200ms (critical range 5000)",
-                                  "CRITICAL - TestDuration=45000ms (critical range 40000)"]
+    assert _split(out)[3][:2] == ["CRITICAL - login_page=6200ms (critical range 5000)",
+                                  "CRITICAL - test_duration=45000ms (critical range 40000)"]
 
 
 def test_first_line_with_report_url_differs_only_in_status(run_check):
     report = _report(duration=45000)
     url = ("--report-url", "/r/%h/%s/index.html")
     _, base = run_check(report, extra=url)
-    _, out = run_check(report, extra=url + _thr(("c", "TestDuration=40000")))
+    _, out = run_check(report, extra=url + _thr(("c", "test_duration=40000")))
     b_head, t_head = base.splitlines()[0], out.splitlines()[0]
     assert t_head.split(" | ")[0] == "CRITICAL" + b_head.split(" | ")[0][len("OK"):]
     assert "Report</a>" in t_head

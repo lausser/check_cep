@@ -228,3 +228,40 @@ def test_retention_keeps_incomplete_and_final_only_runs(tmp_path):
     assert incomplete.is_dir()
     assert final_only.is_dir()
     assert (final_only / "cep-result.json").is_file()
+
+
+# ---------------------------------------------------------------------------
+# Spec 031 FR-014: cleanup that does not fit into --timeout is reported
+# ---------------------------------------------------------------------------
+
+def test_cleanup_margin_follows_the_budget(tmp_path):
+    """With --timeout 9 the reserve is 3 s, not a fixed 10 s."""
+    now = int(time.time())
+    _make_run_dir(tmp_path, now - 7200)
+    current = tmp_path / str(now)
+    current.mkdir()
+    ctx = make_ctx(result_dir=str(current), timeout_deadline=now + 5,
+                   config=make_config(timeout=9, report_retention=3600))
+    with patch("check_cep_mod.time.time", return_value=float(now)):
+        result = run_cleanup(LocalCleanup(), ctx)
+    assert len(result.deleted) == 1
+    assert result.timed_out is False
+
+
+def test_cleanup_without_time_reports_unfinished(tmp_path):
+    now = int(time.time())
+    _make_run_dir(tmp_path, now - 7200)
+    current = tmp_path / str(now)
+    current.mkdir()
+    ctx = make_ctx(result_dir=str(current), timeout_deadline=now + 1,
+                   config=make_config(report_retention=3600))
+    with patch("check_cep_mod.time.time", return_value=float(now)):
+        result = run_cleanup(LocalCleanup(), ctx)
+    assert result.deleted == []
+    assert result.timed_out is True
+
+
+def test_cleanup_without_candidates_is_not_unfinished(tmp_path):
+    ctx = make_ctx(result_dir=str(tmp_path / "current"), timeout_deadline=1.0,
+                   config=make_config(report_retention=3600))
+    assert run_cleanup(LocalCleanup(), ctx).timed_out is False

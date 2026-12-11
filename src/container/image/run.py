@@ -48,6 +48,11 @@ def emit_unknown(message: str) -> int:
     return 3
 
 
+# `timeout --signal=INT --kill-after=3` exits 124 after a clean interrupt and
+# 137 (or -9 as Python sees it) when it had to kill Playwright itself.
+TIMED_OUT_CODES = (124, 137, -9)
+
+
 def normalize_exit(rc: int) -> Tuple[int, Optional[str]]:
     """Map the raw `timeout … npx playwright test` code to the protocol.
 
@@ -58,8 +63,8 @@ def normalize_exit(rc: int) -> Tuple[int, Optional[str]]:
         return 0, None
     if rc == 150:
         return 1, None  # author-signalled warning (check_dopla parity, FR-053)
-    if rc in (124, 137):
-        return 2, None  # coreutils timeout (SIGTERM/SIGKILL)
+    if rc in TIMED_OUT_CODES:
+        return 2, None  # coreutils timeout: interrupted (124) or killed (137, -9)
     if rc in (125, 126, 127):
         # coreutils timeout could not run npx — the tests never ran
         return 3, f"playwright could not be started (exit {rc})"
@@ -397,13 +402,17 @@ def run_playwright(workdir: str, results_path: str, timeout_sec: int,
     # Screenshots and traces go to the results dir, not into the test tree.
     env["PLAYWRIGHT_OUTPUT_DIR"] = os.path.join(results_path, "test-results")
 
-    # Wrap with coreutils timeout (PWTIMEOUT + 10s buffer). An argv list,
-    # never a shell: workdirs and config paths come from layer content.
+    # Wrap with coreutils timeout: SIGINT at the deadline lets Playwright write
+    # its report and print file, line and code of the stuck step; SIGKILL
+    # follows 3 s later for a test that ignores it (spec 031). No extra
+    # buffer: PWTIMEOUT is the test budget. An argv list, never a shell:
+    # workdirs and config paths come from layer content.
     # npx walks up from the test tree to ~/node_modules.
     # --workers=1: Playwright's default is half of os.cpus(), which counts the
     # host's CPUs, not the container's --cpus limit; a check runs one browser
     # at a time so step timings measure the application. Overrides the config.
-    cmd = ["timeout", str(timeout_sec + 10), "npx", "playwright", "test",
+    cmd = ["timeout", "--signal=INT", "--kill-after=3", str(timeout_sec),
+           "npx", "playwright", "test",
            "--workers=1",
            "--output", os.path.join(results_path, "test-results"),
            "--reporter=line,html,json"]
@@ -434,18 +443,17 @@ def run_playwright(workdir: str, results_path: str, timeout_sec: int,
         env["NODE_OPTIONS"] = (node_opts + " --require /home/pwuser/patch-lightpanda.js").strip()
 
     logger.debug(f"Running: {cmd} in {workdir}")
-    proc = subprocess.run(cmd, capture_output=True, cwd=workdir, env=env)
+    # Playwright writes straight to our stdout/stderr, so a container that is
+    # removed from outside has already delivered what the test printed (R3).
+    # Our own buffered output goes first, so the lines keep their order.
+    sys.stdout.flush()
+    sys.stderr.flush()
+    print("CEPPHASE [[[test]]]", flush=True)
+    proc = subprocess.run(cmd, cwd=workdir, env=env)
 
-    for stream, writer in ((proc.stdout, sys.stdout.buffer),
-                           (proc.stderr, sys.stderr.buffer)):
-        if stream:
-            writer.write(stream)
-            writer.flush()
-
-    # coreutils timeout exits 124 (SIGTERM) or 137 (SIGKILL).
-    # Playwright never gets to print its own timeout message, so emit a
+    # Playwright may not get to print its own timeout message, so emit a
     # marker that check_cep's check_timeout() can detect.
-    if proc.returncode in (124, 137):
+    if proc.returncode in TIMED_OUT_CODES:
         print("PWTIMEOUT_EXCEEDED", flush=True)
 
     return proc.returncode
@@ -543,10 +551,15 @@ def main(prepare_only: bool = False) -> int:
     except PrepareError as e:
         return emit_unknown(str(e))
     acquire_secs = time.time() - acquire_start
+    remaining = timeout_sec - acquire_secs
 
     if prepare_only:
         print(f"check root ready: {test_dir} ({mode.kind})", file=sys.stderr, flush=True)
         return 0
+
+    # Budget used up while acquiring the tests: no Playwright, no phase line.
+    if remaining < 1:
+        return emit_unknown("timed out before the test started")
 
     # Step 2: Headed mode without a forwarded display gets a virtual one,
     # started only after the tree is ready (a merge error needs no display).
@@ -565,7 +578,7 @@ def main(prepare_only: bool = False) -> int:
     start_time = time.time()
     try:
         exitcode = run_playwright(mode.workdir, results_dir,
-                                  max(1, timeout_sec - int(acquire_secs)),
+                                  max(1, int(remaining)),
                                   headed=headed, browser=browser, config_path=mode.config,
                                   project_root=mode.kind == "project-root")
     finally:
@@ -586,6 +599,8 @@ def main(prepare_only: bool = False) -> int:
     elif exitcode == 0 and report_has_visible_stderr(steps):
         logger.debug("visible stderr in steps.json: passed run raised to WARNING")
         exitcode = 1
+
+    print(f"CEPPHASE [[[result {exitcode}]]]", flush=True)
 
     # Step 4: Write test-meta.json
     meta = write_test_meta(results_dir, hostname, servicedescription, exitcode, duration,
@@ -614,9 +629,6 @@ def main(prepare_only: bool = False) -> int:
         except Exception as e:
             print(f"LOKIERROR [[[logging failed: {e}]]]")
             logger.error(f"ship_logs failed: {e}")
-
-    # Print duration for host-side parsing
-    print(f"PLAYWRIGHTCHECKDURATIONFORPLUGIN={int(duration)}")
 
     return exitcode
 

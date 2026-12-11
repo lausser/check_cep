@@ -9,6 +9,70 @@ From 0.23.0 on, each release has a versioned heading
 
 ---
 
+## 0.31.0 — Unreleased — Spec 031 — Plugin Output Bugfixes and Perfdata Cleanup
+
+Update plugin **and** image together: the new `--timeout` handling needs both
+(an older image makes every run that Podman has to stop UNKNOWN).
+
+### Breaking: performance data labels
+
+Every label check_cep generates is now lowercase ASCII snake_case
+(`^[a-z0-9_]+$`). It is a clean break, with no compatibility names:
+graphs start a new series, and `--warningx`/`--criticalx` rules with an old
+label match nothing and have no effect, so rewrite them.
+
+| Before | Now |
+|---|---|
+| `duration` (whole run) | `run_duration` |
+| `TestDuration` | `test_duration` |
+| `<Prefix>_test_duration` (several tests) | `<prefix>_test_duration` |
+| `OpenProductPage` (step `open product page`) | `open_product_page` |
+| `LoginSubmit` (nested step) | `login_submit` |
+| `Leave as Auswählen (empty)` | `leave_as_auswaehlen_empty` |
+| annotation `perfdata_foo` → `Foo` | `foo` |
+
+`ä ö ü ß` become `ae oe ue ss`, other accents are dropped, every other run of
+characters becomes one `_`. Unchanged: `podman_*` labels, and values a test
+prints itself with `NagiosPerfData:` (they keep the name the author wrote).
+The authoring skill now asks for snake_case step titles and value names.
+
+### Fixed: `--timeout` limits the whole run
+
+A hanging test no longer keeps the plugin past `--timeout` (a test with a
+longer `timeout` in its Playwright config or `test.setTimeout()` could run
+until the core killed the plugin, leaving no report and a running container).
+
+- `--timeout N` is the budget of the whole run, minimum `5` (not for
+  `--shell`/`--authoring`). The test gets `N − min(10 s, N/3)`; then
+  Playwright is interrupted (SIGINT), so report and `steps.json` are still
+  written and the output shows file, line and code of the stuck step. A test
+  that ignores the interrupt is killed 3 s later.
+- The host starts the container with `podman run --timeout N−2`; Podman
+  removes a container that is still running.
+- `CRITICAL - test S timed out` when the test was running,
+  `UNKNOWN - test S: timed out before the test started` when it was not.
+  A result that was already known keeps its status, with the extra line
+  `RESULT UPLOAD OR LOG SHIPPING DID NOT FINISH WITHIN --timeout`; old reports
+  that could not be deleted in time add `REPORT CLEANUP DID NOT FINISH WITHIN
+  --timeout`.
+- Image pull and registry login are not bounded by `--timeout`.
+
+### Fixed: no internal output without `--debug`
+
+`[CEPDBG]` lines and the internal markers (`PWTIMEOUT_EXCEEDED`,
+`CEPUNKNOWN`, `LOKIERROR`, `S3UPLOADHASFAILED`, `CEPPHASE`, …) are hidden
+without `--debug`, in stdout and stderr, whatever the run's outcome. A timed
+out run shows the test runner's own output instead of a rebuilt summary.
+
+### Contract
+
+Constitution 2.7.0: `PWTIMEOUT` is the test budget, the container prints
+`CEPPHASE [[[test]]]` / `CEPPHASE [[[result N]]]`, Playwright's output is passed
+through live, exit 255 from `podman run` means "ended by the runtime's
+timeout". The unused `PLAYWRIGHTCHECKDURATIONFORPLUGIN` line is gone.
+
+---
+
 ## 0.30.0 — 2026-12-11 — Spec 030 — Service-Scoped Authoring Workspace
 
 ### Breaking for authoring users

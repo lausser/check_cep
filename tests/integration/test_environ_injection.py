@@ -67,9 +67,9 @@ def test_bare_unset_is_unknown(tmp_path, test_env, write_playwright_config):
 def test_no_implicit_forwarding(tmp_path, test_env, write_playwright_config):
     output, code = _run(tmp_path, test_env, write_playwright_config,
                         ["--environ", "APP_PASSWORD"],
-                        env={"APP_PASSWORD": "s3cret", "GEMINI_API_KEY": "leak"})
+                        env={"APP_PASSWORD": "s3cret", "GEMINI_API_KEY": "L3AKED-value"})
     assert code == 0, output
-    assert "leak" not in output
+    assert "L3AKED-value" not in output
 
 
 def test_odd_value_explicit(tmp_path, test_env, write_playwright_config):

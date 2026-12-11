@@ -34,6 +34,7 @@ def _markers(text):
     (150, (1, None)),
     (124, (2, None)),
     (137, (2, None)),
+    (-9, (2, None)),
     (1, (2, None)),
     (2, (2, None)),
     (3, (2, None)),
@@ -387,7 +388,7 @@ def test_playwright_argv_handles_spaces(tmp_path, monkeypatch):
                        project_root=True)
     cmd, kw = calls[0]
     assert isinstance(cmd, list) and "shell" not in kw
-    assert cmd[:3] == ["timeout", "40", "npx"]
+    assert cmd[:5] == ["timeout", "--signal=INT", "--kill-after=3", "30", "npx"]
     assert cmd[-2:] == ["--config", str(workdir / "playwright.config.ts")]
     assert kw["cwd"] == str(workdir)
 
@@ -480,3 +481,54 @@ def test_test_meta_versions_unknown(tmp_path, monkeypatch, missing, how):
     versions = _meta(tmp_path)["versions"]
     for key in _VERSION_ENV:
         assert versions[key] == ("unknown" if key == missing else f"v-{key}")
+
+
+# ---------------------------------------------------------------------------
+# Spec 031: time budget, phase lines, live output
+# ---------------------------------------------------------------------------
+
+@pytest.mark.parametrize("rc", [124, 137, -9])
+def test_timed_out_codes_print_marker(tmp_path, monkeypatch, capsys, rc):
+    class Proc:
+        returncode = rc
+
+    monkeypatch.setattr(run.subprocess, "run", lambda cmd, **kw: Proc())
+    monkeypatch.delenv("CEP_SLOW_MO", raising=False)
+    assert run.run_playwright(str(tmp_path), str(tmp_path), 30) == rc
+    out = capsys.readouterr().out
+    assert "PWTIMEOUT_EXCEEDED" in out
+    assert "CEPPHASE [[[test]]]" in out
+
+
+def test_playwright_output_is_not_captured(tmp_path, monkeypatch):
+    seen = {}
+
+    class Proc:
+        returncode = 0
+
+    monkeypatch.setattr(run.subprocess, "run", lambda cmd, **kw: seen.update(kw) or Proc())
+    monkeypatch.delenv("CEP_SLOW_MO", raising=False)
+    run.run_playwright(str(tmp_path), str(tmp_path), 30)
+    assert "capture_output" not in seen and "stdout" not in seen and "stderr" not in seen
+
+
+def test_main_prints_result_phase(fake_container, capsys):
+    rc, _, _ = fake_container(1)
+    assert rc == 2
+    assert "CEPPHASE [[[result 2]]]" in capsys.readouterr().out
+
+
+def test_main_budget_used_up_before_test(tmp_path, monkeypatch, capsys):
+    (tmp_path / "results").mkdir()
+    monkeypatch.setenv("HOME", str(tmp_path))
+    monkeypatch.setenv("PWTIMEOUT", "1")
+    monkeypatch.setenv("TEST_ARTIFACT_LAYERS", json.dumps([]))
+    times = iter([100.0, 100.5, 102.0, 102.0, 102.0, 102.0])
+    monkeypatch.setattr(run.time, "time", lambda: next(times, 102.0))
+    monkeypatch.setattr(run, "load_plugin", lambda registry, value, axis: None)
+    monkeypatch.setattr(run, "prepare", lambda *a, **k: type("M", (), {"kind": "discovery", "workdir": str(tmp_path), "config": None})())
+    monkeypatch.setattr(run, "run_playwright", lambda *a, **k: pytest.fail("must not run"))
+    assert run.main() == 3
+    out = capsys.readouterr().out
+    assert "CEPUNKNOWN [[[timed out before the test started]]]" in out
+    assert "CEPPHASE" not in out

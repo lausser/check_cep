@@ -307,7 +307,7 @@ def test_main_auth_login_failure(main_env, monkeypatch, capsys):
     assert rc == 3
     first = capsys.readouterr().out.splitlines()[0]
     assert first == f"UNKNOWN - podman failed for test svc on host {cep.os.uname()[1]} " \
-                    "(podman exit code 125): Error: login failed | 'duration'=0s"
+                    "(podman exit code 125): Error: login failed | 'run_duration'=0s"
 
 
 def test_buffer_stdout_is_rendered_and_parsed():
@@ -355,5 +355,46 @@ def test_steps_json_from_earlier_run_is_ignored(tmp_path):
 def test_marker_line_is_not_repeated_in_long_output():
     """The CEPUNKNOWN reason is in the status line; the raw marker is protocol."""
     text = "prep log\nCEPUNKNOWN [[[type conflict at x]]]\nlast line\n"
-    assert cep.strip_cep_unknown(text) == "prep log\nlast line\n"
-    assert cep.strip_cep_unknown("CEPUNKNOWN [[[only]]]") == ""
+    assert cep.filter_internal_output(text) == "prep log\nlast line\n"
+    assert cep.filter_internal_output("CEPUNKNOWN [[[only]]]") == ""
+
+
+# ---------------------------------------------------------------------------
+# Spec 031: a run ended by podman's --timeout (exit 255)
+# ---------------------------------------------------------------------------
+
+class TestForcedStop:
+    def test_before_the_test_started_is_unknown(self):
+        assert classify_result(outcome(255, forced_stop=True, phase=None), SVC, HOST) == (
+            "UNKNOWN", f"test {SVC}: timed out before the test started")
+
+    def test_during_the_test_is_critical(self):
+        assert classify_result(outcome(255, forced_stop=True, phase="test"), SVC, HOST) == (
+            "CRITICAL", f"test {SVC} timed out")
+
+    @pytest.mark.parametrize("code,status", [(0, "OK"), (1, "WARNING"), (2, "CRITICAL"), (3, "UNKNOWN")])
+    def test_known_result_keeps_its_status(self, code, status):
+        got, _ = classify_result(outcome(255, forced_stop=True, phase=f"result {code}"), SVC, HOST)
+        assert got == status
+
+    def test_known_unknown_result_keeps_its_reason(self):
+        got = classify_result(outcome(255, forced_stop=True, phase="result 3", cep_unknown="boom"), SVC, HOST)
+        assert got == ("UNKNOWN", f"test {SVC}: boom")
+
+    def test_oom_wins(self):
+        assert classify_result(outcome(255, forced_stop=True, phase="test", oom_killed=True), SVC, HOST) == (
+            "UNKNOWN", f"test {SVC} OOM killed")
+
+
+class TestParseCepPhase:
+    def test_none(self):
+        assert cep.parse_cep_phase("hello\n") is None
+
+    def test_last_wins(self):
+        assert cep.parse_cep_phase("CEPPHASE [[[test]]]\nx\nCEPPHASE [[[result 2]]]\n") == "result 2"
+
+    def test_test_only(self):
+        assert cep.parse_cep_phase("a\nCEPPHASE [[[test]]]\nb") == "test"
+
+    def test_mid_line_ignored(self):
+        assert cep.parse_cep_phase("echo CEPPHASE [[[test]]]") is None

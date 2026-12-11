@@ -42,6 +42,11 @@ EXIT_WARNING = 1
 EXIT_CRITICAL = 2
 EXIT_UNKNOWN = 3
 EXIT_AUTH_REQUIRED = 125  # Podman authentication failure
+EXIT_FORCED_STOP = 255  # `podman run --timeout` ended the container (spec 031)
+
+# --timeout is the budget of the whole run (spec 031, contracts/container-io.md)
+MIN_TIMEOUT = 5
+PODMAN_TIMEOUT_MARGIN = 2
 
 # Exit codes of the container runtime itself (spec 023 FR-052, taken from
 # check_dopla): podman could not create/start the container, so the tests
@@ -177,9 +182,34 @@ def truncate_playwright_diff(msg: str) -> str:
 # Nagios output formatting
 # ---------------------------------------------------------------------------
 
-def camelcase(label: str) -> str:
-    """Convert space-separated label to CamelCase."""
-    return "".join(word.capitalize() for word in label.strip().split())
+def time_budget(timeout: int) -> Tuple[int, int]:
+    """Split `--timeout N` into (test budget, podman timeout) in seconds.
+
+    The container gets `N - min(10, N/3)` as `PWTIMEOUT`, so the result upload,
+    log shipping and the report cleanup still fit; podman removes a container
+    that is still running 2 s before N (spec 031, data-model.md TimeBudget).
+    """
+    reserve = min(10.0, timeout / 3.0)
+    return int(timeout - reserve), timeout - PODMAN_TIMEOUT_MARGIN
+
+
+def snake(text: str) -> str:
+    """Convert a title to an ASCII snake_case label part (spec 031 R6).
+
+    Lowercase; `ä ö ü ß` become `ae oe ue ss`, other accented letters lose
+    their accent; every run of characters outside `a-z0-9` becomes one `_`;
+    never empty (`step`, made unique later by ensure_unique_labels).
+    """
+    text = unicodedata.normalize("NFC", text).lower()
+    for umlaut, plain in (("ä", "ae"), ("ö", "oe"), ("ü", "ue"), ("ß", "ss")):
+        text = text.replace(umlaut, plain)
+    text = "".join(c for c in unicodedata.normalize("NFKD", text) if not unicodedata.combining(c))
+    return re.sub(r"[^a-z0-9]+", "_", text).strip("_") or "step"
+
+
+def join_label(prefix: str, part: str) -> str:
+    """Join two label parts with `_`; an empty prefix adds nothing."""
+    return prefix + "_" + part if prefix else part
 
 
 def format_perfdata(perfdata_list: List[Dict[str, Any]]) -> str:
@@ -866,6 +896,8 @@ class CleanupResult:
         self.deleted: List[str] = deleted if deleted is not None else []
         self.skipped: List[str] = skipped if skipped is not None else []
         self.failed: List[Tuple[str, Exception]] = failed if failed is not None else []
+        # True when old reports were left because the budget ran out (spec 031 FR-014)
+        self.timed_out: bool = False
 
     def __repr__(self) -> str:
         return (f"CleanupResult(deleted={self.deleted!r}, skipped={self.skipped!r}, "
@@ -994,15 +1026,19 @@ def run_cleanup(plugin: ReportCleanupPlugin, ctx: RunContext) -> CleanupResult:
     parent_dir = os.path.dirname(ctx.result_dir)
     current_run_dir = ctx.result_dir
     retention_seconds = ctx.config.report_retention
-    safety_margin = 10.0
+    # The same reserve the container's test budget leaves (spec 031 R2): the
+    # deletion has to end inside --timeout, not after it.
+    safety_margin = min(10.0, ctx.config.timeout / 3.0)
     result = CleanupResult()
+    candidates = plugin.list_candidates(parent_dir, current_run_dir, retention_seconds)
     if time.time() > ctx.timeout_deadline - safety_margin:
         logger.debug("run_cleanup: skipping, insufficient time remaining before deadline")
+        result.timed_out = bool(candidates)
         return result
-    candidates = plugin.list_candidates(parent_dir, current_run_dir, retention_seconds)
     for candidate in candidates:
         if time.time() > ctx.timeout_deadline - safety_margin:
             result.skipped.append(candidate["path"])
+            result.timed_out = True
             continue
         try:
             plugin.delete_candidate(candidate)
@@ -1016,6 +1052,18 @@ def run_cleanup(plugin: ReportCleanupPlugin, ctx: RunContext) -> CleanupResult:
 # ---------------------------------------------------------------------------
 # Container environment variable assembly
 # ---------------------------------------------------------------------------
+
+def interactive(config: "RunConfig") -> bool:
+    """--shell and --authoring (which implies shell) keep today's timeout handling."""
+    return bool(config.shell or config.authoring)
+
+
+def pwtimeout_for(config: "RunConfig") -> int:
+    """The test budget the container gets as PWTIMEOUT."""
+    if interactive(config):
+        return config.timeout
+    return time_budget(config.timeout)[0]
+
 
 def build_env_vars(ctx: RunContext, knowledge_dir: Optional[str] = None) -> Dict[str, str]:
     """Build the complete container environment (spec 023, design D1).
@@ -1033,7 +1081,7 @@ def build_env_vars(ctx: RunContext, knowledge_dir: Optional[str] = None) -> Dict
         "LOGGING": ctx.config.logging,
         "NAGIOS_HOSTNAME": ctx.hostname,
         "NAGIOS_SERVICEDESC": ctx.servicedescription,
-        "PWTIMEOUT": str(ctx.config.timeout),
+        "PWTIMEOUT": str(pwtimeout_for(ctx.config)),
         "PROBE_LOCATION": ctx.config.probe_location,
         "TESTIDENT": ctx.testident,
         "TERM": "dumb",
@@ -1442,6 +1490,11 @@ def build_podman_command(ctx: RunContext, container_bin: str,
         "--cgroup-parent", cgroup_parent,
     ]
 
+    # Backstop for the whole run: podman kills and removes the container
+    # itself and exits 255 (spec 031 R2). Not for interactive sessions.
+    if not interactive(ctx.config):
+        cmd.extend(["--timeout", str(time_budget(ctx.config.timeout)[1])])
+
     # Resource limits (FR-006: CPU hardcoded at 2)
     cmd.extend(["--cpus", str(DEFAULT_CPU_COUNT)])
     memory_limit = ctx.config.memory_limit if ctx.config.memory_limit else DEFAULT_MEMORY_LIMIT
@@ -1670,7 +1723,7 @@ def _suite_name(title: str, keep_path: bool) -> str:
 def root_suite_prefixes(suites: List[dict]) -> List[str]:
     """Names for several root suites; colliding names fall back to the path."""
     names = [_suite_name(s["title"], keep_path=False) for s in suites]
-    keys = [camelcase(n) for n in names]
+    keys = [snake(n) for n in names]
     return [_suite_name(s["title"], keep_path=True) if keys.count(k) > 1 else n
             for s, n, k in zip(suites, names, keys)]
 
@@ -1704,43 +1757,45 @@ def extract_perfdata_from_steps(subjson: dict, level: int = 0, prefix: str = "")
     names = root_suite_prefixes(suites) if level == 0 and len(suites) > 1 else []
     for index, suite in enumerate(suites):
         if names:
-            new_prefix = camelcase(names[index])
+            new_prefix = snake(names[index])
         elif level == 0:
             new_prefix = prefix
         else:
-            new_prefix = prefix + camelcase(suite["title"])
+            new_prefix = join_label(prefix, snake(suite["title"]))
         perfdata.extend(extract_perfdata_from_steps(suite, level + 1, new_prefix))
 
     for spec in subjson.get("specs", []):
-        new_prefix = prefix + camelcase(spec["title"])
+        new_prefix = join_label(prefix, snake(spec["title"]))
         perfdata.extend(extract_perfdata_from_steps(spec, level + 1, new_prefix))
 
     for test in subjson.get("tests", []):
         if len(subjson["tests"]) > 1:
-            new_prefix = prefix + camelcase(test["projectName"])
+            new_prefix = join_label(prefix, snake(test["projectName"]))
         else:
             new_prefix = prefix
         if len(test["results"]) > 0:
             perfdata.extend(extract_perfdata_from_steps(test["results"][0], level + 1, new_prefix))
             if "duration" in test["results"][0]:
-                perfdata.append({"label": new_prefix + "_td", "value": test["results"][0]["duration"], "unit": "ms"})
+                perfdata.append({"label": join_label(new_prefix, "test_duration"),
+                                 "value": test["results"][0]["duration"], "unit": "ms",
+                                 "kind": "test", "prefix": new_prefix})
 
         # Annotation-based perfdata
         for annotation in test.get("annotations", []):
             if "type" in annotation and annotation["type"].startswith("perfdata_"):
                 m = re.match(r"([\d]+\.*[\d]*)([a-z%]*)", annotation.get("description", ""))
                 if m:
-                    suffix = "_cd" if m[2] and m[2].endswith("s") else "_cm"
                     # Project-qualified, so several projects stay distinct (FR-051)
                     perfdata.append({
-                        "label": new_prefix + camelcase(annotation["type"].replace("perfdata_", "") + suffix),
+                        "label": join_label(new_prefix, snake(annotation["type"][len("perfdata_"):])),
                         "value": m[1],
                         "unit": m[2],
+                        "kind": "custom",
                     })
 
     for step in subjson.get("steps", []):
-        new_prefix = prefix + camelcase(step["title"])
-        perfdata.append({"label": new_prefix + "_sd", "value": step["duration"], "unit": "ms"})
+        new_prefix = join_label(prefix, snake(step["title"]))
+        perfdata.append({"label": new_prefix, "value": step["duration"], "unit": "ms", "kind": "step"})
         perfdata.extend(extract_perfdata_from_steps(step, level + 1, new_prefix))
 
     return perfdata
@@ -1785,10 +1840,8 @@ def extract_output_from_steps(subjson: dict, level: int = 0, prefix: str = "", d
     for index, stdout_entry in enumerate(subjson.get("stdout", [])):
         if index == 0:
             output += "\n__Stdout " + prefix + "__"
-        text = stdio_text(stdout_entry)
-        if text.startswith("NagiosPerfData:"):
-            continue
-        if text.lstrip().startswith("[CEPDBG]") and not debug:
+        text = filter_internal_output(stdio_text(stdout_entry), debug)
+        if not text.strip():
             continue
         output += "\n" + text.rstrip()
 
@@ -1797,10 +1850,13 @@ def extract_output_from_steps(subjson: dict, level: int = 0, prefix: str = "", d
     stderr_lines = [stdio_text(e).rstrip() for e in subjson.get("stderr", [])
                     if stdio_text(e).strip()]
     if stderr_lines:
-        output += "\n__Stderr " + prefix + "__"
-        for line in stderr_lines:
-            output += "\n" + line
         has_stderr = True
+        shown = [t for t in (filter_internal_output(line, debug).rstrip() for line in stderr_lines)
+                 if t.strip()]
+        if shown:
+            output += "\n__Stderr " + prefix + "__"
+            for line in shown:
+                output += "\n" + line
 
     for index, error in enumerate(subjson.get("errors", [])):
         if index == 0:
@@ -1834,41 +1890,24 @@ def extract_nagios_perfdata_from_stdout(subjson: dict, level: int = 0) -> List[D
 
 
 def normalize_perfdata_labels(perfdata: List[Dict[str, Any]]) -> List[Dict[str, Any]]:
-    """Normalize perfdata labels: strip suffixes for display."""
-    num_tests = sum(1 for pd in perfdata if pd["label"].endswith("_td"))
+    """Shorten labels for display and drop the internal `kind`/`prefix` keys.
 
-    if num_tests == 1:
-        # Single test: simplify labels
-        name_test = None
-        for pd in perfdata:
-            if pd["label"].endswith("_td"):
-                name_test = re.sub(r"_td$", "", pd["label"])
-                break
-        if name_test:
-            result = []
-            for pd in perfdata:
-                label = pd["label"]
-                if label.endswith("_td"):
-                    result.append({"label": "TestDuration", "value": pd["value"], "unit": pd.get("unit", "")})
-                elif any(label.endswith(s) for s in ["_sd", "_cd", "_cm"]):
-                    result.append({"label": label.replace(name_test, ""), "value": pd["value"], "unit": pd.get("unit", "")})
-                else:
-                    result.append(pd)
-            perfdata = result
-    else:
-        # Multiple tests: expand _td to _test_duration
-        perfdata = [
-            {"label": re.sub(r"_td$", "_test_duration", pd["label"]), "value": pd["value"], "unit": pd.get("unit", "")}
-            if pd["label"].endswith("_td") else pd
-            for pd in perfdata
-        ]
-
-    # Strip remaining suffixes for final output
+    One test: its duration is `test_duration` and the test's own prefix is
+    removed from the start of the step and custom labels. Several tests keep
+    `<prefix>_test_duration`. The value kind is a dict key, never a label
+    suffix (spec 031 R6), so a step titled `avg_cm` is left alone.
+    """
+    tests = [pd for pd in perfdata if pd.get("kind") == "test"]
+    single_prefix = tests[0].get("prefix", "") if len(tests) == 1 else None
     result = []
     for pd in perfdata:
         label = pd["label"]
-        for suffix in ["_sd", "_cd", "_cm"]:
-            label = re.sub(f"{suffix}$", "", label)
+        kind = pd.get("kind")
+        if single_prefix is not None:
+            if kind == "test":
+                label = "test_duration"
+            elif kind in ("step", "custom") and single_prefix and label.startswith(single_prefix + "_"):
+                label = label[len(single_prefix) + 1:]
         result.append({"label": label, "value": pd["value"], "unit": pd.get("unit", "")})
     return result
 
@@ -1903,9 +1942,36 @@ def extract_cep_unknown(stdout: str) -> Optional[str]:
     return m.group(1) if m else None
 
 
-def strip_cep_unknown(text: str) -> str:
-    """Remove `CEPUNKNOWN [[[msg]]]` marker lines; the status line shows the reason."""
-    return re.sub(r"^CEPUNKNOWN \[\[\[.*?\]\]\][ \t]*(?:\n|$)", "", text, flags=re.M)
+def parse_cep_phase(stdout: str) -> Optional[str]:
+    """Return the payload of the last `CEPPHASE [[[x]]]` line: `test` or `result N`.
+
+    Read from the unfiltered output (spec 031 R4); None when there is none.
+    """
+    found = re.findall(r"^[ \t]*CEPPHASE \[\[\[(.*?)\]\]\]", stdout, flags=re.M)
+    return found[-1] if found else None
+
+
+# Lines of the container output that are internal: debug output and the
+# markers the plugin turns into words (spec 031, contracts/plugin-output.md).
+INTERNAL_LINE_PREFIXES = (
+    "[CEPDBG]", "PWTIMEOUT_EXCEEDED", "PLAYWRIGHTCHECKDURATIONFORPLUGIN=",
+    "NagiosPerfData:", "CEPUNKNOWN [[[", "LOKIERROR [[[", "S3UPLOADHASFAILED [[[",
+    "CEPPHASE [[[",
+)
+
+
+def filter_internal_output(text: str, debug: bool = False) -> str:
+    """Hide internal lines unless --debug: the one filter for stdout and stderr.
+
+    A line is internal when it starts (after optional whitespace) with one of
+    INTERNAL_LINE_PREFIXES; the same text in the middle of a line stays. What a
+    marker carried is reported in words elsewhere (status line, upload and
+    logging failure lines).
+    """
+    if debug:
+        return text
+    return "".join(line for line in text.splitlines(True)
+                   if not line.lstrip().startswith(INTERNAL_LINE_PREFIXES))
 
 
 def extract_podman_error(stderr: str) -> str:
@@ -1928,6 +1994,8 @@ class ContainerOutcome(NamedTuple):
     has_stderr_in_steps: bool
     has_report_errors: bool
     podman_error: str = ""
+    forced_stop: bool = False  # podman's --timeout ended the run (exit 255)
+    phase: Optional[str] = None  # last CEPPHASE line: None, "test" or "result N"
 
 
 def classify_result(outcome: ContainerOutcome, service: str, host: str) -> Tuple[str, str]:
@@ -1941,6 +2009,19 @@ def classify_result(outcome: ContainerOutcome, service: str, host: str) -> Tuple
     rc = outcome.rc
     if outcome.oom_killed:
         return "UNKNOWN", f"test {service} OOM killed"
+    if outcome.forced_stop:
+        # The runtime ended the run (spec 031, contracts/container-io.md)
+        if outcome.phase == "test":
+            return "CRITICAL", f"test {service} timed out"
+        if outcome.phase and outcome.phase.startswith("result "):
+            try:
+                code = int(outcome.phase.split()[1])
+            except ValueError:
+                code = None
+            if code in (EXIT_OK, EXIT_WARNING, EXIT_CRITICAL, EXIT_UNKNOWN):
+                return classify_result(outcome._replace(rc=code, forced_stop=False,
+                                                        phase=None), service, host)
+        return "UNKNOWN", f"test {service}: timed out before the test started"
     if rc in PODMAN_FAILURE_CODES:
         error = f": {outcome.podman_error}" if outcome.podman_error else ""
         if outcome.duplicate:
@@ -2657,6 +2738,11 @@ def main() -> int:
         console_handler.setLevel(logging.DEBUG)
         logger.addHandler(console_handler)
 
+    # --timeout is the budget of the whole run; below the minimum there is
+    # no room for a test (spec 031). Interactive sessions have no limit.
+    if config.timeout < MIN_TIMEOUT and not interactive(config):
+        return nagios_exit("UNKNOWN", f"--timeout must be at least {MIN_TIMEOUT}")
+
     # ---------------------------------------------------------------------------
     # Detect container environment
     # ---------------------------------------------------------------------------
@@ -2934,19 +3020,26 @@ def run_check(ctx: RunContext, containerenv: ContainerEnv) -> int:
     has_stderr_in_steps = False
     has_report_errors = False
 
+    # A run that hit the time limit shows the runner's own output (spec 031
+    # FR-008): the stopped run's report may be incomplete.
+    timed_out = check_timeout(stdout_str, stderr_str)
+    forced_stop = returncode == EXIT_FORCED_STOP
+    timed_out_run = forced_stop or (timed_out and returncode not in (EXIT_OK, EXIT_WARNING))
+
     steps_json_path = os.path.join(ctx.result_dir, "steps.json")
     steps_data = parse_steps_json(steps_json_path, not_before=ctx.start_time)
 
     if steps_data is not None:
         perfdata.extend(extract_perfdata_from_steps(steps_data))
         perfdata.extend(extract_nagios_perfdata_from_stdout(steps_data))
-        container_output, _ = extract_output_from_steps(steps_data, debug=ctx.config.debug)
         has_stderr_in_steps = report_has_visible_stderr(steps_data)
         has_report_errors = report_has_errors(steps_data)
+    if steps_data is not None and not timed_out_run:
+        container_output, _ = extract_output_from_steps(steps_data, debug=ctx.config.debug)
     else:
-        container_output = strip_cep_unknown(stdout_shown)
+        container_output = filter_internal_output(stdout_shown, ctx.config.debug)
         if stderr_shown:
-            container_output += "\n" + stderr_shown
+            container_output += "\n" + filter_internal_output(stderr_shown, ctx.config.debug)
 
     container_output = container_output.strip()
     if not container_output:
@@ -2960,7 +3053,7 @@ def run_check(ctx: RunContext, containerenv: ContainerEnv) -> int:
     # ---------------------------------------------------------------------------
     # Add wall-clock duration perfdata
     # ---------------------------------------------------------------------------
-    perfdata.append({"label": "duration", "value": wall_duration, "unit": "s"})
+    perfdata.append({"label": "run_duration", "value": wall_duration, "unit": "s"})
 
     # ---------------------------------------------------------------------------
     # Add cgroup metrics perfdata (T030)
@@ -2998,16 +3091,17 @@ def run_check(ctx: RunContext, containerenv: ContainerEnv) -> int:
     # ---------------------------------------------------------------------------
     # Exit code determination
     # ---------------------------------------------------------------------------
-    timed_out = check_timeout(stdout_str, stderr_str)
     s3_failed = check_s3_upload_failure(stdout_str, stderr_str)
     duplicate = check_duplicate_container(stderr_str)
 
     # ---------------------------------------------------------------------------
     # Report retention cleanup
     # ---------------------------------------------------------------------------
+    cleanup_unfinished = False
     if ctx.config.report_retention is not None and "%t" in ctx.config.result_dir:
         cleanup_plugin = LocalCleanup()
         cleanup_result = run_cleanup(cleanup_plugin, ctx)
+        cleanup_unfinished = cleanup_result.timed_out
         logger.debug(
             f"Cleanup: deleted={cleanup_result.deleted}, "
             f"skipped={cleanup_result.skipped}, "
@@ -3050,6 +3144,8 @@ def run_check(ctx: RunContext, containerenv: ContainerEnv) -> int:
         has_stderr_in_steps=has_stderr_in_steps,
         has_report_errors=has_report_errors,
         podman_error=extract_podman_error(stderr_str),
+        forced_stop=returncode == EXIT_FORCED_STOP,
+        phase=parse_cep_phase(stdout_str),
     )
     status, summary = classify_result(outcome, ctx.servicedescription, os.uname()[1])
 
@@ -3069,6 +3165,12 @@ def run_check(ctx: RunContext, containerenv: ContainerEnv) -> int:
     # S3 failure appended as warning text (doesn't change exit code)
     if s3_failed:
         print("REPORT UPLOAD TO S3 FAILED")
+
+    # Work that did not fit into --timeout: said in words, status unchanged (FR-014)
+    if outcome.forced_stop and outcome.phase and outcome.phase.startswith("result "):
+        print("RESULT UPLOAD OR LOG SHIPPING DID NOT FINISH WITHIN --timeout")
+    if cleanup_unfinished:
+        print("REPORT CLEANUP DID NOT FINISH WITHIN --timeout")
 
     # Retention warning (FR-017): --report-retention without %t in --result-dir
     if ctx.config.report_retention is not None and "%t" not in ctx.config.result_dir:
