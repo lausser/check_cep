@@ -27,7 +27,9 @@ could not run.
 | You see | Cause | Fix |
 |---|---|---|
 | `CRITICAL - test … failed` with an `expect(...)` error | the website did not do what the test expects | open the report; if the website changed on purpose, update the test |
-| `CRITICAL - … timed out` | the flow did not finish within `--timeout` | is the website slow? Else raise [the timeouts](monitoring.md#intervals-and-timeouts) |
+| `CRITICAL - … timed out` | the flow did not finish within `--timeout`; the long output is the runner's own: test name, file, line and code of the step that was stuck | is the website slow? Else raise [the timeouts](monitoring.md#intervals-and-timeouts) |
+| `UNKNOWN - … timed out before the test started` | fetching the tests used up the budget, or Podman stopped the run before the test began (an older image gives this for every stopped run) | raise `--timeout`, or check the test source and the image; use plugin and image of the same release |
+| `UNKNOWN - --timeout must be at least 5` | `--timeout` is too small to run a test | raise it, see [Time budget](reference.md#time-budget) |
 | `UNKNOWN - authoring in progress for <service> (PID N)` | an AI authoring session holds the service | end the session with `exit` |
 | `--environ NAME` with "bare form requires the host environment" | the variable is not set when the plugin starts: the command line lacks the `NAME='…'` assignment in front of the plugin | see [A password](monitoring.md#a-password) |
 | `--environ NAME: reserved` | check_cep sets this variable itself | rename it, see [Reserved names](reference.md#reserved-names) |
@@ -35,7 +37,7 @@ could not run.
 | `no *.test.ts/*.test.js found after merging N layer(s)` | the test folder is empty, or the file names do not end in `.test.ts` | check `etc/check_cep/tests/<host>/<service>/` |
 | `Playwright configuration … matched no tests` | `testDir` or `testMatch` in the config selects nothing | fix the config |
 | `UNKNOWN - --criticalx …: invalid threshold range` | typo in a threshold | see [Thresholds](reference.md#thresholds) |
-| `OCI permission denied` on `…/overlay/…/merged`, with `'duration'=0s` | the site directory is not traversable for the container's user | [see below](#permission-denied-making-overlay-merged-private) |
+| `OCI permission denied` on `…/overlay/…/merged`, with `'run_duration'=0s` | the site directory is not traversable for the container's user | [see below](#permission-denied-making-overlay-merged-private) |
 | no I/O values in the performance data | the `io` cgroup controller is not delegated | [step 3 of the Podman setup](install.md#1-rootless-podman-setup-for-the-site-user) |
 | the Report link shows as HTML text | Thruk escapes HTML in plugin output | run `setup-omd-site.sh`, or set `escape_html_tags=0` in `etc/thruk/cgi.cfg` |
 | a problem with the report page itself | | [Report viewer troubleshooting](report-viewer.md#troubleshooting) |
@@ -66,7 +68,7 @@ container starts:
 Error: crun: make `$OMD_ROOT/.local/share/containers/storage/overlay/…/merged` private: Permission denied: OCI permission denied
 ```
 
-Typical companion signs: Nagios `CRITICAL`, `'duration'=0s`,
+Typical companion signs: Nagios `CRITICAL`, `'run_duration'=0s`,
 `'podman_metric_collection_failed'=1`. The Playwright test never ran.
 
 **Confirm** (as the site user):

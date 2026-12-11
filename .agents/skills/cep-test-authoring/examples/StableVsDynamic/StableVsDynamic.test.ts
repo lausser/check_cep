@@ -13,7 +13,7 @@ test('assert stable identity, capture balance, leave the clock dynamic', async (
   const balanceText = (await page.locator('#balance').textContent()) ?? '';
   const balance = balanceText.replace(/[^\d.]/g, '');
   expect(Number(balance)).toBeGreaterThan(0);
-  console.log(`NagiosPerfData: 'AvailableBalance'=${balance}`);
+  console.log(`NagiosPerfData: 'available_balance'=${balance}`);
 
   // Dynamic — present, but must not be asserted for a specific value.
   await expect(page.locator('#session-clock')).not.toHaveText('…');

@@ -281,8 +281,8 @@ using one of the two existing mechanisms — no core changes, no new plumbing:
 1. **Stdout convention** — print a line of the exact form:
 
    ```
-   NagiosPerfData: 'portfolioTotal'=1234.5
-   NagiosPerfData: 'loadTime'=0.83s
+   NagiosPerfData: 'portfolio_total'=1234.5
+   NagiosPerfData: 'load_time'=0.83s
    ```
 
    Parsed as `'label'=value<unit>` (unit optional: letters or `%`).
@@ -292,13 +292,21 @@ using one of the two existing mechanisms — no core changes, no new plumbing:
 
    ```ts
    test.info().annotations.push({
-     type: "perfdata_portfolioTotal",
+     type: "perfdata_portfolio_total",
      description: "1234.5",
    });
    ```
 
 Use whichever is cleaner for the value at hand. Do **not** add thresholds —
 emit the measurement; alerting is configured downstream.
+
+**Names are snake_case.** check_cep turns every `test.step()` title into a
+perfdata label (`set_destination` → `'set_destination'=…ms`) and prints the
+labels of `NagiosPerfData:` lines and `perfdata_*` annotations as written. Give
+steps short snake_case titles (`open_landing_page`, `sign_in`) and write
+value labels in snake_case (`available_balance`): lowercase `a-z`, digits and
+`_`, no spaces. Operators match thresholds against these names, so keep them
+stable.
 
 ## Quality Gate
 

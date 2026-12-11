@@ -11,7 +11,7 @@ The 60-second report: what this ideal test verifies, assumes, and cannot verify.
 - On the dashboard, the **stable** signals are asserted literally: account name
   ("Demo Checking Account") and IBAN.
 - The **available balance** is read, confirmed to be a number > 0, and emitted
-  as perfdata (`NagiosPerfData: 'AvailableBalance'=<number>`) — the requested
+  as perfdata (`NagiosPerfData: 'available_balance'=<number>`) — the requested
   "Value to Capture".
 
 ## Assumed

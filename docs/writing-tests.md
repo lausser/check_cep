@@ -273,12 +273,13 @@ test('checkout flow', async ({ page }) => {
 The above test produces performance data like:
 
 ```
-'TestDuration'=4523ms 'OpenProductPage'=1200ms 'AddToCart'=823ms 'CompleteCheckout'=2500ms 'duration'=7s
+'test_duration'=4523ms 'open_product_page'=1200ms 'add_to_cart'=823ms 'complete_checkout'=2500ms 'run_duration'=7s
 ```
 
-Each `test.step()` title is converted to CamelCase and reported with
-its duration in milliseconds.  The overall test duration and
-wall-clock time are always included.
+Each `test.step()` title is converted to snake_case (lowercase ASCII letters,
+digits and `_`; `ä ö ü ß` become `ae oe ue ss`) and reported with its duration
+in milliseconds.  The overall test duration (`test_duration`) and the
+wall-clock time (`run_duration`) are always included.
 
 ### Best Practices
 
@@ -290,6 +291,10 @@ wall-clock time are always included.
   so use nesting sparingly.
 - **Step names become metric labels** — keep them short and stable.
   Renaming a step changes the metric name, which breaks dashboards.
+  Write them in snake_case yourself (`set_destination`), so the title and the
+  label are the same.
+- **Values you print with `NagiosPerfData:`** keep the label exactly as you
+  write it, so use snake_case there too (`available_balance`).
 
 
 ## Recording and debugging

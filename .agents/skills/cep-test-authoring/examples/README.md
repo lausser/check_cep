@@ -16,7 +16,7 @@ Read these to learn the target shape of a good authored test:
 
 - **`StableVsDynamic/`** — everyday value-capture discipline. Asserts the stable
   identity literally, captures the balance as perfdata
-  (`NagiosPerfData: 'Label'=value`), and leaves the ticking session clock
+  (`NagiosPerfData: 'label'=value`), and leaves the ticking session clock
   captured-but-unasserted.
 
 > The `functions/index.ts` in each example resolves the shared sample app by

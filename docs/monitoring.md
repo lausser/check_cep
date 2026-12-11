@@ -180,14 +180,14 @@ Where else a value can and cannot be seen:
 ### Alert when it gets slow
 
 Warn when the whole test takes more than 20 s, go critical at 40 s, or when the
-step `Login` alone takes more than 5 s. The test does not change:
+step `login` alone takes more than 5 s. The test does not change:
 
 ```cfg
 define service {
     use                     generic-service
     host_name               acme
     service_description     portal
-    check_command           check_cep!datacenter-eu!--warningx TestDuration=20000 --criticalx TestDuration=40000 --criticalx Login=5000
+    check_command           check_cep!datacenter-eu!--warningx test_duration=20000 --criticalx test_duration=40000 --criticalx login=5000
 }
 ```
 
@@ -216,9 +216,10 @@ The container gets no proxy variables from the host. See
 
 - A browser check takes seconds, not milliseconds, and needs a few hundred MB of
   memory while it runs. Every 5 minutes is a good start.
-- check_cep's `--timeout` (default 60 s) must be **lower** than the core's
-  `service_check_timeout` (60 s on OMD). Else the core kills the plugin before
-  it can report what happened. Hence `--timeout 50` above.
+- check_cep's `--timeout` (default 60 s) is the budget of the whole run and
+  must be **lower** than the core's `service_check_timeout` (60 s on OMD).
+  Else the core kills the plugin before it can report what happened. Hence
+  `--timeout 50` above. Details: [Time budget](reference.md#time-budget).
 - For longer flows, raise both.
 
 ## Where tests and results live

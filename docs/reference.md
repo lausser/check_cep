@@ -34,7 +34,7 @@ Naemon definitions see [Monitoring configuration](monitoring.md).
 | `--environ NAME[=VALUE]` | — | Pass an environment variable to the test container in every mode (repeatable). Values are masked as `***` in the output. See [Secrets](#secrets-and---environ) |
 | `--result-dir` | `$OMD_ROOT/var/tmp/check_cep/%h/%s` (`./var/…` without `OMD_ROOT`) | Host-side result directory. Supports `%h` (hostname), `%s` (service), `%t` (Unix epoch of process start — creates a new directory per run) |
 | `--report-retention` | off | Delete run directories older than this duration after each run (e.g. `24h`, `168h`). Requires `%t` in `--result-dir`. |
-| `--timeout` | `60` | Container timeout in seconds |
+| `--timeout` | `60` | Budget of the whole run in seconds, at least `5` (not for `--shell`/`--authoring`). See [Time budget](#time-budget) |
 | `--memory-limit` | `2g` | Container memory limit |
 | `--debug` | off | Verbose logging |
 | `--shell` | off | Interactive bash shell |
@@ -69,14 +69,46 @@ Naemon definitions see [Monitoring configuration](monitoring.md).
 | 2         | CRITICAL — test failure, timeout, or OOM |
 | 3         | UNKNOWN — configuration error, missing files |
 
+## Time budget
+
+`--timeout N` is the budget of the whole run: check_cep returns within `N`
+seconds, with the report written and no container left behind. `N` must be at
+least `5`. Keep it below the monitoring core's check timeout
+([Intervals and timeouts](monitoring.md#intervals-and-timeouts)).
+
+| When (N = 60) | What happens |
+|---|---|
+| ≈ 51 s | the test budget `N − min(10, N/3)` is used up: Playwright is interrupted. The report and `steps.json` are still written and the output shows file, line and code of the stuck step |
+| ≈ 54 s | a test that ignores the interrupt (an endless loop) is killed; there is no report |
+| ≈ 58 s | Podman removes the container if it is still running (`N − 2`) |
+| ≤ 60 s | check_cep prints the result |
+
+Reading the status:
+
+- `CRITICAL - test S timed out`: the test was running when the time ran out.
+- `UNKNOWN - test S: timed out before the test started`: fetching the tests
+  used up the budget, or Podman ended the run before the test began.
+- A result that was already known when Podman ended the run keeps its status,
+  with the extra line `RESULT UPLOAD OR LOG SHIPPING DID NOT FINISH WITHIN
+  --timeout`. Old reports that could not be deleted in time add
+  `REPORT CLEANUP DID NOT FINISH WITHIN --timeout`; the status stays.
+
+A timeout in your Playwright config (`timeout`, `test.setTimeout()`) that is
+shorter than the budget still applies; a longer one does not extend it.
+
+Limits: pulling the image and logging in to the registry happen before the
+container starts and are not bounded by `--timeout`; pull the image once
+beforehand. Use plugin and image of the same release: an older image does not
+send the progress lines, so a run that Podman ends is always UNKNOWN.
+
 ## Performance Data
 
 Each successful run produces by default these metrics in the Nagios perfdata:
 
 | Metric | Unit | Description |
 |--------|------|-------------|
-| `TestDuration` | ms | Playwright test execution time |
-| `duration` | s | Total wall-clock time |
+| `test_duration` | ms | Playwright test execution time |
+| `run_duration` | s | Total wall-clock time of the run |
 | `podman_cpu_usage` | s | Total CPU seconds consumed |
 | `podman_peak_cpu` | % | Peak CPU utilization |
 | `podman_memory_current` | B | Memory at container exit |
@@ -89,6 +121,12 @@ Every value with the unit `%` (such as `podman_peak_cpu`, or a percentage a
 test prints) carries min `0` and max `100` in the perfdata, e.g.
 `'podman_peak_cpu'=37.5%;;;0;100`.
 
+Every label check_cep generates is lowercase ASCII snake_case (`a-z`, `0-9`,
+`_`): `open_product_page`, `leave_as_auswaehlen_empty` (`ä ö ü ß` become
+`ae oe ue ss`). With several tests in one run, the duration is
+`<name>_test_duration`. Labels a test prints itself with `NagiosPerfData:` are
+never converted.
+
 Using Playwright's `test.step()` to group actions in your test produces
 additional per-step duration metrics automatically.  See
 [Writing tests](writing-tests.md#structuring-tests-with-teststep)
@@ -100,18 +138,18 @@ for details.
 WARNING or CRITICAL when a perfdata value breaches a limit, without
 touching the test. Example for the hosted demo portal
 (`DEMOHOST/DEMOPORTAL`, test in `demo-portal/check/`): warn above 20 s,
-critical above 40 s for the whole test, and critical when the `Login`
+critical above 40 s for the whole test, and critical when the `login`
 step takes longer than 5 s:
 
 ```bash
 check_cep --host-name DEMOHOST --service-description DEMOPORTAL ... \
-  --warningx TestDuration=20000 --criticalx TestDuration=40000 \
-  --criticalx Login=5000
+  --warningx test_duration=20000 --criticalx test_duration=40000 \
+  --criticalx login=5000
 ```
 
 RANGE uses the Nagios plugin range syntax. Values are compared in the unit
-in which they are printed (`ms` for steps and `TestDuration`, `s` for
-`duration`, `B` for memory); there is no unit conversion.
+in which they are printed (`ms` for steps and `test_duration`, `s` for
+`run_duration`, `B` for memory); there is no unit conversion.
 
 | RANGE | Alerts when the value v … |
 |-------|---------------------------|
@@ -132,7 +170,7 @@ sensitively, the same way as in the `check_*_health` plugins
 
 - A LABEL containing `*` is a **regular expression** (Python `re`, which
   covers the Perl syntax in common use), matched unanchored like Perl's
-  `$label =~ /LABEL/`: `'Submit.*'`, `'^Order.*'`. Mind that `c*` alone
+  `$label =~ /LABEL/`: `'submit.*'`, `'^order.*'`. Mind that `c*` alone
   means "zero or more c" and matches every label; write `c.*` or `'^c.*'`.
 - Any other LABEL matches only the identical label.
 - For each label and each option, an exact LABEL wins over a regular
@@ -141,23 +179,23 @@ sensitively, the same way as in the `check_*_health` plugins
   the order does not matter:
 
 ```bash
-  --warningx 'Submit.*=3000' --warningx 'SubmitAndApproval=10000'
+  --warningx 'submit.*=3000' --warningx 'submit_and_approval=10000'
 ```
 
 Quote the rule for the shell. One pair of quotes around the label is
-removed (`'Login.*'=5000`); the rule is split at the last `=`. An invalid
+removed (`'login.*'=5000`); the rule is split at the last `=`. An invalid
 regular expression is a malformed rule.
 
 **Output.** Every item a rule applies to carries the limits in the standard
-perfdata fields, for graphers: `'TestDuration'=45000ms;20000;40000`,
-`'Login'=6200ms;;5000`, `'podman_peak_cpu'=37.5%;80;95;0;100`. When a threshold raises the status, only the status
+perfdata fields, for graphers: `'test_duration'=45000ms;20000;40000`,
+`'login'=6200ms;;5000`, `'podman_peak_cpu'=37.5%;80;95;0;100`. When a threshold raises the status, only the status
 word of the first line changes, and the long output starts with one line per
 breached value:
 
 ```
-CRITICAL - test DEMOPORTAL succeeded | 'Login'=6200ms;;5000 ... 'TestDuration'=45000ms;20000;40000 ...
-CRITICAL - Login=6200ms (critical range 5000)
-CRITICAL - TestDuration=45000ms (critical range 40000)
+CRITICAL - test DEMOPORTAL succeeded | 'login'=6200ms;;5000 ... 'test_duration'=45000ms;20000;40000 ...
+CRITICAL - login=6200ms (critical range 5000)
+CRITICAL - test_duration=45000ms (critical range 40000)
 <the usual long output>
 ```
 
@@ -167,7 +205,7 @@ CRITICAL - TestDuration=45000ms (critical range 40000)
   CRITICAL). A failed run stays CRITICAL and a broken run stays UNKNOWN,
   with unchanged output; only their perfdata carries the limits.
 - A malformed rule ends the check with UNKNOWN before any container starts,
-  naming the rule (`UNKNOWN - --criticalx TestDuration=40k: invalid
+  naming the rule (`UNKNOWN - --criticalx test_duration=40k: invalid
   threshold range '40k'`).
 - A rule whose label matches nothing has no effect and leaves no trace.
 - A value that is not a finite number (for example `1..2` from a malformed
@@ -270,7 +308,7 @@ wrote the file. The directory name matches `started` when `%t` is used.
 
 `steps.json` contains the full Playwright JSON reporter output — test durations,
 individual step timings, stdout, stderr, and error messages. This is the primary
-data source for the performance data (`'TestDuration'=...`) in the Nagios output.
+data source for the performance data (`'test_duration'=...`) in the Nagios output.
 
 ### Per-Run Directories with `%t`
 
