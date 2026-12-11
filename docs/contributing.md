@@ -1,26 +1,55 @@
 # Contributing
 
 How to work on check_cep itself: the plugin and the container image. To test
-your own websites, see [WRITING-TESTS.md](WRITING-TESTS.md). How releases are
-made: [RELEASING.md](RELEASING.md).
+your own websites, see [Writing tests](writing-tests.md). How releases are
+made: [Releasing](releasing.md). Please follow the
+[code of conduct](code-of-conduct.md).
 
-## What Is Tested
+## Project layout
 
-The integration test suite in `tests/` verifies that check_cep itself behaves
-correctly under a range of conditions:
+| Path | What it is |
+|---|---|
+| `src/check_cep` | the plugin that runs on the monitoring server. One file, Python 3.6+, stdlib only |
+| `src/container/` | the container image: `Dockerfile`, version pins (`versions.env`) |
+| `src/container/image/run.py` | the entry point inside the container: merges the test layers, runs Playwright, writes the results |
+| `src/container/image/plugins/` | where tests come from, where results and logs go (local, S3, Loki) |
+| `src/container/check-cep-vision/`, `check-cep-helpers/` | JavaScript libraries available to tests |
+| `src/thruk-plugin/` | the report viewer (Perl) |
+| `tests/unit/` | fast tests of plugin and container code, no Podman needed |
+| `tests/integration/` | end-to-end tests of check_cep with real containers |
+| `tests/fixtures/` | Playwright tests used as input by the integration tests |
+| `etc/check_cep/tests/` | the two starter checks of the README. Everything else under `etc/` is ignored by git |
+| `omd-demo/`, `demo-portal/` | demo configuration for an OMD site, demo web shop |
+| `.agents/skills/` | instructions for the AI that authors tests |
+| `scripts/` | release and version checks |
+| `docs/` | this documentation |
+
+## Unit tests
+
+Start here. They need no Podman and no network, and take seconds. CI runs them
+on every pull request.
+
+```bash
+pip install pytest pyyaml boto3
+python3 -m pytest tests/unit -q
+```
+
+## Integration tests
+
+These run check_cep for real, with containers.
 
 | Test file | What it covers |
 |-----------|----------------|
 | `test_check_cep.py` | Core scenarios: passing test, failing test, timeout, syntax error, perfdata, result files |
-| `test_modes.py` | Five fixture files × local mode and S3 mode (parametrized) |
+| `test_modes.py` | Fixtures × local mode and S3 mode (parametrized) |
 | `test_collision.py` | Concurrent duplicate run is blocked within seconds |
 | `test_loki.py` | Loki log forwarding: entry received; dead endpoint is non-fatal |
 
-The five Playwright fixtures used by `test_modes.py` live in `tests/fixtures/`
-and target `https://practice.expandtesting.com/` — a public site designed for
-end-to-end test practice. They exercise a passing scenario (`tc_pass`), a
-registration flow (`tc_register_pass`), a deliberate failure (`tc_fail`), a
-hang/timeout (`tc_timeout`), and a TypeScript syntax error (`tc_syntax`).
+More files in `tests/integration/` cover layers, S3 sources, `--environ`, exit
+status, report management and AI authoring.
+
+Some fixtures target `https://practice.expandtesting.com/`, a public site
+designed for end-to-end test practice.
 
 ## Prerequisites
 
@@ -150,26 +179,3 @@ CEP_SPECTATE=1 CEP_VNC=1 pytest tests/integration/test_modes.py -k "tc_vision an
 
 When `CEP_VNC=1` is set, `check_cep` prints the vncviewer connect command to
 stderr. Open a second terminal and run it to watch the browser.
-
-## Test Structure
-
-```
-tests/
-├── conftest.py                    # Session fixtures: cep_image, compose_stack,
-│                                  #   write_playwright_config
-├── fixtures/                      # Playwright .test.ts files used as test inputs
-│   ├── tc_pass/tc_pass.test.ts
-│   ├── tc_register_pass/tc_register_pass.test.ts
-│   ├── tc_fail/tc_fail.test.ts
-│   ├── tc_timeout/tc_timeout.test.ts
-│   └── tc_syntax/tc_syntax.test.ts
-├── compose/
-│   └── docker-compose.yml         # SeaweedFS (S3) + Loki service definitions
-└── integration/
-    ├── conftest.py                 # Helpers: run_check_cep(), run_check_cep_s3(),
-    │                               #   local_test_dir(), query_loki(), omd_env, test_env
-    ├── test_check_cep.py           # Core scenario tests
-    ├── test_modes.py               # Parametrized: 5 fixtures × {local, s3}
-    ├── test_collision.py           # Concurrent duplicate detection
-    └── test_loki.py                # Loki log forwarding
-```

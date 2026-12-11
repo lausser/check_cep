@@ -271,7 +271,7 @@ Done. Next steps:
 
   Activate the report viewer and the legacy-path redirect:
     omd reload apache
-  Then use the viewer as report and history link (REPORT-VIEWER.md):
+  Then use the viewer as report and history link (docs/report-viewer.md):
     --report-url  '/$SITE_NAME/thruk/cgi-bin/check_cep.cgi?host=%h&service=%s&ts=%t'
     --history-url '/$SITE_NAME/thruk/cgi-bin/check_cep.cgi?host=%h&service=%s&show_history=1'
 

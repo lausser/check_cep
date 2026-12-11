@@ -157,6 +157,10 @@ Watch it in a visible browser (`--vnc` in addition on Wayland):
 CEP_SLOW_MO=400 check_cep … --headed --timeout 300
 ```
 
+The README quickstart runs a copy of this check,
+`etc/check_cep/tests/acme/portal/`, which opens the hosted portal by default.
+Change both together.
+
 ### Recapture the reference images
 
 Needed when the symbols or the browser in the image change. From the repository root:
@@ -167,14 +171,15 @@ podman run --rm --userns=keep-id:uid=1001,gid=1001 --security-opt label=disable 
   node demo-portal/check/capture-templates.mjs
 ```
 
-It writes the five files in `check/assets/`.
+It writes the five files in `check/assets/`. Copy them to
+`etc/check_cep/tests/acme/portal/assets/` as well.
 
 ## Shipped service
 
 `setup-omd-site.sh` installs the service `DEMOPORTAL` on `DEMOHOST`
 (`omd-demo/.../cep-demo.cfg`). It runs the smoke check against the hosted copy
 every five minutes with the rare error on (`?rare404`), notifications off, and
-links report and history to the [report viewer](../REPORT-VIEWER.md). The
+links report and history to the [report viewer](../docs/report-viewer.md). The
 setup copies `check/` to `$OMD_ROOT/etc/check_cep/demo-portal/check/`.
 
 Before running the setup on a site in use: it overwrites files of the same name
@@ -190,7 +195,7 @@ folder (`%t`); one CRITICAL is a hard state at once; 168 hours keep about 20
 errors. Copy `portal/` to `$OMD_ROOT/etc/check_cep/demo-portal/portal` first
 (the setup has copied `check/`), and replace `<site>`. Host and command come from
 `cep-demo.cfg`. `--history-url` and `--report-url` need the
-[report viewer](../REPORT-VIEWER.md). In the history, the admin picks the red
+[report viewer](../docs/report-viewer.md). In the history, the admin picks the red
 run and opens its report, which contains a screenshot of the 404 page.
 
 ```

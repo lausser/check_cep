@@ -80,7 +80,7 @@ With the flag unset the eval cases `skip` and the fast/offline suite stays
 green.
 
 ```bash
-# needs the AI image, see ../../AI-AUTHORING.md
+# needs the AI image, see ../../docs/ai-authoring.md
 export CEP_AI_EVAL=1                            # THE gate (explicit opt-in)
 # optional: export OPENCODE_MODEL=opencode/big-pickle   # already the default
 

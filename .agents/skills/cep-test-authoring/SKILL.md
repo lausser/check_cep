@@ -36,7 +36,7 @@ unchanged (no packaging or copy step):
 playwright.config.ts
 functions/                 helpers
 assets/                    reference files: template images for image matching, documents
-variables/  pages/         optional, as in WRITING-TESTS.md
+variables/  pages/         optional, as in docs/writing-tests.md of check_cep
 VERIFICATION.md  README.md  .env
 ```
 

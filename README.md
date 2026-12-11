@@ -10,138 +10,98 @@ like any other monitoring plugin.
 
 ![check_cep teaser: Thruk lists end-to-end test services of websites, one goes CRITICAL; zoom into it shows its Playwright test script and the browser run failing with "Invalid credentials"; later the service is OK again, so its History link opens the run history, where the CRITICAL run's Report link opens the Playwright report with the error and the screenshot of the broken page](docs/teaser.gif)
 
-## How it works
-
-1. You write a Playwright test: open the page, sign in, check what must be there.
-2. Your monitoring system calls `check_cep` on a schedule, like any other plugin.
-3. `check_cep` runs the test in a fresh Podman container, browser included.
-
-You get:
-
-- **OK or CRITICAL**, with the usual plugin exit codes
-- **performance data**: how long the test and each of its steps took
-- an **HTML report** of every run, with a screenshot of the page when it failed
-
 ## Try it
 
-You need Linux with Podman, Python 3.6 or newer, and git. No monitoring system
-is needed for this.
+Two ready-made checks come with the repository. You need Linux (x86_64) with
+Podman, Python 3.6 or newer and git. No monitoring system, nothing to configure.
 
 ```bash
 git clone https://github.com/lausser/check_cep.git
 cd check_cep
-podman pull ghcr.io/lausser/check_cep:latest
+podman pull ghcr.io/lausser/check_cep:latest     # about 4.5 GB, once
 ```
 
-## Check your own website
+### 1. An employee orders hardware
 
-A check is a folder with a Playwright test in it. This one signs in to our
-[demo shop](https://lausser.github.io/check_cep/demo_webapp/index.html)
-(a German page; the user is `mmuster`, the password `demo`):
+Our [demo web shop](https://lausser.github.io/check_cep/demo_webapp/index.html)
+(a German page): sign in, fill the basket, pick a delivery point on a floor
+plan, wait for the approval, sign out.
 
 ```bash
-mkdir -p /tmp/my-check
-cat > /tmp/my-check/login.test.ts << 'EOF'
-import { test, expect } from '@playwright/test';
-
-test('a user can sign in', async ({ page }) => {
-  await page.goto('https://lausser.github.io/check_cep/demo_webapp/index.html');
-  await page.getByLabel('Benutzername').fill('mmuster');
-  await page.getByLabel('Passwort').fill('demo');
-  await page.getByRole('button', { name: 'Anmelden' }).click();
-  await expect(page.getByRole('heading', { name: 'Katalog' })).toBeVisible();
-});
-EOF
+python3 src/check_cep --host-name acme --service-description portal \
+  --image ghcr.io/lausser/check_cep:latest --probe-location local
 ```
 
-Run it:
+A few seconds later you see what your monitoring system would see: the verdict,
+and how long each step took.
+
+```text
+OK - test portal succeeded | 'Login'=713ms 'Basket'=163ms 'OrderForm'=115ms 'DeliveryPoint'=1145ms 'SubmitAndApproval'=2381ms 'SignOut'=30ms ...
+```
+
+(Not OK? The hosted shop has
+[error switches that are shared by everybody](demo-portal/README.md#hosted-copy),
+and somebody may have one on.)
+
+### 2. Now break the shop
+
+The demo shop can be told to lose its order page:
 
 ```bash
-python3 src/check_cep \
-  --host-name demo \
-  --service-description login \
-  --image ghcr.io/lausser/check_cep:latest \
-  --probe-location local \
-  --test-artifact /tmp/my-check \
-  --result-dir /tmp/my-check-results
+python3 src/check_cep --host-name acme --service-description portal \
+  --image ghcr.io/lausser/check_cep:latest --probe-location local \
+  --environ 'PORTAL_URL=https://lausser.github.io/check_cep/demo_webapp/index.html?rare404=1'
 ```
-
-The first line of the output is what your monitoring system shows:
 
 ```text
-OK - test login succeeded | 'TestDuration'=1250ms 'duration'=5s ...
+CRITICAL - test portal failed | 'Login'=486ms 'Basket'=299ms 'OrderForm'=1105ms ...
+Error: the portal shows its 404 page
 ```
 
-Open `/tmp/my-check-results/playwright-report/index.html` in a browser to see
-what happened. Then change the password in the test to something wrong, run it
-again, and look at the `CRITICAL` report.
+The web server still answers, so an HTTP check would stay green. **Open
+`var/tmp/check_cep/acme/portal/playwright-report/index.html`** in your browser:
+there is the failed step, and a screenshot of what your customer saw.
 
-Now point the test at your own website. How to write good tests is in
-[WRITING-TESTS.md](WRITING-TESTS.md).
+### 3. A real website
 
-## Don't want to write the test yourself?
-
-Describe the check in plain language, and an AI agent writes the Playwright test
-while you watch:
-
-```text
-## Target URL
-https://lausser.github.io/check_cep/demo_webapp/index.html
-
-## Desired Flow
-I sign in as user mmuster, put one item into the basket and open the basket.
-You find the password in the environment variable PORTAL_PASSWORD.
-
-## Success Criteria
-The basket shows the item and a total greater than zero.
+```bash
+python3 src/check_cep --host-name consol --service-description homepage \
+  --image ghcr.io/lausser/check_cep:latest --probe-location local
 ```
 
-The AI is only used to write the test. When your monitoring runs it, no AI is
-involved. Start here: [AI-AUTHORING.md](AI-AUTHORING.md).
+### What you just ran
 
-## Add it to your monitoring
+The two checks are plain Playwright tests:
+[acme/portal](etc/check_cep/tests/acme/portal/portal.test.ts) and
+[consol/homepage](etc/check_cep/tests/consol/homepage/homepage.test.ts).
+The host name and service description picked the folder. check_cep ran it in a
+fresh container, browser included, and turned the result into an exit code, a
+status line, performance data and an HTML report.
 
-On an OMD site, put the test into
-`$OMD_ROOT/etc/check_cep/tests/<host>/<service>/` and define a command and a
-service:
+Point one at your own website: [Your first own check](docs/writing-tests.md#your-first-own-check).
+Or describe the check in plain language and
+[let an AI write it](docs/ai-authoring.md).
 
-```cfg
-define command {
-    command_name    check_cep
-    command_line    $USER2$/check_cep \
-                    --host-name '$HOSTNAME$' \
-                    --service-description '$SERVICEDESC$' \
-                    --image ghcr.io/lausser/check_cep:latest \
-                    --probe-location '$ARG1$'
-}
+## Where to go next
 
-define service {
-    use                     generic-service
-    host_name               webshop
-    service_description     login
-    check_command           check_cep!datacenter-eu
-}
-```
-
-The server needs a short one-time setup first, and in production you pin a
-release instead of `latest`. Both are explained in [INSTALL.md](INSTALL.md).
-
-## Documentation
-
-| If you want to … | read |
+| You are … | Start here |
 |---|---|
-| install check_cep on a monitoring server | [INSTALL.md](INSTALL.md) |
-| write tests | [WRITING-TESTS.md](WRITING-TESTS.md) |
-| let an AI write tests | [AI-AUTHORING.md](AI-AUTHORING.md) |
-| find out why a check fails, or watch the browser | [DEBUGGING.md](DEBUGGING.md) |
-| look up an option: thresholds, passwords, proxies, shared test code | [REFERENCE.md](REFERENCE.md) |
-| browse past runs and their reports in Thruk | [REPORT-VIEWER.md](REPORT-VIEWER.md) |
-| know what happens inside | [TECHNICAL-DETAILS.md](TECHNICAL-DETAILS.md) |
-| work on check_cep itself | [CONTRIBUTING.md](CONTRIBUTING.md) |
+| a **tester** who knows Playwright | [Writing tests](docs/writing-tests.md): what is different when your test is a monitoring check |
+| a **monitoring admin** | [Install](docs/install.md), then copy the [command, host and service definitions](docs/monitoring.md) |
+| looking at a **red or UNKNOWN service** | [Troubleshooting](docs/troubleshooting.md) |
+| **not a programmer**, but you know what must work | [AI authoring](docs/ai-authoring.md): you describe it, an AI writes the test |
+| deciding **what to spend money on** | [Why check_cep](docs/why-check-cep.md): what it costs, compared with paying per check run |
+| a **contributor** | [Contributing](docs/contributing.md): how the project is laid out and tested |
 
-What changed in each version: [CHANGES.md](CHANGES.md). For a bigger example
-than the one above, see the [demo portal](demo-portal/README.md).
+Also: [all options](docs/reference.md) ·
+[visual matching](docs/vision.md) ·
+[debugging](docs/debugging.md) ·
+[report history in Thruk](docs/report-viewer.md) ·
+[how it works inside](docs/how-it-works.md) ·
+[demo web shop](demo-portal/README.md) ·
+[what changed](CHANGES.md)
 
 ## License
 
-See [LICENSE](LICENSE).
+Apache 2.0 with the Commons Clause: free to use, not to sell. See
+[LICENSE](LICENSE).

@@ -158,7 +158,7 @@ Append to the existing `after_finish:` list:
     enabled: true
     optional: true
     priority: 20
-    prompt: "Spec merged to main. Cut the release: python3 scripts/release.py prepare --dry-run (RELEASING.md)"
-    description: Release reminder (RELEASING.md)
+    prompt: "Spec merged to main. Cut the release: python3 scripts/release.py prepare --dry-run (docs/releasing.md)"
+    description: Release reminder (docs/releasing.md)
     condition: null
 ```

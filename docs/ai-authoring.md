@@ -32,7 +32,7 @@ One pass through the whole loop: prepare, describe, author, review, run.
 ### What you need
 
 - **Podman**, rootless is fine. On an OMD site, do the one-time
-  [rootless Podman setup](INSTALL.md#rootless-podman-setup-for-omd-site-users)
+  [rootless Podman setup](install.md#1-rootless-podman-setup-for-the-site-user)
   first.
 - **A clone of this repository**
   (`git clone https://github.com/lausser/check_cep.git`).
@@ -213,7 +213,7 @@ the same `--environ`. The bare form `--environ NAME` forwards the value from
 your shell, so it does not appear in the process list.
 
 A `.env` file in the service folder works too (see
-[Secrets in tests](WRITING-TESTS.md#secrets-in-tests)). Protecting it is the
+[Secrets in tests](writing-tests.md#secrets-in-tests)). Protecting it is the
 monitoring admin's responsibility.
 
 **Cleartext passwords.** If the intent file contains one, the agent asks whether
@@ -224,33 +224,10 @@ In both cases you get a `WARNING: CLEARTEXT PASSWORD`, also noted in
 
 ### Adding it to Naemon
 
-A normal service and command definition. Host name and service description
-select the service folder:
-
-```
-define service {
-    host_name               webserver01
-    service_description     LoginCheck
-    check_command           check_cep_login!ghcr.io/lausser/check_cep:latest!dev
-    _PRACTICE_PASSWORD      SuperSecretPassword!
-    ...
-}
-
-define command {
-    command_name    check_cep_login
-    command_line    $USER1$/check_cep \
-                    --host-name '$HOSTNAME$' \
-                    --service-description '$SERVICEDESC$' \
-                    --image '$ARG1$' \
-                    --probe-location '$ARG2$' \
-                    --environ 'PRACTICE_PASSWORD=$_SERVICEPRACTICE_PASSWORD$'
-}
-```
-
-This form is easy to read but shows the value in the process list. See
-[Secrets and `--environ`](REFERENCE.md#secrets-and---environ) for the
-alternatives, and [OMD Integration](INSTALL.md#omd-integration) for more about
-the definitions.
+Host name and service description select the service folder, so an authored
+check needs nothing but a normal service definition:
+[Add your own check](monitoring.md#add-your-own-check). If the test reads a
+password, see [A password](monitoring.md#a-password).
 
 ### Services with layers or archives
 
@@ -269,7 +246,7 @@ session sees neither. Then:
 
 Add `--headed` to the authoring command (or `--vnc` where that fails, e.g.
 Wayland with SELinux). See
-[Headed Mode](DEBUGGING.md#headed-mode--watch-tests-live-on-your-desktop) for
+[Headed Mode](debugging.md#headed-mode--watch-tests-live-on-your-desktop) for
 what your desktop needs. Two browsers appear in turn:
 
 - the AI's **exploration** browser, while it looks for stable ways to find the
@@ -314,7 +291,7 @@ finds what looks like a cleartext password.
 | `WARNING: authoring left unexpected file in workspace` | The session left something that is not part of a test. Nothing is deleted; remove it if the check does not need it |
 | A warning that `KNOWLEDGE.md` changed during the session | [Merge the two files by hand](#site-knowledge) |
 | cannot create or write the test folder | The folder is not writable for the user who runs `check_cep`. On OMD, run `--authoring` as the site user |
-| `crun: make '…/overlay/…/merged' private: Permission denied` | See [this fix](INSTALL.md#permission-denied-making-overlay-merged-private) |
+| `crun: make '…/overlay/…/merged' private: Permission denied` | See [this fix](troubleshooting.md#permission-denied-making-overlay-merged-private) |
 | Long silence, no output | The free model has a daily limit and may stall instead of failing. Retry later, or use [another model](#other-ai-models) |
 | The agent will not call the test done | It found a real difference between your description and the website. Change the intent file, not the test |
 
@@ -341,7 +318,7 @@ etc/check_cep/tests/<host>/
     └── .env                  optional
 ```
 
-[Where check_cep reads and writes](WRITING-TESTS.md#where-check_cep-reads-and-writes)
+[Where tests and results live](monitoring.md#where-tests-and-results-live)
 compares the paths of a scheduled check and an authoring session.
 
 ### What the session sees
@@ -450,4 +427,4 @@ no longer needed.
 The workflow runs against a self-contained sample application with hand-written
 pairs of intent and ideal test in `tests/authoring-eval/`. The evaluation with a
 real AI model only runs with `CEP_AI_EVAL=1`. See
-[tests/authoring-eval/README.md](tests/authoring-eval/README.md).
+[tests/authoring-eval/README.md](../tests/authoring-eval/README.md).

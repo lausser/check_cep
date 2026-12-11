@@ -28,7 +28,7 @@ help:
 	@echo "  teaser                            Generate docs/teaser.gif from a disposable demo monitoring site"
 	@echo "  package-lock                      Regenerate src/container/package-lock.json from package.json"
 	@echo ""
-	@echo "Release $(CEP_VERSION), Playwright $(PLAYWRIGHT_VERSION) (src/container/versions.env; upgrade procedure in RELEASING.md)"
+	@echo "Release $(CEP_VERSION), Playwright $(PLAYWRIGHT_VERSION) (src/container/versions.env; upgrade procedure in docs/releasing.md)"
 	@echo "Override opencode CLI version: make image-ai OPENCODE_VERSION=2.4.1"
 
 check-versions:

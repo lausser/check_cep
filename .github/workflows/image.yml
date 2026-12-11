@@ -5,7 +5,7 @@
 #   push of a release tag X.Y.Z[-rc.N] → test + gate + publish to ghcr.io and a GitHub Release
 #
 # Release tags are created locally by scripts/release.py and pushed by the
-# maintainer (RELEASING.md). Third-party actions are pinned by commit SHA.
+# maintainer (docs/releasing.md). Third-party actions are pinned by commit SHA.
 name: image
 
 on:

@@ -11,7 +11,7 @@ Playwright reports on an OMD site. It does three things:
 - **Access control.** It delivers report files only to users whose Naemon
   contact may see the service in Thruk.
 
-![History page](docs/report-viewer-history.png)
+![History page](report-viewer-history.png)
 
 The page uses the logged-in user's Thruk theme. The result colours are
 Thruk's state colours.
@@ -212,7 +212,7 @@ Remove such folders by hand if needed.
 | "not available" for a service the user sees | Is the service name in the link the current one? Renamed services keep their old folders (admins only). |
 | 503 "Authorization could not be checked" | Core or LMD is not running: `omd status`. Details are in `var/log/thruk.log`. |
 | 503 "report store temporarily unavailable" | The report root cannot be read by the site user (permissions, missing mount). |
-| The trace viewer or Playwright report shows a blank page | The file is not owned by the site user or a UID in its `/etc/subuid` range, so it is served sandboxed. Rootless Podman must work properly: the site user needs sub-UID and sub-GID ranges in `/etc/subuid` and `/etc/subgid` (see README, "Rootless Podman Setup"). |
+| The trace viewer or Playwright report shows a blank page | The file is not owned by the site user or a UID in its `/etc/subuid` range, so it is served sandboxed. Rootless Podman must work properly: the site user needs sub-UID and sub-GID ranges in `/etc/subuid` and `/etc/subgid` (see [Rootless Podman setup](install.md#1-rootless-podman-setup-for-the-site-user)). |
 | A name with `?` cannot be opened | Apache 2.4.60 and newer reject `%3F` in a rewritten path. The site's Thruk cookie-auth rule lacks `UnsafeAllow3F`. Naemon's default `illegal_object_name_chars` excludes `?`, so only runs started by hand are affected. |
 | A name with `/` is not listed | `/` creates nested folders through `--result-dir` and cannot be part of a viewer URL. |
 | The history is slow | Many thousands of runs. Use `--report-retention`. On the reference site 1,500 runs load in about 0.3 s. |

@@ -1,10 +1,11 @@
-# Debugging a Check
+# Debugging a Test
 
-When a check fails and the HTML report doesn't tell the whole story: get more
-log output, open a shell in the container, or watch the browser on your desktop.
+For test writers at a desktop: get more log output, open a shell in the
+container, or watch the browser. A service is red on a monitoring server and you
+only have SSH? Start with [Troubleshooting](troubleshooting.md).
 
 The examples use a test in `/tmp/my-check`; replace it with yours.
-What happens behind `--headed`: [Technical Details](TECHNICAL-DETAILS.md#how-headed-mode-works).
+What happens behind `--headed`: [Technical Details](how-it-works.md#how-headed-mode-works).
 
 ## Add `--debug` for Verbose Logging
 
@@ -147,6 +148,17 @@ new tests: it opens a browser and a code panel side by side. As you click
 through the website, it records your actions as Playwright test code that you
 can copy into a `.test.ts` file.
 
+### Slow it down
+
+Set `CEP_SLOW_MO` (milliseconds between actions) to slow a headed run down:
+
+```bash
+CEP_SLOW_MO=400 python3 src/check_cep … --headed --timeout 300
+```
+
+On Wayland, tests that match images also need `--vnc`; see
+[Debugging](#vnc-fallback-for-wayland--vision-tests---vnc).
+
 ### VNC Fallback for Wayland + Vision Tests (`--vnc`)
 
 On most desktops `--headed` is all you need: the browser window opens natively on
@@ -212,7 +224,7 @@ If the environment doesn't support headed mode, `check_cep` exits UNKNOWN:
 | `--headed requires WAYLAND_DISPLAY or DISPLAY to be set` | Run from a desktop terminal, not an SSH session |
 | `--headed: X11 socket /tmp/.X11-unix/X0 not found` | Your X server isn't running; log in to a graphical desktop |
 | `--headed requires xhost to be installed (X11 mode)` | Install `xorg-x11-server-utils` (Fedora) or `x11-xserver-utils` (Debian) |
-| `crun: make '…/overlay/…/merged' private: Permission denied` | See [Installing](INSTALL.md#permission-denied-making-overlay-merged-private) |
+| `crun: make '…/overlay/…/merged' private: Permission denied` | See [Troubleshooting](troubleshooting.md#permission-denied-making-overlay-merged-private) |
 
 ### When to Use Headed Mode (and When Not To)
 
@@ -228,7 +240,41 @@ If the environment doesn't support headed mode, `check_cep` exits UNKNOWN:
 - CI pipelines (no display)
 - Automated test runs (adds overhead and requires a desktop session)
 
-> **Next step — writing your own tests**: For advanced test authoring
-> including the `check-cep-vision` API, persistent template images,
-> regions, click offsets, and choosing between DOM and vision selectors,
-> see [WRITING-TESTS.md](WRITING-TESTS.md).
+## Recording Tests with Codegen
+
+The fastest way to start a new test is to record your interactions.
+Playwright's **codegen** tool watches what you do in the browser and
+generates the corresponding test code in real time.
+
+Inside a `--headed --shell` container session, run:
+
+```bash
+cep_codegen https://example.com
+```
+
+Or equivalently:
+
+```bash
+npx playwright codegen https://example.com
+```
+
+Two windows appear on your desktop:
+
+1. **The browser** — navigate and interact with the target site as a
+   normal user would.
+2. **The Playwright Inspector** — shows the generated code as you click,
+   type, and navigate.  Use the toolbar to:
+   - **Record** — start/stop recording interactions
+   - **Pick locator** — hover over elements to see Playwright's
+     suggested selector
+   - **Assert visibility / text / value** — add assertions without
+     writing code
+
+When you're done, copy the generated code from the Inspector into your
+`*.test.ts` file.  The output is standard Playwright — wrap it in a
+`test()` block, adjust selectors if needed, and you have a working test.
+
+**Tip**: Codegen is especially useful for navigating complex forms,
+cookie consent dialogs, and multi-step wizards where figuring out the
+right selectors by hand would be tedious.  Record the flow first, then
+refine the selectors and add assertions.

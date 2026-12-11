@@ -1,4 +1,4 @@
-# Technical Details
+# How It Works Inside
 
 For the curious: what happens inside. You need none of this to use check_cep.
 
@@ -7,11 +7,12 @@ For the curious: what happens inside. You need none of this to use check_cep.
 - [File ownership of results](#file-ownership-in-local-mode)
 - [How headed mode works](#how-headed-mode-works)
 - [Rootless Podman internals](#rootless-podman-internals)
+- [Lightpanda browser](#lightpanda-browser-experimental)
 
 ## Building the Image Yourself
 
 The usual way is `podman pull` of the published image (see
-[INSTALL.md](INSTALL.md#get-the-container-image)). To build it from a clone of
+[Installing](install.md#3-get-the-container-image)). To build it from a clone of
 this repository instead:
 
 ```bash
@@ -261,4 +262,96 @@ lives, or **who** may traverse there:
 - or `chmod o+x` on the chain if policy allows execute-for-other.
 
 The operator-facing steps live under
-[Permission denied making overlay merged private](INSTALL.md#permission-denied-making-overlay-merged-private).
+[Permission denied making overlay merged private](troubleshooting.md#permission-denied-making-overlay-merged-private).
+
+## Lightpanda Browser (Experimental)
+
+> **Work in progress — no guarantees.**  Lightpanda is an alternative
+> headless browser engine that promises 9x less memory and 11x faster
+> execution than Chromium for DOM-only workloads.  CDP compatibility is
+> still incomplete, so it only works for really simple web pages today.
+> If it doesn't work for your test, use Chromium (the default).
+>
+> The container ships Lightpanda **1.0.5** (native binary, pinned in
+> `src/container/Dockerfile`). The capability notes below were verified on
+> 0.3.4; on 1.0.2 and again on 1.0.5 the integration lane (navigation/DOM
+> queries, failure, timeout and syntax verdicts) passes unchanged.
+> `tc_pass` is still an expected failure on 1.0.5.
+
+### What Works
+
+Single navigation + read-only DOM queries, and the failure/timeout verdict
+paths (a failing assertion or a timeout produces the same Nagios verdict as
+Chromium):
+
+```typescript
+test('simple page check', async ({ page }) => {
+  await page.goto('https://example.com');
+  await expect(page.locator('h1')).toContainText('Example Domain');
+  await expect(page.locator('p').first()).toContainText('documentation examples');
+});
+```
+
+Integration coverage (see `FIXTURES_LIGHTPANDA` in
+`tests/integration/test_modes.py`): a passing read-only check (`tc_lp_pass`),
+a syntax-error check (`tc_syntax`), a failing-assertion check (`tc_fail`), and
+a timeout check (`tc_timeout` → `CRITICAL - ... timed out` within its limit).
+
+### What Now Works on 0.3.4 (that didn't before)
+
+- **Text input fills.** `page.locator('#text').fill('hello')` writes the DOM
+  value on 0.3.4 (confirmed via `page.evaluate`) — the old 0.2.6 "`fill()`
+  crashes" note is obsolete for text/password fields.
+- **Clicks work on simple/static pages.** A plain `locator.click()` that
+  navigates works on a lightweight page — e.g. clicking the link on
+  `example.com` navigates. This matches the official `lightpanda-io/demo`, whose
+  Playwright example clicks `getByText('Campfire Commerce')` on its own static
+  demo site.
+
+### What Does NOT Work Reliably
+
+Verified against **0.3.4** (spec 018), cross-checked against the Lightpanda
+changelog and demo:
+
+- **`locator.click()` HANGS on complex / JS-heavy pages.** On a real app page
+  (e.g. `practice.expandtesting.com`) the element is *found* (count = 1) but
+  Playwright's click actionability handshake never completes and the action
+  times out. Simple pages click fine; heavy framework pages do not — this is why
+  `tc_pass` and `tc_register_pass` stay Chromium-only. If your interactive check
+  targets a heavy web app, keep it on Chromium.
+- `page.locator(sel).fill(text)` on `<input type=number>` / `<input type=date>`
+  — throws `InvalidStateError` (text-selection semantics). Plain text/password
+  inputs are fine; these specific field types are not.
+- `getByText(...)` / `expect(locator).toHaveValue(...)` — matcher results are
+  unreliable on some pages (e.g. `getByText('More information')` matched 0 on
+  `example.com` even though the link exists). Prefer CSS/id locators and assert
+  against the page's own visible output.
+- `page.goto()` a second time (multi-page flow)
+- Vision matching (no rendering engine — permanent Chromium-only boundary)
+- Headed mode (headless only)
+
+A check the engine cannot handle still returns a verdict **within its time
+limit** (a clear `CRITICAL`, no indefinite hang), so it never wedges monitoring.
+
+> **Bottom line:** Lightpanda 0.3.4 genuinely improved — text fill and
+> simple-page clicks work — but interactive checks against heavy web apps still
+> hang on click actionability. Use Lightpanda for lightweight/static targets and
+> read-mostly checks; keep heavy-app interaction on Chromium.
+
+### Running with Lightpanda
+
+```bash
+python3 src/check_cep ... --browser lightpanda
+```
+
+No changes to your test files are needed — a monkey-patch redirects
+Playwright's `chromium.launch()` to Lightpanda's CDP endpoint
+transparently.
+
+### Why This Matters
+
+Should Lightpanda's CDP support mature, it could dramatically reduce
+the resource footprint of check_cep monitoring.  A Chromium container
+needs ~500 MB RAM; Lightpanda targets ~50 MB for the same DOM workload.
+For monitoring setups running dozens of browser checks, this would be
+a significant improvement.

@@ -1,6 +1,7 @@
 # Reference
 
-Options, output and behaviour of the `check_cep` plugin.
+Options, output and behaviour of the `check_cep` plugin. For ready-made
+Naemon definitions see [Monitoring configuration](monitoring.md).
 
 - [Command line options](#command-line-options)
 - [Exit codes](#exit-codes)
@@ -19,7 +20,7 @@ Options, output and behaviour of the `check_cep` plugin.
 | `--host-name` | Naemon `$HOSTNAME$` macro |
 | `--service-description` | Naemon `$SERVICEDESC$` macro |
 | `--image` | Container image name with tag |
-| `--probe-location` | Geographic location identifier |
+| `--probe-location` | A free label for the place the check runs from, e.g. `datacenter-eu` |
 
 ### Common Options
 
@@ -38,9 +39,26 @@ Options, output and behaviour of the `check_cep` plugin.
 | `--debug` | off | Verbose logging |
 | `--shell` | off | Interactive bash shell |
 | `--headed` | off | Headed browser on your desktop (Wayland/X11 auto-detected, debug only) |
+| `--browser` | `chromium` | `chromium` or `lightpanda` ([experimental](how-it-works.md#lightpanda-browser-experimental)) |
+| `--report-url` | — | URL template for the Report link in the output, see [Report viewer](report-viewer.md#plugin-options) |
+| `--history-url` | — | URL template for a History link after it |
+| `--href-target` | `_blank` | HTML target of these links |
+| `--authoring` | off | AI-assisted test authoring session, see [AI authoring](ai-authoring.md) |
+| `--opencode-config FILE` | — | Extra AI providers and models for `--authoring` |
+| `--version` | — | Print the plugin version |
 | `--warningx LABEL=RANGE` | — | WARNING if a perfdata value breaches RANGE (Nagios range syntax). Repeatable; a LABEL with `*` is a regular expression; an exact LABEL beats a regex, else the longest regex wins. See [Thresholds](#thresholds) |
 | `--criticalx LABEL=RANGE` | — | Same, CRITICAL |
-| `--vnc` | off | VNC fallback for headed mode — use with `--headed` on Wayland when vision tests must match headless references (see [VNC Fallback](DEBUGGING.md#vnc-fallback-for-wayland--vision-tests---vnc)) |
+| `--vnc` | off | VNC fallback for headed mode — use with `--headed` on Wayland when vision tests must match headless references (see [VNC Fallback](debugging.md#vnc-fallback-for-wayland--vision-tests---vnc)) |
+
+### Remote sources, results and logs
+
+| Argument | Description |
+|----------|-------------|
+| `--s3-endpoint`, `--aws-access-key-id`, `--aws-secret-access-key` | S3 access for `--test-source s3` / `--result-dest s3` |
+| `--s3-report-bucket`, `--s3-report-path`, `--s3-report-url` | Where reports go in S3, and the URL they are reachable at |
+| `--testscripts-cache` | Host-side cache directory for test scripts from S3 |
+| `--loki-endpoint`, `--loki-user`, `--loki-password`, `--loki-proxy` | Log shipping with `--logging loki` |
+| `--registry-username`, `--registry-password` | Login to pull the image from a private registry |
 
 ## Exit Codes
 
@@ -73,7 +91,7 @@ test prints) carries min `0` and max `100` in the perfdata, e.g.
 
 Using Playwright's `test.step()` to group actions in your test produces
 additional per-step duration metrics automatically.  See
-[WRITING-TESTS.md](WRITING-TESTS.md#structuring-tests-with-teststep)
+[Writing tests](writing-tests.md#structuring-tests-with-teststep)
 for details.
 
 ### Thresholds
@@ -194,18 +212,7 @@ exist`), a corrupt or unsafe archive, a symbolic link pointing outside the
 tree, a file in one layer where another has a directory (`type conflict at
 functions`), or a merged tree without tests.
 
-Example Naemon command with a shared layer and one per service:
-
-```cfg
-define command {
-  command_name  check_cep_layered
-  command_line  $USER1$/check_cep --host-name '$HOSTNAME$' --service-description '$SERVICEDESC$' \
-                --image ghcr.io/lausser/check_cep:latest --probe-location $_HOSTPROBE$ \
-                --test-artifact $USER5$/check_cep/layers/enterprise \
-                --test-artifact $USER5$/check_cep/tests/%h/%s \
-                --environ APP_PASSWORD
-}
-```
+A Naemon service with a shared layer: [Shared test code](monitoring.md#shared-test-code).
 
 ## Result Files
 
@@ -221,7 +228,7 @@ After a run, the result directory contains:
 ```
 
 All files are owned by the user who called `check_cep` — not by a container
-internal uid. See [File ownership](TECHNICAL-DETAILS.md#file-ownership-in-local-mode) for
+internal uid. See [File ownership](how-it-works.md#file-ownership-in-local-mode) for
 details.
 
 ### View the HTML Report
@@ -310,9 +317,9 @@ test container in **every** mode — scheduled checks, `--shell`, `--headed`,
 The last occurrence of a name wins. Only named variables reach the container;
 nothing from the host environment is forwarded implicitly.
 
-**Recommendation**: put the secret into the environment of check_cep (e.g. a
-Naemon environment macro) and use the bare form — then the value never
-appears on any command line.
+**Recommendation**: put the secret into the environment of check_cep and use
+the bare form — then the value never appears on any command line. How to do
+that on a monitoring server: [A password](monitoring.md#a-password).
 
 ### Secret exposure model
 

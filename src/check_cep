@@ -955,7 +955,7 @@ def parse_retention(value: str) -> int:
 _ENVIRON_NAME_RE = re.compile(r'^[A-Za-z_][A-Za-z0-9_]*$')
 
 # Names check_cep sets itself — the single source for spec 023 FR-006
-# (REFERENCE.md lists them; tests/unit/test_docs_reserved_names.py keeps it in sync).
+# (docs/reference.md lists them; tests/unit/test_docs_reserved_names.py keeps it in sync).
 RESERVED_ENV_NAMES = frozenset({
     "TEST_SOURCE", "RESULT_DEST", "LOGGING", "PWTIMEOUT", "PROBE_LOCATION",
     "TESTIDENT", "TERM", "FORCE_COLOR", "CEP_STARTED", "DEBUG", "HEADED",
