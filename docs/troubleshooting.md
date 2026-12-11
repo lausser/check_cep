@@ -29,7 +29,7 @@ could not run.
 | `CRITICAL - test … failed` with an `expect(...)` error | the website did not do what the test expects | open the report; if the website changed on purpose, update the test |
 | `CRITICAL - … timed out` | the flow did not finish within `--timeout` | is the website slow? Else raise [the timeouts](monitoring.md#intervals-and-timeouts) |
 | `UNKNOWN - authoring in progress for <service> (PID N)` | an AI authoring session holds the service | end the session with `exit` |
-| `--environ NAME` with "bare form requires the host environment" | the variable is not set in the environment of the core | see [A password](monitoring.md#a-password) |
+| `--environ NAME` with "bare form requires the host environment" | the variable is not set when the plugin starts: the command line lacks the `NAME='…'` assignment in front of the plugin | see [A password](monitoring.md#a-password) |
 | `--environ NAME: reserved` | check_cep sets this variable itself | rename it, see [Reserved names](reference.md#reserved-names) |
 | `--test-artifact #N (<path>): does not exist` | wrong path in the service definition | fix the path |
 | `no *.test.ts/*.test.js found after merging N layer(s)` | the test folder is empty, or the file names do not end in `.test.ts` | check `etc/check_cep/tests/<host>/<service>/` |

@@ -319,7 +319,8 @@ nothing from the host environment is forwarded implicitly.
 
 **Recommendation**: put the secret into the environment of check_cep and use
 the bare form — then the value never appears on any command line. How to do
-that on a monitoring server: [A password](monitoring.md#a-password).
+that on a monitoring server, with the value kept in the Naemon vault:
+[A password](monitoring.md#a-password).
 
 ### Secret exposure model
 

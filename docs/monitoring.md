@@ -82,36 +82,96 @@ Each recipe is a service that uses the command above.
 
 ### A password
 
-The test reads it from `process.env.APP_PASSWORD`. Put the value into the
-environment of the site, in `$OMD_ROOT/etc/environment` (shell syntax, but
-without `export`):
+The test reads it from `process.env.APP_PASSWORD`. Keep the value in the
+[Naemon vault](https://github.com/naemon/naemon-vimcrypt-vault-broker), an
+encrypted file whose entries you use as macros in your definitions.
 
-```bash
-APP_PASSWORD='the secret'
-```
+**Set up the vault** (once per site):
 
-Restart the site (`omd restart`) so that the core inherits it. The service only
-names the variable, so the value appears on no command line:
+1. Remove the `#` in front of the two settings in
+   `etc/naemon/naemon.d/vimvault.cfg`.
+2. Create the vault and a file for your check secrets. vim asks for a master
+   password; use the same one for both:
+
+   ```bash
+   mkdir -p etc/naemon/vault.d
+   vim -x -c 'set cm=blowfish2' etc/naemon/vault.cfg
+   vim -x -c 'set cm=blowfish2' etc/naemon/vault.d/check_cep.cfg
+   ```
+
+   `vault.cfg` contains the line that loads the directory:
+
+   ```
+   include_dir=vault.d
+   ```
+
+   `vault.d/check_cep.cfg` contains the secrets, **without quotes** (quotes
+   would become part of the password):
+
+   ```
+   $VAULT:APP_PASSWORD$=the secret
+   ```
+
+3. `omd restart`. Naemon asks for the master password when it starts. For
+   unattended starts, for example after a reboot, put it into
+   `$OMD_ROOT/etc/environment`:
+
+   ```bash
+   NAEMON_VIM_MASTER_PASSWORD='the master password'
+   ```
+
+   Whoever can read this file can then open the vault.
+
+`include_dir` needs version 1.6.0 of the vault module, which comes with OMD
+releases newer than 5.80. With an older one, put the `$VAULT:…$` lines directly
+into `vault.cfg`.
+
+**Use it** in the service:
 
 ```cfg
 define service {
     use                     generic-service
     host_name               webshop
     service_description     login
-    check_command           check_cep!datacenter-eu!--environ APP_PASSWORD
+    check_command           check_cep!datacenter-eu!--environ 'APP_PASSWORD=$VAULT:APP_PASSWORD$'
 }
 ```
 
-Simpler, but **the value is visible in the process list** to every local user:
+Keep the single quotes here. The password itself must not contain a `'`.
+
+**Hide it from the process list.** In the service above, local users can see
+the password in `ps` while the check runs. To avoid that, give such checks
+their own command, which hands the password over as an environment variable.
+It is the command from above with a new name, the assignment in front of the
+plugin, and `--environ APP_PASSWORD` without a value:
 
 ```cfg
-define service {
-    use                     generic-service
-    host_name               webshop
-    service_description     login
-    _APP_PASSWORD           the secret
-    check_command           check_cep!datacenter-eu!--environ 'APP_PASSWORD=$_SERVICEAPP_PASSWORD$'
+define command {
+    command_name    check_cep_login
+    command_line    APP_PASSWORD='$VAULT:APP_PASSWORD$' \
+                    $USER2$/check_cep \
+                    --host-name '$HOSTNAME$' \
+                    --service-description '$SERVICEDESC$' \
+                    --image ghcr.io/lausser/check_cep:0.30.0 \
+                    --probe-location '$ARG1$' \
+                    --result-dir '$USER4$/var/tmp/check_cep/%h/%s/%t' \
+                    --report-retention 168h \
+                    --report-url '/$USER3$/thruk/cgi-bin/check_cep.cgi?host=%h&service=%s&ts=%t' \
+                    --history-url '/$USER3$/thruk/cgi-bin/check_cep.cgi?host=%h&service=%s&show_history=1' \
+                    --timeout 50 \
+                    --environ APP_PASSWORD \
+                    $ARG2$
 }
+```
+
+The service then says `check_command check_cep_login!datacenter-eu`.
+
+**Without the vault**, define a macro with a high number in
+`etc/naemon/resource.cfg`, again without quotes, and use `$USER20$` wherever
+the examples say `$VAULT:APP_PASSWORD$`. The file is not encrypted.
+
+```
+$USER20$=the secret
 ```
 
 Where else a value can and cannot be seen:
