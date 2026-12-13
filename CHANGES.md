@@ -9,7 +9,7 @@ From 0.23.0 on, each release has a versioned heading
 
 ---
 
-## 0.32.0 — Unreleased — Spec 032 — Vision Engine Upgrade
+## 0.32.0 — 2026-12-13 — Spec 032 — Vision Engine Upgrade
 
 No change for checks or test authors: the vision helper keeps its engine,
 OpenCV 4.3 as WebAssembly (`opencv-wasm` 4.3.0-10). This release adds the
