@@ -1,0 +1,60 @@
+<!doctype html>
+<!--
+  Vision benchmark scenario (spec 032): a crowded grid of repeated small tiles.
+  One tile is unique (#tile-target), two are identical twins (#twin-a/#twin-b),
+  the rest repeat a few similar shapes and colours. Project-own, no external
+  resources. Variants: html.dark, CSS zoom.
+-->
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Grid</title>
+<style>
+  :root { --bg: #eef1f4; --tile: #ffffff; --line: #cfd6de; --text: #26313d; }
+  html.dark { --bg: #12161b; --tile: #1d232a; --line: #333d47; --text: #dfe5eb; }
+  * { box-sizing: border-box; }
+  body { margin: 0; font: 13px/1.3 Arial, Helvetica, sans-serif; background: var(--bg); color: var(--text); }
+  h1 { margin: 0; height: 104px; padding: 36px 150px 0; font-size: 20px; }
+  .grid { display: grid; grid-template-columns: repeat(10, 92px); gap: 8px; padding: 0 150px; }
+  .tile { height: 92px; background: var(--tile); border: 1px solid var(--line); border-radius: 6px; display: flex;
+          flex-direction: column; align-items: center; justify-content: center; gap: 6px; }
+  .shape { width: 34px; height: 34px; }
+  .s-star { clip-path: polygon(50% 0, 61% 35%, 98% 35%, 68% 57%, 79% 91%, 50% 70%, 21% 91%, 32% 57%, 2% 35%, 39% 35%); }
+  .s-hex { clip-path: polygon(25% 5%, 75% 5%, 100% 50%, 75% 95%, 25% 95%, 0 50%); }
+  .s-tri { clip-path: polygon(50% 4%, 96% 92%, 4% 92%); }
+  .s-circle { border-radius: 50%; }
+  .c-green { background: #2b9348; } .c-teal { background: #0f9d9a; } .c-blue { background: #1d6fb8; }
+  .c-amber { background: #e09f3e; } .c-plum { background: #7b2cbf; }
+</style>
+</head>
+<body>
+<h1>Inventory: 50 items</h1>
+<div class="grid" id="grid"></div>
+<script>
+  // Deterministic layout: shapes and colours cycle with co-prime periods, so the
+  // grid is crowded with repeats; three tiles are set by hand afterwards.
+  const shapes = ['s-star', 's-hex', 's-tri', 's-circle'];
+  const colours = ['c-green', 'c-blue', 'c-amber', 'c-plum', 'c-teal'];
+  const grid = document.getElementById('grid');
+  for (let i = 0; i < 50; i += 1) {
+    const tile = document.createElement('div');
+    tile.className = 'tile';
+    tile.id = `tile-${i}`;
+    let shape = shapes[i % 4];
+    let colour = colours[(i * 3) % 5];
+    // no other teal star anywhere: the target stays unique
+    if (shape === 's-star' && colour === 'c-teal') colour = 'c-green';
+    tile.innerHTML = `<div class="shape ${shape} ${colour}"></div><div>SKU ${1000 + i}</div>`;
+    grid.appendChild(tile);
+  }
+  const set = (index, id, shape, colour, label) => {
+    const tile = document.getElementById(`tile-${index}`);
+    tile.id = id;
+    tile.innerHTML = `<div class="shape ${shape} ${colour}"></div><div>${label}</div>`;
+  };
+  set(23, 'tile-target', 's-star', 'c-teal', 'SKU 1023');
+  set(12, 'twin-a', 's-hex', 'c-plum', 'SKU 7777');
+  set(37, 'twin-b', 's-hex', 'c-plum', 'SKU 7777');
+</script>
+</body>
+</html>

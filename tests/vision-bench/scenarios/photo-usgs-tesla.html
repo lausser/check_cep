@@ -1,0 +1,29 @@
+<!doctype html>
+<!--
+  Vision benchmark photo scenario (spec 032, research.md R8): p05-usgs-tesla-quadrangle.jpg.
+  Committed photo, no external resources (corpus/photos/SOURCES.md). Viewport
+  1600x1000. Variants set by the corpus generator: html.s90 / html.s110 (90 % /
+  110 % display size), html.twin (two identical copies side by side).
+-->
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>usgs-tesla</title>
+<style>
+  html, body { margin: 0; height: 100%; overflow: hidden; background: #202124; }
+  img { position: absolute; top: 0; left: 0; width: 1600px; display: block; }
+  #b, #c { display: none; }
+  html.s90 #a { width: 1440px; }
+  html.s110 #a { width: 1760px; }
+  html.twin #a { width: 790px; }
+  html.twin #b { display: block; width: 790px; left: 810px; }
+  html.rescan #a { display: none; }
+  html.rescan #c { display: block; width: var(--rescan-width, 1600px); left: var(--rescan-left, 0px); top: var(--rescan-top, 0px); }
+</style>
+</head>
+<body>
+<img id="a" src="../corpus/photos/p05-usgs-tesla-quadrangle.jpg" alt="">
+<img id="b" src="../corpus/photos/p05-usgs-tesla-quadrangle.jpg" alt="">
+
+</body>
+</html>

@@ -1,0 +1,63 @@
+<!doctype html>
+<!--
+  Vision benchmark scenario (spec 032, held-out): a dashboard with two green
+  buttons of similar colour, status badges of similar shape, repeated
+  "Details" links, a composite checkbox row and a refresh button. Project-own,
+  no external resources. Variants: html.dark, html.aa, html.covered, CSS zoom.
+-->
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Dashboard</title>
+<style>
+  :root { --bg: #f7f7f2; --card: #ffffff; --text: #22252a; --line: #dcdcd2; }
+  html.dark { --bg: #17181b; --card: #222428; --text: #ececec; --line: #3a3c42; }
+  html.aa body { -webkit-text-stroke: 0.4px currentColor; }
+  * { box-sizing: border-box; }
+  body { margin: 0; font: 15px/1.4 Verdana, Arial, sans-serif; background: var(--bg); color: var(--text); }
+  nav { height: 100px; background: #3d405b; color: #fff; padding: 34px 40px; font-size: 22px; }
+  .wrap { display: grid; grid-template-columns: 470px 470px; gap: 24px; padding: 36px 150px; }
+  .card { background: var(--card); border: 1px solid var(--line); border-radius: 10px; padding: 18px 20px; }
+  .card h2 { margin: 0 0 12px; font-size: 16px; }
+  .btn { display: inline-block; padding: 9px 20px; margin-right: 14px; border-radius: 18px; color: #fff; font-weight: bold; }
+  #btn-approve { background: #2a9d8f; }
+  #btn-accept { background: #2b9348; }
+  #btn-refresh { background: #6d597a; position: relative; }
+  #btn-refresh-cover { display: none; position: absolute; right: 0; top: 0; width: 40px; height: 100%; background: #adb5bd; border-radius: 0 18px 18px 0; }
+  html.covered #btn-refresh-cover { display: block; }
+  .badge { display: inline-block; width: 40px; height: 40px; margin-right: 22px; vertical-align: middle; }
+  #bd-ok { background: #43aa8b; border-radius: 50%; }
+  #bd-warn { background: #43aa8b; border-radius: 50%; box-shadow: inset 0 0 0 6px #f9c74f; }
+  #bd-crit { background: #43aa8b; clip-path: polygon(50% 0, 100% 50%, 50% 100%, 0 50%); }
+  .list div { display: flex; justify-content: space-between; padding: 7px 0; border-bottom: 1px solid var(--line); }
+  .details { color: #1d6fb8; font-weight: bold; text-decoration: underline; }
+  html.dark .details { color: #74b3e8; }
+  .check-row { display: inline-flex; align-items: center; gap: 9px; }
+  .check-row .box { width: 17px; height: 17px; border: 2px solid currentColor; border-radius: 50%; }
+</style>
+</head>
+<body>
+<nav>Service overview</nav>
+<div class="wrap">
+  <div class="card">
+    <h2>Pending change</h2>
+    <span class="btn" id="btn-approve">Approve</span><span class="btn" id="btn-accept">Approve</span>
+  </div>
+  <div class="card">
+    <h2>Status</h2>
+    <span class="badge" id="bd-ok"></span><span class="badge" id="bd-warn"></span><span class="badge" id="bd-crit"></span>
+  </div>
+  <div class="card list">
+    <h2>Incidents</h2>
+    <div id="inc-1"><span>Disk full on db-01</span><span class="details">Details</span></div>
+    <div id="inc-2"><span>Backup delayed</span><span class="details">Details</span></div>
+    <div id="inc-3"><span>Certificate expiry</span><span class="details">Details</span></div>
+  </div>
+  <div class="card">
+    <h2>Settings</h2>
+    <span class="check-row" id="opt-mute"><span class="box" id="opt-mute-box"></span><span>Mute alerts</span></span>
+    <p><span class="btn" id="btn-refresh"><span id="btn-refresh-cover"></span>Refresh data</span></p>
+  </div>
+</div>
+</body>
+</html>

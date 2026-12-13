@@ -1,0 +1,56 @@
+{
+  "schema": "cep-vision-gate/1",
+  "version": 1,
+  "frozenAt": "2026-12-12T22:33:40.720Z",
+  "frozenBy": "maintainer",
+  "corpus": {
+    "version": "1.0.0",
+    "manifestSha256": "a0934bfb9501009897f2760482953e69ebdb6fa2dadcdfaceb16a54d804a2cb4"
+  },
+  "tolerances": {
+    "clickPointPx": 3,
+    "scale": 0.015
+  },
+  "limits": {
+    "refresh": 0.1,
+    "replacement": 0.25
+  },
+  "replacementMinNewlySolvedShare": 0.25,
+  "protocol": {
+    "rounds": 20,
+    "warmupPerCase": 3,
+    "measuredPerCasePerRound": 1,
+    "coldProbeCase": "ui-toolbar-01",
+    "seed": 32,
+    "percentile": "nearest-rank",
+    "variability": {
+      "maxMadRatio": 0.05,
+      "minMadMs": 0.5,
+      "minCaseShare": 0.95,
+      "coldMaxMadRatio": 0.1
+    },
+    "repeatability": {
+      "maxRatioDelta": 0.1
+    },
+    "caseTimeLimitMs": 5000
+  },
+  "heldOutMinPerLane": 4,
+  "baselineReport": "reports/baseline/20261212T202611Z/report.json",
+  "hardLane": [
+    "ui-dashboard-09",
+    "ui-dashboard-11",
+    "ui-dashboard-17",
+    "ui-grid-01",
+    "ui-grid-04",
+    "ui-grid-05",
+    "ui-grid-07",
+    "ui-grid-08",
+    "ui-toolbar-09",
+    "ui-toolbar-10",
+    "ui-toolbar-11",
+    "ui-toolbar-12",
+    "ui-toolbar-13",
+    "ui-toolbar-15",
+    "ui-toolbar-22"
+  ]
+}

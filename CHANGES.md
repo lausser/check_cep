@@ -9,6 +9,41 @@ From 0.23.0 on, each release has a versioned heading
 
 ---
 
+## 0.32.0 — Unreleased — Spec 032 — Vision Engine Upgrade
+
+No change for checks or test authors: the vision helper keeps its engine,
+OpenCV 4.3 as WebAssembly (`opencv-wasm` 4.3.0-10). This release adds the
+benchmark that decided it, and keeps it as a regression guard.
+
+### Decision: retain the current engine
+
+Four newer OpenCV builds for Node.js (`@techstark/opencv-js` 4.12 and 5.0,
+`@opencvjs/node` 4.13 and 5.0) were measured against the current engine on a
+frozen gate. All four made exactly the same decisions on every case, with no
+wrong click, and their warm matches were up to 8 % faster. All four failed
+the resource rule: the first match of a check run took about twice as long
+(the WebAssembly runtime starts asynchronously), and the 5.0 builds used
+about 15 % more memory, against a limit of 10 %. Record:
+`tests/vision-bench/gate/decision.md`; summary in docs/vision.md, "Matching
+Engine".
+
+### New: vision benchmark (`tests/vision-bench/`)
+
+- Corpus of 117 cases in four lanes (found, absent, ambiguous, invalid) from
+  project pages and ten public-domain photos and maps, a third held out;
+  generated offline in the container (`make vision-corpus`,
+  `make vision-corpus-check`).
+- `make bench-image ENGINE=<id>`, `make vision-smoke ENGINE=<id>`,
+  `make vision-bench ENGINE=<id> [BASELINE=baseline]`: every round is a real
+  `check_cep` run calling `vision.locateByImage()`; reports with outcomes,
+  match time, first-call time, memory and image size.
+- `make vision-gate-freeze` and `make vision-gate`: frozen gate rules
+  G0–G9 and the decision record.
+- The vision helper now calls its engine through an internal adapter
+  (`check-cep-vision/engine/`); the public API (`index.d.ts`) is unchanged.
+
+---
+
 ## 0.31.0 — 2026-12-11 — Spec 031 — Plugin Output Bugfixes and Perfdata Cleanup
 
 Update plugin **and** image together: the new `--timeout` handling needs both

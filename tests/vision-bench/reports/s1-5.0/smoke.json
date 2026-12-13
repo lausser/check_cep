@@ -1,0 +1,16 @@
+{
+  "status": "pass",
+  "matchTemplate": true,
+  "init": "async",
+  "offline": true,
+  "licenseFiles": [
+    {
+      "package": "@techstark/opencv-js",
+      "files": [
+        "LICENSE"
+      ]
+    }
+  ],
+  "notes": "@techstark/opencv-js@5.0.0-release.1: ui-toolbar-01 peak (173,155) score 1.0000, expected (173,155)",
+  "checkedAt": "2026-12-12T16:08:29.345Z"
+}

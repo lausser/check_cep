@@ -258,3 +258,11 @@ Thumbs.db
 
 # Spec 028 — error switches of the demo portal are never committed
 demo-portal/portal/*.error
+
+# Spec 032 — vision benchmark: per-round raw output, debug images and the
+# per-run protocol copy are derived; photo screenshots are regenerated from
+# the committed photos and checked against the manifest hashes.
+tests/vision-bench/reports/**/rounds/
+tests/vision-bench/reports/**/debug/
+tests/vision-bench/corpus/gate-protocol.json
+tests/vision-bench/corpus/images/photo-*.png

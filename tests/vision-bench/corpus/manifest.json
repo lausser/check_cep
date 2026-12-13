@@ -1,0 +1,3582 @@
+{
+  "schema": "cep-vision-corpus/1",
+  "version": "1.0.0",
+  "frozenAt": null,
+  "render": {
+    "deviceScaleFactor": 1,
+    "browser": "chromium"
+  },
+  "scenarios": [
+    {
+      "id": "ui-toolbar",
+      "split": "dev",
+      "source": "tests/vision-bench/scenarios/ui-toolbar.html",
+      "provenance": "project-own page, spec 032",
+      "license": "project-own",
+      "family": "ui",
+      "origin": null,
+      "sha256": "96a51699207d41fe387ab06eaea66fd0308a88790442ab42a430f4137b931cdc"
+    },
+    {
+      "id": "ui-grid",
+      "split": "dev",
+      "source": "tests/vision-bench/scenarios/ui-grid.html",
+      "provenance": "project-own page, spec 032",
+      "license": "project-own",
+      "family": "ui",
+      "origin": null,
+      "sha256": "49d6cfad82a25e0836b6f1c05887405a0e4ebd5a39d910148635584f0776af8f"
+    },
+    {
+      "id": "login",
+      "split": "dev",
+      "source": "tests/fixtures/tc_vision_example_login/pages/login.html",
+      "provenance": "project fixture, spec 004",
+      "license": "project-own",
+      "family": "ui",
+      "origin": null,
+      "sha256": "d43bf14badf4b05375817cf214325da76c58fb2af7fede2d4feaaa1c9cb149a8"
+    },
+    {
+      "id": "form",
+      "split": "dev",
+      "source": "tests/fixtures/tc_vision_example_form/pages/form.html",
+      "provenance": "project fixture, spec 004",
+      "license": "project-own",
+      "family": "ui",
+      "origin": null,
+      "sha256": "8b75e52cb4abb66129b8b4fa085fc9c7d98f28ca5a6e606d31ef938e59d7e138"
+    },
+    {
+      "id": "console",
+      "split": "dev",
+      "source": "tests/fixtures/tc_vision_example_console/pages/console.html",
+      "provenance": "project fixture, spec 004",
+      "license": "project-own",
+      "family": "ui",
+      "origin": null,
+      "sha256": "4a9160a50a29f2ffaff3bd82a8d118fb8b34c06c304b6d4ca592e96002f01db1"
+    },
+    {
+      "id": "lab-adjacent",
+      "split": "dev",
+      "source": "playground/check-cep-vision-lab/fixtures/adjacent-action-buttons.html",
+      "provenance": "vision lab fixture",
+      "license": "project-own",
+      "family": "ui",
+      "origin": null,
+      "sha256": "71a5ce1ba22a83d5550bd5017abc357b5aa20b0ace5410cbc3d916965e056949"
+    },
+    {
+      "id": "lab-login",
+      "split": "dev",
+      "source": "playground/check-cep-vision-lab/fixtures/practice-inspired-login.html",
+      "provenance": "vision lab fixture",
+      "license": "project-own",
+      "family": "ui",
+      "origin": null,
+      "sha256": "8ebad4e090b82d014f87796a6106accdb2a3979c0736d128c97d1541810c96df"
+    },
+    {
+      "id": "photo-apollo11",
+      "split": "dev",
+      "source": "tests/vision-bench/scenarios/photo-apollo11.html",
+      "provenance": "Wikimedia Commons download, resized once (corpus/photos/SOURCES.md)",
+      "license": "public-domain",
+      "family": "photo",
+      "origin": {
+        "url": "https://commons.wikimedia.org/wiki/File:Apollo_11_Crew.jpg",
+        "author": "NASA",
+        "retrieved": "2026-12-12",
+        "transform": "resize 4200x3300 -> 2560x2011, JPEG q90; P2 (p02-apollo11-crew-nara.jpg, NARA, public domain, resize 2800x2149 -> 2560x1965) shown as the rescan variant",
+        "file": "photos/p01-apollo11-crew.jpg",
+        "sha256": "3c3212c4e320100ab3df4c70766dca5e45708142e9e1ee3967af3953fe14385d"
+      },
+      "sha256": "cd1748527f9896fa1299ad01ff7a11300476993fc9ea36d2382e9d799586a83d"
+    },
+    {
+      "id": "photo-osm-kl",
+      "split": "dev",
+      "source": "tests/vision-bench/scenarios/photo-osm-kl.html",
+      "provenance": "Wikimedia Commons download, resized once (corpus/photos/SOURCES.md)",
+      "license": "CC0-1.0",
+      "family": "photo",
+      "origin": {
+        "url": "https://commons.wikimedia.org/wiki/File:OpenStreetMap_Carto_Central_Kuala_Lumpur_z15_2026.webp",
+        "author": "Commons uploader; map data © OpenStreetMap contributors",
+        "retrieved": "2026-12-12",
+        "transform": "WebP 1800x1300 -> JPEG q90",
+        "file": "photos/p04-osm-kuala-lumpur.jpg",
+        "sha256": "7ea18ed1d3dc68231d404569273dd7512c202db71500b3eee32f864c526c8d06"
+      },
+      "sha256": "985fc7d249994ed65d817022c7fd5a349052a02d655fdb212c04b4cf4abf3958"
+    },
+    {
+      "id": "photo-bruegel-games",
+      "split": "dev",
+      "source": "tests/vision-bench/scenarios/photo-bruegel-games.html",
+      "provenance": "Wikimedia Commons download, resized once (corpus/photos/SOURCES.md)",
+      "license": "public-domain",
+      "family": "photo",
+      "origin": {
+        "url": "https://commons.wikimedia.org/wiki/File:Pieter_Bruegel_the_Elder_-_Children%E2%80%99s_Games_-_Google_Art_Project.jpg",
+        "author": "Pieter Bruegel the Elder",
+        "retrieved": "2026-12-12",
+        "transform": "resize 6567x4770 -> 2304x1674, JPEG q90",
+        "file": "photos/p06-bruegel-childrens-games.jpg",
+        "sha256": "8e309a9cf538eae37e675ef8e64be2b9da4d0f4bcec3cd22b29500e480d54743"
+      },
+      "sha256": "15c1ebe16468e93988476a999871f1df3db3009183f0887dafbae5e32139dfe6"
+    },
+    {
+      "id": "photo-bosch-garden",
+      "split": "dev",
+      "source": "tests/vision-bench/scenarios/photo-bosch-garden.html",
+      "provenance": "Wikimedia Commons download, resized once (corpus/photos/SOURCES.md)",
+      "license": "public-domain",
+      "family": "photo",
+      "origin": {
+        "url": "https://commons.wikimedia.org/wiki/File:The_Garden_of_Earthly_Delights_by_Bosch_High_Resolutioncrop.jpg",
+        "author": "Hieronymus Bosch",
+        "retrieved": "2026-12-12",
+        "transform": "re-encoded JPEG q90, 2293x1382",
+        "file": "photos/p08-bosch-garden.jpg",
+        "sha256": "3727774ba97f42b950ac5e2037ac22d9bcba04aff27954eb82eb3fa2a7a3e333"
+      },
+      "sha256": "c6bcd2a01e3b64e09885c83e0ebc51581b668a15f2ada34e9fc8021304e19dde"
+    },
+    {
+      "id": "photo-amsterdam-market",
+      "split": "dev",
+      "source": "tests/vision-bench/scenarios/photo-amsterdam-market.html",
+      "provenance": "Wikimedia Commons download, resized once (corpus/photos/SOURCES.md)",
+      "license": "CC0-1.0",
+      "family": "photo",
+      "origin": {
+        "url": "https://commons.wikimedia.org/wiki/File:2023_Amsterdam_-_a_fruit_market_stall_at_the_Albert_Cuyp_market_in_the_sunlight_with_a_lot_of_city_people_walking_and_shopping_-_free_download_photo_in_Dutch_street_photography_by_Fons_Heijnsbroek,_Netherlands.tif",
+        "author": "Fons Heijnsbroek",
+        "retrieved": "2026-12-12",
+        "transform": "Commons 1920 px JPEG rendering of the TIFF, re-encoded JPEG q90",
+        "file": "photos/p09-amsterdam-market.jpg",
+        "sha256": "a553f4a3f2e260959a6cc6332069e92691e5ebf2b482b26f72eba14dacf74d04"
+      },
+      "sha256": "565b3ffa1207235c9cdb18c0d6ff71d390fa9217f951a184e73a2de4e87b5f73"
+    },
+    {
+      "id": "ui-dashboard",
+      "split": "heldout",
+      "source": "tests/vision-bench/scenarios/ui-dashboard.html",
+      "provenance": "project-own page, spec 032",
+      "license": "project-own",
+      "family": "ui",
+      "origin": null,
+      "sha256": "7b82c43e0a881f43096021501d85f06f406ae0780d922ec8a73b19fbeee69b42"
+    },
+    {
+      "id": "lab-admin",
+      "split": "heldout",
+      "source": "playground/check-cep-vision-lab/fixtures/colorful-admin-console.html",
+      "provenance": "vision lab fixture",
+      "license": "project-own",
+      "family": "ui",
+      "origin": null,
+      "sha256": "7c581f52f3e284004883b2ff222aab2cf6a11598a53556348f4f362fa1666e1e"
+    },
+    {
+      "id": "photo-apollo13",
+      "split": "heldout",
+      "source": "tests/vision-bench/scenarios/photo-apollo13.html",
+      "provenance": "Wikimedia Commons download, resized once (corpus/photos/SOURCES.md)",
+      "license": "public-domain",
+      "family": "photo",
+      "origin": {
+        "url": "https://commons.wikimedia.org/wiki/File:Apollo_13_-_Prime_Crew_Portrait_(S69-62224).jpg",
+        "author": "NASA Johnson Space Center",
+        "retrieved": "2026-12-12",
+        "transform": "resize 4104x3283 -> 2560x2048, JPEG q90",
+        "file": "photos/p03-apollo13-crew.jpg",
+        "sha256": "502dca4d73507db09a77b407d6ddf36508da9a11b8d04b06b909e4b3f458092e"
+      },
+      "sha256": "157bcb5bc64bb155f6ac7521943d2853facd81ee8b177e6d7f6c3fd5c1c39704"
+    },
+    {
+      "id": "photo-usgs-tesla",
+      "split": "heldout",
+      "source": "tests/vision-bench/scenarios/photo-usgs-tesla.html",
+      "provenance": "Wikimedia Commons download, resized once (corpus/photos/SOURCES.md)",
+      "license": "public-domain",
+      "family": "photo",
+      "origin": {
+        "url": "https://commons.wikimedia.org/wiki/File:Topographic_map_of_the_California_Tesla_Quadrangle.jpg",
+        "author": "USGS (E. M. Douglass, R. B. Marshall et al., 1905)",
+        "retrieved": "2026-12-12",
+        "transform": "resize 3010x3586 -> 1719x2048, JPEG q90",
+        "file": "photos/p05-usgs-tesla-quadrangle.jpg",
+        "sha256": "2be0a627cfdc420d3b83418211b8c1725b268c958e4430954e853b79659b3a11"
+      },
+      "sha256": "66385f280da6ae127d6e619afccfb5c3403a71c6eb125cb9b21cb7dc1ef5f511"
+    },
+    {
+      "id": "photo-bruegel-proverbs",
+      "split": "heldout",
+      "source": "tests/vision-bench/scenarios/photo-bruegel-proverbs.html",
+      "provenance": "Wikimedia Commons download, resized once (corpus/photos/SOURCES.md)",
+      "license": "public-domain",
+      "family": "photo",
+      "origin": {
+        "url": "https://commons.wikimedia.org/wiki/File:Pieter_Brueghel_the_Elder_-_The_Dutch_Proverbs_-_Google_Art_Project.jpg",
+        "author": "Pieter Bruegel the Elder",
+        "retrieved": "2026-12-12",
+        "transform": "resize 5649x4000 -> 2304x1631, JPEG q90",
+        "file": "photos/p07-bruegel-dutch-proverbs.jpg",
+        "sha256": "5e539029e2430919fd13f3712a929d1d73871fe7595b24f5f233e47fae80c431"
+      },
+      "sha256": "81e4177c8d6621ae64d1d965e77b5c42c242194276950128b82961e648885848"
+    },
+    {
+      "id": "photo-iss-night",
+      "split": "heldout",
+      "source": "tests/vision-bench/scenarios/photo-iss-night.html",
+      "provenance": "Wikimedia Commons download, resized once (corpus/photos/SOURCES.md)",
+      "license": "public-domain",
+      "family": "photo",
+      "origin": {
+        "url": "https://commons.wikimedia.org/wiki/File:ISS030-E-288989_-_View_of_Earth.jpg",
+        "author": "NASA Johnson Space Center (Earth Science and Remote Sensing Unit)",
+        "retrieved": "2026-12-12",
+        "transform": "resize 4256x2832 -> 2560x1703, JPEG q90",
+        "file": "photos/p10-iss-night-earth.jpg",
+        "sha256": "44d4481b1962cc484c11f4707cac4176581977cbc06cde8cd023597b8f2208e4"
+      },
+      "sha256": "3c6e00b982e14f602bac3b9e28e6e86758af0ce4f7a9a51c7cb24beb7b585d70"
+    }
+  ],
+  "cases": [
+    {
+      "id": "ui-toolbar-01",
+      "scenario": "ui-toolbar",
+      "lane": "found",
+      "caseTypes": [
+        "similar-colors"
+      ],
+      "screenshot": {
+        "path": "images/ui-toolbar--base.png",
+        "sha256": "63ae97e8f2de817601897f88c9159622cd56e82a939e4e8771f3806211d14585",
+        "width": 1280,
+        "height": 720
+      },
+      "template": {
+        "path": "templates/ui-toolbar-01.png",
+        "sha256": "3e4d1cbaf728ab27b683af6b2d5c61477df225db646756dab7c944b5a1b9f385"
+      },
+      "options": {},
+      "expected": {
+        "clickPoint": {
+          "x": 217,
+          "y": 175
+        },
+        "scale": 1
+      },
+      "feature": null
+    },
+    {
+      "id": "ui-toolbar-02",
+      "scenario": "ui-toolbar",
+      "lane": "found",
+      "caseTypes": [
+        "similar-colors"
+      ],
+      "screenshot": {
+        "path": "images/ui-toolbar--base.png",
+        "sha256": "63ae97e8f2de817601897f88c9159622cd56e82a939e4e8771f3806211d14585",
+        "width": 1280,
+        "height": 720
+      },
+      "template": {
+        "path": "templates/ui-toolbar-02.png",
+        "sha256": "e3c7da3809b9c7a1ee5a4862f2bffa344d77a0dc7e479b959547a6be699d4a39"
+      },
+      "options": {},
+      "expected": {
+        "clickPoint": {
+          "x": 324,
+          "y": 175
+        },
+        "scale": 1
+      },
+      "feature": null
+    },
+    {
+      "id": "ui-toolbar-03",
+      "scenario": "ui-toolbar",
+      "lane": "found",
+      "caseTypes": [
+        "similar-shapes"
+      ],
+      "screenshot": {
+        "path": "images/ui-toolbar--base.png",
+        "sha256": "63ae97e8f2de817601897f88c9159622cd56e82a939e4e8771f3806211d14585",
+        "width": 1280,
+        "height": 720
+      },
+      "template": {
+        "path": "templates/ui-toolbar-03.png",
+        "sha256": "a32da67a7a7cd7141200e803072d28a14c9b6302243cde3275b559f38368c816"
+      },
+      "options": {},
+      "expected": {
+        "clickPoint": {
+          "x": 265,
+          "y": 274
+        },
+        "scale": 1
+      },
+      "feature": null
+    },
+    {
+      "id": "ui-toolbar-04",
+      "scenario": "ui-toolbar",
+      "lane": "found",
+      "caseTypes": [
+        "similar-shapes"
+      ],
+      "screenshot": {
+        "path": "images/ui-toolbar--base.png",
+        "sha256": "63ae97e8f2de817601897f88c9159622cd56e82a939e4e8771f3806211d14585",
+        "width": 1280,
+        "height": 720
+      },
+      "template": {
+        "path": "templates/ui-toolbar-04.png",
+        "sha256": "61db26ddd25513fbe332ff1a6f4271ea07edbd1dde4c6bc35be5ef0125d5bb8b"
+      },
+      "options": {},
+      "expected": {
+        "clickPoint": {
+          "x": 475,
+          "y": 274
+        },
+        "scale": 1
+      },
+      "feature": null
+    },
+    {
+      "id": "ui-toolbar-05",
+      "scenario": "ui-toolbar",
+      "lane": "ambiguous",
+      "caseTypes": [
+        "crowded"
+      ],
+      "screenshot": {
+        "path": "images/ui-toolbar--base.png",
+        "sha256": "63ae97e8f2de817601897f88c9159622cd56e82a939e4e8771f3806211d14585",
+        "width": 1280,
+        "height": 720
+      },
+      "template": {
+        "path": "templates/ui-toolbar-05.png",
+        "sha256": "dd93956becfffd866b6723ef1e38ef5abd9d337c97c31d28673e175a98fea1d2"
+      },
+      "options": {},
+      "expected": {
+        "reason": "ambiguous"
+      },
+      "feature": null
+    },
+    {
+      "id": "ui-toolbar-06",
+      "scenario": "ui-toolbar",
+      "lane": "found",
+      "caseTypes": [
+        "region",
+        "crowded"
+      ],
+      "screenshot": {
+        "path": "images/ui-toolbar--base.png",
+        "sha256": "63ae97e8f2de817601897f88c9159622cd56e82a939e4e8771f3806211d14585",
+        "width": 1280,
+        "height": 720
+      },
+      "template": {
+        "path": "templates/ui-toolbar-06.png",
+        "sha256": "dd93956becfffd866b6723ef1e38ef5abd9d337c97c31d28673e175a98fea1d2"
+      },
+      "options": {
+        "region": {
+          "x": 1024,
+          "y": 364,
+          "width": 113,
+          "height": 88
+        }
+      },
+      "expected": {
+        "clickPoint": {
+          "x": 1080,
+          "y": 408
+        },
+        "scale": 1
+      },
+      "feature": null
+    },
+    {
+      "id": "ui-toolbar-07",
+      "scenario": "ui-toolbar",
+      "lane": "found",
+      "caseTypes": [
+        "click-offset"
+      ],
+      "screenshot": {
+        "path": "images/ui-toolbar--base.png",
+        "sha256": "63ae97e8f2de817601897f88c9159622cd56e82a939e4e8771f3806211d14585",
+        "width": 1280,
+        "height": 720
+      },
+      "template": {
+        "path": "templates/ui-toolbar-07.png",
+        "sha256": "cf928da9eda36e4a65f4a6b12022c53fb94e9a634527ef7f3a33a9cc5d9cd3e9"
+      },
+      "options": {
+        "clickOffset": {
+          "x": 19,
+          "y": 17
+        }
+      },
+      "expected": {
+        "clickPoint": {
+          "x": 192,
+          "y": 539
+        },
+        "scale": 1
+      },
+      "feature": null
+    },
+    {
+      "id": "ui-toolbar-08",
+      "scenario": "ui-toolbar",
+      "lane": "found",
+      "caseTypes": [],
+      "screenshot": {
+        "path": "images/ui-toolbar--base.png",
+        "sha256": "63ae97e8f2de817601897f88c9159622cd56e82a939e4e8771f3806211d14585",
+        "width": 1280,
+        "height": 720
+      },
+      "template": {
+        "path": "templates/ui-toolbar-08.png",
+        "sha256": "2ccb1ebe3473456262648f8de4985ee166beca718a7bfbadb6d450b49115f1f8"
+      },
+      "options": {},
+      "expected": {
+        "clickPoint": {
+          "x": 567,
+          "y": 175
+        },
+        "scale": 1
+      },
+      "feature": null
+    },
+    {
+      "id": "ui-toolbar-09",
+      "scenario": "ui-toolbar",
+      "lane": "found",
+      "caseTypes": [
+        "scale"
+      ],
+      "screenshot": {
+        "path": "images/ui-toolbar--z110.png",
+        "sha256": "abf7485b43ea1927bf86039a2f15ff39e8f93a8f64fa05827c330d5621204752",
+        "width": 1280,
+        "height": 720
+      },
+      "template": {
+        "path": "templates/ui-toolbar-09.png",
+        "sha256": "2ccb1ebe3473456262648f8de4985ee166beca718a7bfbadb6d450b49115f1f8"
+      },
+      "options": {
+        "scales": [
+          1,
+          1.1
+        ]
+      },
+      "expected": {
+        "clickPoint": {
+          "x": 623,
+          "y": 192
+        },
+        "scale": 1.1
+      },
+      "feature": null
+    },
+    {
+      "id": "ui-toolbar-10",
+      "scenario": "ui-toolbar",
+      "lane": "found",
+      "caseTypes": [
+        "scale"
+      ],
+      "screenshot": {
+        "path": "images/ui-toolbar--z125.png",
+        "sha256": "db53a9b5cda2f5f92c28da2bd62451da2702ac9db19f3401a7e93a25fd9b36f2",
+        "width": 1280,
+        "height": 720
+      },
+      "template": {
+        "path": "templates/ui-toolbar-10.png",
+        "sha256": "2ccb1ebe3473456262648f8de4985ee166beca718a7bfbadb6d450b49115f1f8"
+      },
+      "options": {
+        "scales": [
+          1,
+          1.25
+        ]
+      },
+      "expected": {
+        "clickPoint": {
+          "x": 709,
+          "y": 219
+        },
+        "scale": 1.25
+      },
+      "feature": null
+    },
+    {
+      "id": "ui-toolbar-11",
+      "scenario": "ui-toolbar",
+      "lane": "found",
+      "caseTypes": [
+        "scale"
+      ],
+      "screenshot": {
+        "path": "images/ui-toolbar--z090.png",
+        "sha256": "cfb8b62555da7acbc06983e38360426bfd4b6b53e03e240eb8fb6e6d5879328c",
+        "width": 1280,
+        "height": 720
+      },
+      "template": {
+        "path": "templates/ui-toolbar-11.png",
+        "sha256": "2ccb1ebe3473456262648f8de4985ee166beca718a7bfbadb6d450b49115f1f8"
+      },
+      "options": {
+        "scales": [
+          0.9,
+          1
+        ]
+      },
+      "expected": {
+        "clickPoint": {
+          "x": 511,
+          "y": 158
+        },
+        "scale": 0.9
+      },
+      "feature": null
+    },
+    {
+      "id": "ui-toolbar-12",
+      "scenario": "ui-toolbar",
+      "lane": "found",
+      "caseTypes": [
+        "theme"
+      ],
+      "screenshot": {
+        "path": "images/ui-toolbar--dark.png",
+        "sha256": "b2b3972bd41f7f6cbb9aaff870b3faa6af3eb892262e52e4b07761acdc84adee",
+        "width": 1280,
+        "height": 720
+      },
+      "template": {
+        "path": "templates/ui-toolbar-12.png",
+        "sha256": "645b067ab0e348ab3bea5bd89357967a112dde475721e339582c8739076ebfcc"
+      },
+      "options": {},
+      "expected": {
+        "clickPoint": {
+          "x": 436,
+          "y": 175
+        },
+        "scale": 1
+      },
+      "feature": null
+    },
+    {
+      "id": "ui-toolbar-13",
+      "scenario": "ui-toolbar",
+      "lane": "found",
+      "caseTypes": [
+        "theme",
+        "region"
+      ],
+      "screenshot": {
+        "path": "images/ui-toolbar--dark.png",
+        "sha256": "b2b3972bd41f7f6cbb9aaff870b3faa6af3eb892262e52e4b07761acdc84adee",
+        "width": 1280,
+        "height": 720
+      },
+      "template": {
+        "path": "templates/ui-toolbar-13.png",
+        "sha256": "dd93956becfffd866b6723ef1e38ef5abd9d337c97c31d28673e175a98fea1d2"
+      },
+      "options": {
+        "region": {
+          "x": 1024,
+          "y": 403,
+          "width": 113,
+          "height": 88
+        }
+      },
+      "expected": {
+        "clickPoint": {
+          "x": 1080,
+          "y": 447
+        },
+        "scale": 1
+      },
+      "feature": null
+    },
+    {
+      "id": "ui-toolbar-14",
+      "scenario": "ui-toolbar",
+      "lane": "found",
+      "caseTypes": [
+        "anti-aliasing"
+      ],
+      "screenshot": {
+        "path": "images/ui-toolbar--aa.png",
+        "sha256": "2ebad9913c866891d70f5c292511f19d593f71d6b08ef5de3fd8584ecb2b8da9",
+        "width": 1280,
+        "height": 720
+      },
+      "template": {
+        "path": "templates/ui-toolbar-14.png",
+        "sha256": "645b067ab0e348ab3bea5bd89357967a112dde475721e339582c8739076ebfcc"
+      },
+      "options": {},
+      "expected": {
+        "clickPoint": {
+          "x": 436,
+          "y": 175
+        },
+        "scale": 1
+      },
+      "feature": null
+    },
+    {
+      "id": "ui-toolbar-15",
+      "scenario": "ui-toolbar",
+      "lane": "found",
+      "caseTypes": [
+        "occlusion"
+      ],
+      "screenshot": {
+        "path": "images/ui-toolbar--covered.png",
+        "sha256": "012386e91359f3cac0416ffd7f557f579decdab4df26e425ff8cd5a5924ed034",
+        "width": 1280,
+        "height": 720
+      },
+      "template": {
+        "path": "templates/ui-toolbar-15.png",
+        "sha256": "2ccb1ebe3473456262648f8de4985ee166beca718a7bfbadb6d450b49115f1f8"
+      },
+      "options": {},
+      "expected": {
+        "clickPoint": {
+          "x": 567,
+          "y": 175
+        },
+        "scale": 1
+      },
+      "feature": null
+    },
+    {
+      "id": "ui-toolbar-16",
+      "scenario": "ui-toolbar",
+      "lane": "absent",
+      "caseTypes": [],
+      "screenshot": {
+        "path": "images/ui-toolbar--base.png",
+        "sha256": "63ae97e8f2de817601897f88c9159622cd56e82a939e4e8771f3806211d14585",
+        "width": 1280,
+        "height": 720
+      },
+      "template": {
+        "path": "templates/ui-toolbar-16.png",
+        "sha256": "bd14b2c24214d34792c1087caea7143f180f6ecf0ed3644c252fc5deed082af4"
+      },
+      "options": {},
+      "expected": {
+        "reason": "not-found"
+      },
+      "feature": null
+    },
+    {
+      "id": "ui-toolbar-17",
+      "scenario": "ui-toolbar",
+      "lane": "invalid",
+      "caseTypes": [],
+      "screenshot": {
+        "path": "images/ui-toolbar--base.png",
+        "sha256": "63ae97e8f2de817601897f88c9159622cd56e82a939e4e8771f3806211d14585",
+        "width": 1280,
+        "height": 720
+      },
+      "template": {
+        "path": "templates/ui-toolbar-17.png",
+        "sha256": "e13aff306856522ff7d65e67c5c39c0fe6274fe2896e9ee71a55e32c205cf5da"
+      },
+      "options": {},
+      "expected": {
+        "reason": "invalid-template"
+      },
+      "feature": null
+    },
+    {
+      "id": "ui-toolbar-18",
+      "scenario": "ui-toolbar",
+      "lane": "invalid",
+      "caseTypes": [],
+      "screenshot": {
+        "path": "images/ui-toolbar--base.png",
+        "sha256": "63ae97e8f2de817601897f88c9159622cd56e82a939e4e8771f3806211d14585",
+        "width": 1280,
+        "height": 720
+      },
+      "template": {
+        "path": "templates/ui-toolbar-18.png",
+        "sha256": "6810bcbd8ea5ef3604785c5d6f4246075fa6a9f2ee2ecebb7713d60abbbdbfb5"
+      },
+      "options": {},
+      "expected": {
+        "reason": "unreadable-template"
+      },
+      "feature": null
+    },
+    {
+      "id": "ui-toolbar-19",
+      "scenario": "ui-toolbar",
+      "lane": "invalid",
+      "caseTypes": [
+        "region"
+      ],
+      "screenshot": {
+        "path": "images/ui-toolbar--base.png",
+        "sha256": "63ae97e8f2de817601897f88c9159622cd56e82a939e4e8771f3806211d14585",
+        "width": 1280,
+        "height": 720
+      },
+      "template": {
+        "path": "templates/ui-toolbar-19.png",
+        "sha256": "2ccb1ebe3473456262648f8de4985ee166beca718a7bfbadb6d450b49115f1f8"
+      },
+      "options": {
+        "region": {
+          "x": 300,
+          "y": 200,
+          "width": 60,
+          "height": 24
+        }
+      },
+      "expected": {
+        "reason": "invalid-size"
+      },
+      "feature": null
+    },
+    {
+      "id": "ui-toolbar-20",
+      "scenario": "ui-toolbar",
+      "lane": "invalid",
+      "caseTypes": [],
+      "screenshot": {
+        "path": "images/ui-toolbar--base.png",
+        "sha256": "63ae97e8f2de817601897f88c9159622cd56e82a939e4e8771f3806211d14585",
+        "width": 1280,
+        "height": 720
+      },
+      "template": {
+        "path": "templates/ui-toolbar-20.png",
+        "sha256": "3e4d1cbaf728ab27b683af6b2d5c61477df225db646756dab7c944b5a1b9f385"
+      },
+      "options": {
+        "region": {
+          "x": 200,
+          "y": 200,
+          "width": 0,
+          "height": 60
+        }
+      },
+      "expected": {
+        "reason": "invalid-region"
+      },
+      "feature": null
+    },
+    {
+      "id": "ui-toolbar-21",
+      "scenario": "ui-toolbar",
+      "lane": "invalid",
+      "caseTypes": [],
+      "screenshot": {
+        "path": "images/ui-toolbar--base.png",
+        "sha256": "63ae97e8f2de817601897f88c9159622cd56e82a939e4e8771f3806211d14585",
+        "width": 1280,
+        "height": 720
+      },
+      "template": {
+        "path": "templates/ui-toolbar-21.png",
+        "sha256": "3e4d1cbaf728ab27b683af6b2d5c61477df225db646756dab7c944b5a1b9f385"
+      },
+      "options": {
+        "fullPage": true,
+        "region": {
+          "x": 0,
+          "y": 0,
+          "width": 640,
+          "height": 360
+        }
+      },
+      "expected": {
+        "reason": "invalid-options"
+      },
+      "feature": null
+    },
+    {
+      "id": "ui-toolbar-22",
+      "scenario": "ui-toolbar",
+      "lane": "found",
+      "caseTypes": [
+        "similar-shapes",
+        "theme"
+      ],
+      "screenshot": {
+        "path": "images/ui-toolbar--dark.png",
+        "sha256": "b2b3972bd41f7f6cbb9aaff870b3faa6af3eb892262e52e4b07761acdc84adee",
+        "width": 1280,
+        "height": 720
+      },
+      "template": {
+        "path": "templates/ui-toolbar-22.png",
+        "sha256": "a32da67a7a7cd7141200e803072d28a14c9b6302243cde3275b559f38368c816"
+      },
+      "options": {},
+      "expected": {
+        "clickPoint": {
+          "x": 265,
+          "y": 274
+        },
+        "scale": 1
+      },
+      "feature": null
+    },
+    {
+      "id": "ui-toolbar-23",
+      "scenario": "ui-toolbar",
+      "lane": "found",
+      "caseTypes": [
+        "similar-colors",
+        "scale"
+      ],
+      "screenshot": {
+        "path": "images/ui-toolbar--z110.png",
+        "sha256": "abf7485b43ea1927bf86039a2f15ff39e8f93a8f64fa05827c330d5621204752",
+        "width": 1280,
+        "height": 720
+      },
+      "template": {
+        "path": "templates/ui-toolbar-23.png",
+        "sha256": "3e4d1cbaf728ab27b683af6b2d5c61477df225db646756dab7c944b5a1b9f385"
+      },
+      "options": {
+        "scales": [
+          1,
+          1.1
+        ]
+      },
+      "expected": {
+        "clickPoint": {
+          "x": 239,
+          "y": 192
+        },
+        "scale": 1.1
+      },
+      "feature": null
+    },
+    {
+      "id": "ui-toolbar-24",
+      "scenario": "ui-toolbar",
+      "lane": "found",
+      "caseTypes": [
+        "similar-shapes",
+        "scale"
+      ],
+      "screenshot": {
+        "path": "images/ui-toolbar--z125.png",
+        "sha256": "db53a9b5cda2f5f92c28da2bd62451da2702ac9db19f3401a7e93a25fd9b36f2",
+        "width": 1280,
+        "height": 720
+      },
+      "template": {
+        "path": "templates/ui-toolbar-24.png",
+        "sha256": "61db26ddd25513fbe332ff1a6f4271ea07edbd1dde4c6bc35be5ef0125d5bb8b"
+      },
+      "options": {
+        "scales": [
+          1,
+          1.25
+        ]
+      },
+      "expected": {
+        "clickPoint": {
+          "x": 593,
+          "y": 341
+        },
+        "scale": 1.25
+      },
+      "feature": null
+    },
+    {
+      "id": "ui-toolbar-25",
+      "scenario": "ui-toolbar",
+      "lane": "found",
+      "caseTypes": [
+        "similar-colors",
+        "anti-aliasing"
+      ],
+      "screenshot": {
+        "path": "images/ui-toolbar--aa.png",
+        "sha256": "2ebad9913c866891d70f5c292511f19d593f71d6b08ef5de3fd8584ecb2b8da9",
+        "width": 1280,
+        "height": 720
+      },
+      "template": {
+        "path": "templates/ui-toolbar-25.png",
+        "sha256": "e3c7da3809b9c7a1ee5a4862f2bffa344d77a0dc7e479b959547a6be699d4a39"
+      },
+      "options": {},
+      "expected": {
+        "clickPoint": {
+          "x": 324,
+          "y": 175
+        },
+        "scale": 1
+      },
+      "feature": null
+    },
+    {
+      "id": "ui-grid-01",
+      "scenario": "ui-grid",
+      "lane": "found",
+      "caseTypes": [
+        "crowded",
+        "similar-shapes"
+      ],
+      "screenshot": {
+        "path": "images/ui-grid--base.png",
+        "sha256": "4a310af1b9d80eec6db22d4356628e3c7169213c1860f4d40e9ef6351c472b55",
+        "width": 1280,
+        "height": 720
+      },
+      "template": {
+        "path": "templates/ui-grid-01.png",
+        "sha256": "e4119fff7cc9549ab6fe08e2a759f1b3e14201a30804c7e7abedebf50a6cc22e"
+      },
+      "options": {},
+      "expected": {
+        "clickPoint": {
+          "x": 496,
+          "y": 339
+        },
+        "scale": 1
+      },
+      "feature": null
+    },
+    {
+      "id": "ui-grid-02",
+      "scenario": "ui-grid",
+      "lane": "ambiguous",
+      "caseTypes": [
+        "crowded"
+      ],
+      "screenshot": {
+        "path": "images/ui-grid--base.png",
+        "sha256": "4a310af1b9d80eec6db22d4356628e3c7169213c1860f4d40e9ef6351c472b55",
+        "width": 1280,
+        "height": 720
+      },
+      "template": {
+        "path": "templates/ui-grid-02.png",
+        "sha256": "d82d9b81cbd3fbf6bd2760a724ac59f95c22594ac064e50ea7081a820cb33572"
+      },
+      "options": {},
+      "expected": {
+        "reason": "ambiguous"
+      },
+      "feature": null
+    },
+    {
+      "id": "ui-grid-03",
+      "scenario": "ui-grid",
+      "lane": "found",
+      "caseTypes": [
+        "crowded",
+        "region"
+      ],
+      "screenshot": {
+        "path": "images/ui-grid--base.png",
+        "sha256": "4a310af1b9d80eec6db22d4356628e3c7169213c1860f4d40e9ef6351c472b55",
+        "width": 1280,
+        "height": 720
+      },
+      "template": {
+        "path": "templates/ui-grid-03.png",
+        "sha256": "d82d9b81cbd3fbf6bd2760a724ac59f95c22594ac064e50ea7081a820cb33572"
+      },
+      "options": {
+        "region": {
+          "x": 830,
+          "y": 384,
+          "width": 132,
+          "height": 132
+        }
+      },
+      "expected": {
+        "clickPoint": {
+          "x": 896,
+          "y": 450
+        },
+        "scale": 1
+      },
+      "feature": null
+    },
+    {
+      "id": "ui-grid-04",
+      "scenario": "ui-grid",
+      "lane": "found",
+      "caseTypes": [
+        "crowded",
+        "scale"
+      ],
+      "screenshot": {
+        "path": "images/ui-grid--z110.png",
+        "sha256": "d703d9c4cb2e8923a2c15978c25086fab398f364b4fabc26d09cbde048be1251",
+        "width": 1280,
+        "height": 720
+      },
+      "template": {
+        "path": "templates/ui-grid-04.png",
+        "sha256": "bd14b2c24214d34792c1087caea7143f180f6ecf0ed3644c252fc5deed082af4"
+      },
+      "options": {
+        "scales": [
+          1,
+          1.1
+        ]
+      },
+      "expected": {
+        "clickPoint": {
+          "x": 545,
+          "y": 384
+        },
+        "scale": 1.1
+      },
+      "feature": null
+    },
+    {
+      "id": "ui-grid-05",
+      "scenario": "ui-grid",
+      "lane": "found",
+      "caseTypes": [
+        "crowded",
+        "theme"
+      ],
+      "screenshot": {
+        "path": "images/ui-grid--dark.png",
+        "sha256": "a358aea201fe11b4f708f7079fef2b02738d062c4e8ec0dba728538c00c0686d",
+        "width": 1280,
+        "height": 720
+      },
+      "template": {
+        "path": "templates/ui-grid-05.png",
+        "sha256": "e4119fff7cc9549ab6fe08e2a759f1b3e14201a30804c7e7abedebf50a6cc22e"
+      },
+      "options": {},
+      "expected": {
+        "clickPoint": {
+          "x": 496,
+          "y": 339
+        },
+        "scale": 1
+      },
+      "feature": null
+    },
+    {
+      "id": "ui-grid-06",
+      "scenario": "ui-grid",
+      "lane": "absent",
+      "caseTypes": [
+        "similar-shapes"
+      ],
+      "screenshot": {
+        "path": "images/ui-grid--base.png",
+        "sha256": "4a310af1b9d80eec6db22d4356628e3c7169213c1860f4d40e9ef6351c472b55",
+        "width": 1280,
+        "height": 720
+      },
+      "template": {
+        "path": "templates/ui-grid-06.png",
+        "sha256": "683aa9cf1c13af77bd5f1d4af5fe49df707cfa428879aa1d6a237a4d039ec188"
+      },
+      "options": {},
+      "expected": {
+        "reason": "not-found"
+      },
+      "feature": null
+    },
+    {
+      "id": "ui-grid-07",
+      "scenario": "ui-grid",
+      "lane": "found",
+      "caseTypes": [
+        "crowded",
+        "scale"
+      ],
+      "screenshot": {
+        "path": "images/ui-grid--z125.png",
+        "sha256": "fdaa4081c81cc51a34a3a99b055b07153a1798c5fe6428901558e45b5901ba70",
+        "width": 1280,
+        "height": 720
+      },
+      "template": {
+        "path": "templates/ui-grid-07.png",
+        "sha256": "bd14b2c24214d34792c1087caea7143f180f6ecf0ed3644c252fc5deed082af4"
+      },
+      "options": {
+        "scales": [
+          1,
+          1.25
+        ]
+      },
+      "expected": {
+        "clickPoint": {
+          "x": 620,
+          "y": 437
+        },
+        "scale": 1.25
+      },
+      "feature": null
+    },
+    {
+      "id": "ui-grid-08",
+      "scenario": "ui-grid",
+      "lane": "found",
+      "caseTypes": [
+        "crowded",
+        "scale"
+      ],
+      "screenshot": {
+        "path": "images/ui-grid--z090.png",
+        "sha256": "e0912cb7a6d51f63518e1132041c8c3fe94f6da230e633f03c39ac55e009b6d3",
+        "width": 1280,
+        "height": 720
+      },
+      "template": {
+        "path": "templates/ui-grid-08.png",
+        "sha256": "bd14b2c24214d34792c1087caea7143f180f6ecf0ed3644c252fc5deed082af4"
+      },
+      "options": {
+        "scales": [
+          0.9,
+          1
+        ]
+      },
+      "expected": {
+        "clickPoint": {
+          "x": 446,
+          "y": 315
+        },
+        "scale": 0.9
+      },
+      "feature": null
+    },
+    {
+      "id": "login-01",
+      "scenario": "login",
+      "lane": "found",
+      "caseTypes": [
+        "similar-shapes"
+      ],
+      "screenshot": {
+        "path": "images/login--base.png",
+        "sha256": "654c2828a509974c2b2464cfe12ab6839f042846624e4eed2ad344bb0c64fe65",
+        "width": 1280,
+        "height": 720
+      },
+      "template": {
+        "path": "templates/login-01.png",
+        "sha256": "dd8b6add8e078ae6553b9f97a9841e1e394f1a656659fab99d9c66103aaf7c4d"
+      },
+      "options": {},
+      "expected": {
+        "clickPoint": {
+          "x": 830,
+          "y": 317
+        },
+        "scale": 1
+      },
+      "feature": null
+    },
+    {
+      "id": "login-02",
+      "scenario": "login",
+      "lane": "found",
+      "caseTypes": [
+        "similar-shapes"
+      ],
+      "screenshot": {
+        "path": "images/login--base.png",
+        "sha256": "654c2828a509974c2b2464cfe12ab6839f042846624e4eed2ad344bb0c64fe65",
+        "width": 1280,
+        "height": 720
+      },
+      "template": {
+        "path": "templates/login-02.png",
+        "sha256": "b329a7b9ef0537b4d924f9fc89a059057fce0be09376de46f3f69fdfa305491f"
+      },
+      "options": {},
+      "expected": {
+        "clickPoint": {
+          "x": 830,
+          "y": 396
+        },
+        "scale": 1
+      },
+      "feature": null
+    },
+    {
+      "id": "login-03",
+      "scenario": "login",
+      "lane": "found",
+      "caseTypes": [],
+      "screenshot": {
+        "path": "images/login--base.png",
+        "sha256": "654c2828a509974c2b2464cfe12ab6839f042846624e4eed2ad344bb0c64fe65",
+        "width": 1280,
+        "height": 720
+      },
+      "template": {
+        "path": "templates/login-03.png",
+        "sha256": "c4e19ee914cbdbf4fe20f012c4c7dfcd8a90beee241baf395068c2de55128594"
+      },
+      "options": {},
+      "expected": {
+        "clickPoint": {
+          "x": 830,
+          "y": 473
+        },
+        "scale": 1
+      },
+      "feature": null
+    },
+    {
+      "id": "login-04",
+      "scenario": "login",
+      "lane": "found",
+      "caseTypes": [
+        "click-offset"
+      ],
+      "screenshot": {
+        "path": "images/login--base.png",
+        "sha256": "654c2828a509974c2b2464cfe12ab6839f042846624e4eed2ad344bb0c64fe65",
+        "width": 1280,
+        "height": 720
+      },
+      "template": {
+        "path": "templates/login-04.png",
+        "sha256": "b329a7b9ef0537b4d924f9fc89a059057fce0be09376de46f3f69fdfa305491f"
+      },
+      "options": {
+        "clickOffset": {
+          "x": 150,
+          "y": 41
+        }
+      },
+      "expected": {
+        "clickPoint": {
+          "x": 830,
+          "y": 407
+        },
+        "scale": 1
+      },
+      "feature": null
+    },
+    {
+      "id": "form-01",
+      "scenario": "form",
+      "lane": "found",
+      "caseTypes": [
+        "similar-shapes"
+      ],
+      "screenshot": {
+        "path": "images/form--base.png",
+        "sha256": "7b0054dd4c7e17da3d3516dfe92b49db0b6cd4aadc07d21a52d65985045dd557",
+        "width": 1280,
+        "height": 720
+      },
+      "template": {
+        "path": "templates/form-01.png",
+        "sha256": "3000683b3ae101e1715fb4e62362526cebbfb1a3a3b1d7f98fe0815e0043d7a9"
+      },
+      "options": {},
+      "expected": {
+        "clickPoint": {
+          "x": 640,
+          "y": 273
+        },
+        "scale": 1
+      },
+      "feature": null
+    },
+    {
+      "id": "form-02",
+      "scenario": "form",
+      "lane": "found",
+      "caseTypes": [
+        "similar-shapes"
+      ],
+      "screenshot": {
+        "path": "images/form--base.png",
+        "sha256": "7b0054dd4c7e17da3d3516dfe92b49db0b6cd4aadc07d21a52d65985045dd557",
+        "width": 1280,
+        "height": 720
+      },
+      "template": {
+        "path": "templates/form-02.png",
+        "sha256": "33259eef94330ab86441306fbae96abdae678b83a7b3eaad6d1f7e1fb74b47cd"
+      },
+      "options": {},
+      "expected": {
+        "clickPoint": {
+          "x": 640,
+          "y": 334
+        },
+        "scale": 1
+      },
+      "feature": null
+    },
+    {
+      "id": "form-03",
+      "scenario": "form",
+      "lane": "found",
+      "caseTypes": [
+        "click-offset"
+      ],
+      "screenshot": {
+        "path": "images/form--base.png",
+        "sha256": "7b0054dd4c7e17da3d3516dfe92b49db0b6cd4aadc07d21a52d65985045dd557",
+        "width": 1280,
+        "height": 720
+      },
+      "template": {
+        "path": "templates/form-03.png",
+        "sha256": "57f1df8f3cb07996dd9e7978abbc9d970570aed40b49a84f812ab705e66e3b25"
+      },
+      "options": {
+        "clickOffset": {
+          "x": 267,
+          "y": 20
+        }
+      },
+      "expected": {
+        "clickPoint": {
+          "x": 695,
+          "y": 395
+        },
+        "scale": 1
+      },
+      "feature": null
+    },
+    {
+      "id": "form-04",
+      "scenario": "form",
+      "lane": "found",
+      "caseTypes": [
+        "scale"
+      ],
+      "screenshot": {
+        "path": "images/form--z110.png",
+        "sha256": "35bfca39145504830864185afc9a32fc962bdc36089851f2c10f3782ced9a782",
+        "width": 1280,
+        "height": 720
+      },
+      "template": {
+        "path": "templates/form-04.png",
+        "sha256": "ac933e21295278db6856630e826b1d67a964c261e27c7aab0c004fcaceb2b817"
+      },
+      "options": {
+        "scales": [
+          1,
+          1.1
+        ]
+      },
+      "expected": {
+        "clickPoint": {
+          "x": 640,
+          "y": 510
+        },
+        "scale": 1.1
+      },
+      "feature": null
+    },
+    {
+      "id": "console-01",
+      "scenario": "console",
+      "lane": "ambiguous",
+      "caseTypes": [
+        "crowded"
+      ],
+      "screenshot": {
+        "path": "images/console--base.png",
+        "sha256": "e586473b31ca9f2de9152b7c05d82980d62741c1e03e4d4f94111a1347237f60",
+        "width": 1280,
+        "height": 720
+      },
+      "template": {
+        "path": "templates/console-01.png",
+        "sha256": "67d9768dee75bb81f848cc2cf268a52ab2580b4a7b3c926da3dc31c2fb2167d6"
+      },
+      "options": {},
+      "expected": {
+        "reason": "ambiguous"
+      },
+      "feature": null
+    },
+    {
+      "id": "console-02",
+      "scenario": "console",
+      "lane": "found",
+      "caseTypes": [
+        "crowded",
+        "region"
+      ],
+      "screenshot": {
+        "path": "images/console--base.png",
+        "sha256": "e586473b31ca9f2de9152b7c05d82980d62741c1e03e4d4f94111a1347237f60",
+        "width": 1280,
+        "height": 720
+      },
+      "template": {
+        "path": "templates/console-02.png",
+        "sha256": "67d9768dee75bb81f848cc2cf268a52ab2580b4a7b3c926da3dc31c2fb2167d6"
+      },
+      "options": {
+        "region": {
+          "x": 1127,
+          "y": 274,
+          "width": 133,
+          "height": 74
+        }
+      },
+      "expected": {
+        "clickPoint": {
+          "x": 1193,
+          "y": 311
+        },
+        "scale": 1
+      },
+      "feature": null
+    },
+    {
+      "id": "console-03",
+      "scenario": "console",
+      "lane": "absent",
+      "caseTypes": [],
+      "screenshot": {
+        "path": "images/console--base.png",
+        "sha256": "e586473b31ca9f2de9152b7c05d82980d62741c1e03e4d4f94111a1347237f60",
+        "width": 1280,
+        "height": 720
+      },
+      "template": {
+        "path": "templates/console-03.png",
+        "sha256": "ac933e21295278db6856630e826b1d67a964c261e27c7aab0c004fcaceb2b817"
+      },
+      "options": {},
+      "expected": {
+        "reason": "not-found"
+      },
+      "feature": null
+    },
+    {
+      "id": "lab-adjacent-01",
+      "scenario": "lab-adjacent",
+      "lane": "found",
+      "caseTypes": [
+        "similar-shapes",
+        "similar-colors"
+      ],
+      "screenshot": {
+        "path": "images/lab-adjacent--base.png",
+        "sha256": "ace98222c16333f0399b385ce0e6a54cda356372c7fd72234a97aac53af27052",
+        "width": 1280,
+        "height": 720
+      },
+      "template": {
+        "path": "templates/lab-adjacent-01.png",
+        "sha256": "edc049d80f2abdf1efbce97d5158287b6371430499b0857c85b737eacc31bff2"
+      },
+      "options": {},
+      "expected": {
+        "clickPoint": {
+          "x": 529,
+          "y": 382
+        },
+        "scale": 1
+      },
+      "feature": null
+    },
+    {
+      "id": "lab-adjacent-02",
+      "scenario": "lab-adjacent",
+      "lane": "found",
+      "caseTypes": [
+        "similar-shapes",
+        "similar-colors"
+      ],
+      "screenshot": {
+        "path": "images/lab-adjacent--base.png",
+        "sha256": "ace98222c16333f0399b385ce0e6a54cda356372c7fd72234a97aac53af27052",
+        "width": 1280,
+        "height": 720
+      },
+      "template": {
+        "path": "templates/lab-adjacent-02.png",
+        "sha256": "4b6e0709cfd66539a903194f80f4a235edf9b6f8f1c36e5c521a5bf8b090d456"
+      },
+      "options": {},
+      "expected": {
+        "clickPoint": {
+          "x": 345,
+          "y": 382
+        },
+        "scale": 1
+      },
+      "feature": null
+    },
+    {
+      "id": "lab-adjacent-03",
+      "scenario": "lab-adjacent",
+      "lane": "absent",
+      "caseTypes": [
+        "similar-colors"
+      ],
+      "screenshot": {
+        "path": "images/lab-adjacent--base.png",
+        "sha256": "ace98222c16333f0399b385ce0e6a54cda356372c7fd72234a97aac53af27052",
+        "width": 1280,
+        "height": 720
+      },
+      "template": {
+        "path": "templates/lab-adjacent-03.png",
+        "sha256": "2ccb1ebe3473456262648f8de4985ee166beca718a7bfbadb6d450b49115f1f8"
+      },
+      "options": {},
+      "expected": {
+        "reason": "not-found"
+      },
+      "feature": null
+    },
+    {
+      "id": "lab-login-01",
+      "scenario": "lab-login",
+      "lane": "found",
+      "caseTypes": [
+        "region"
+      ],
+      "screenshot": {
+        "path": "images/lab-login--base.png",
+        "sha256": "190682cdcba6b90f67f4d8f960596cabd3fe32cd1d3d61dd31c5c69f7ed94d5d",
+        "width": 1280,
+        "height": 720
+      },
+      "template": {
+        "path": "templates/lab-login-01.png",
+        "sha256": "0a3cb13a44926c9ebeed5c42b3d76c5632b823f072ed5927cf66b18a6d2f8d5e"
+      },
+      "options": {
+        "region": {
+          "x": 37,
+          "y": 422,
+          "width": 530,
+          "height": 138
+        }
+      },
+      "expected": {
+        "clickPoint": {
+          "x": 302,
+          "y": 491
+        },
+        "scale": 1
+      },
+      "feature": null
+    },
+    {
+      "id": "lab-login-02",
+      "scenario": "lab-login",
+      "lane": "found",
+      "caseTypes": [
+        "similar-shapes",
+        "region"
+      ],
+      "screenshot": {
+        "path": "images/lab-login--base.png",
+        "sha256": "190682cdcba6b90f67f4d8f960596cabd3fe32cd1d3d61dd31c5c69f7ed94d5d",
+        "width": 1280,
+        "height": 720
+      },
+      "template": {
+        "path": "templates/lab-login-02.png",
+        "sha256": "803d62bc92de0d758b8642a2238f418be9c10aa96a72e9a5c70bb88bbb7970cb"
+      },
+      "options": {
+        "region": {
+          "x": 37,
+          "y": 520,
+          "width": 530,
+          "height": 138
+        }
+      },
+      "expected": {
+        "clickPoint": {
+          "x": 302,
+          "y": 589
+        },
+        "scale": 1
+      },
+      "feature": null
+    },
+    {
+      "id": "photo-apollo11-01",
+      "scenario": "photo-apollo11",
+      "lane": "found",
+      "caseTypes": [
+        "photo-detail",
+        "face"
+      ],
+      "screenshot": {
+        "path": "images/photo-apollo11--base.png",
+        "sha256": "68df9823c244013274dd0e105fcc5bb926f84b943417f33b6426f0b6cd883d2e",
+        "width": 1600,
+        "height": 1000
+      },
+      "template": {
+        "path": "templates/photo-apollo11-01.png",
+        "sha256": "a7759d9de84c57b70cea85050d34b8b5d45b5f730c230338ec546b74ca148b7d"
+      },
+      "options": {},
+      "expected": {
+        "clickPoint": {
+          "x": 775,
+          "y": 280
+        },
+        "scale": 1
+      },
+      "feature": null
+    },
+    {
+      "id": "photo-apollo11-02",
+      "scenario": "photo-apollo11",
+      "lane": "found",
+      "caseTypes": [
+        "photo-detail",
+        "similar-shapes"
+      ],
+      "screenshot": {
+        "path": "images/photo-apollo11--base.png",
+        "sha256": "68df9823c244013274dd0e105fcc5bb926f84b943417f33b6426f0b6cd883d2e",
+        "width": 1600,
+        "height": 1000
+      },
+      "template": {
+        "path": "templates/photo-apollo11-02.png",
+        "sha256": "d8f9df1d8fb428a5c88471c4ee4c7d5303d7c3e5589a33057f165fed98792bf7"
+      },
+      "options": {},
+      "expected": {
+        "clickPoint": {
+          "x": 675,
+          "y": 523
+        },
+        "scale": 1
+      },
+      "feature": null
+    },
+    {
+      "id": "photo-apollo11-03",
+      "scenario": "photo-apollo11",
+      "lane": "found",
+      "caseTypes": [
+        "photo-detail",
+        "similar-shapes"
+      ],
+      "screenshot": {
+        "path": "images/photo-apollo11--base.png",
+        "sha256": "68df9823c244013274dd0e105fcc5bb926f84b943417f33b6426f0b6cd883d2e",
+        "width": 1600,
+        "height": 1000
+      },
+      "template": {
+        "path": "templates/photo-apollo11-03.png",
+        "sha256": "0f9de1e1805fdbe6ca0d439a23d79f37fa0244542eb7e8108b86e983c8306570"
+      },
+      "options": {},
+      "expected": {
+        "clickPoint": {
+          "x": 965,
+          "y": 493
+        },
+        "scale": 1
+      },
+      "feature": null
+    },
+    {
+      "id": "photo-apollo11-04",
+      "scenario": "photo-apollo11",
+      "lane": "found",
+      "caseTypes": [
+        "photo-detail",
+        "face",
+        "scale"
+      ],
+      "screenshot": {
+        "path": "images/photo-apollo11--s110.png",
+        "sha256": "0809ce7ae150b69f81efd4bb580b591e677005a5f0c4b3856e1be3186dca57a2",
+        "width": 1600,
+        "height": 1000
+      },
+      "template": {
+        "path": "templates/photo-apollo11-04.png",
+        "sha256": "091262741975a06439e5691500e8c3b5bff1eb61ba8a3e551098caa2f9376c21"
+      },
+      "options": {
+        "scales": [
+          1,
+          1.1
+        ]
+      },
+      "expected": {
+        "clickPoint": {
+          "x": 429,
+          "y": 550
+        },
+        "scale": 1.1
+      },
+      "feature": null
+    },
+    {
+      "id": "photo-apollo11-05",
+      "scenario": "photo-apollo11",
+      "lane": "found",
+      "caseTypes": [
+        "photo-detail",
+        "face",
+        "scale"
+      ],
+      "screenshot": {
+        "path": "images/photo-apollo11--s90.png",
+        "sha256": "de77e3f4b3f2c971b0bde0e5062f10cacae794a203756a85838d4c5676dbe7df",
+        "width": 1600,
+        "height": 1000
+      },
+      "template": {
+        "path": "templates/photo-apollo11-05.png",
+        "sha256": "091262741975a06439e5691500e8c3b5bff1eb61ba8a3e551098caa2f9376c21"
+      },
+      "options": {
+        "scales": [
+          0.9,
+          1
+        ]
+      },
+      "expected": {
+        "clickPoint": {
+          "x": 351,
+          "y": 450
+        },
+        "scale": 0.9
+      },
+      "feature": null
+    },
+    {
+      "id": "photo-apollo11-06",
+      "scenario": "photo-apollo11",
+      "lane": "ambiguous",
+      "caseTypes": [
+        "photo-detail",
+        "face"
+      ],
+      "screenshot": {
+        "path": "images/photo-apollo11--twin.png",
+        "sha256": "4c03c532efe1290eac62fe0eff76ac577c08f40e0842331d08907cbc27fccd3d",
+        "width": 1600,
+        "height": 1000
+      },
+      "template": {
+        "path": "templates/photo-apollo11-06.png",
+        "sha256": "6903d6ae16aa44bba9d417432d6936b92e16b1fd44f7b0c73e535258d5c70527"
+      },
+      "options": {},
+      "expected": {
+        "reason": "ambiguous"
+      },
+      "feature": null
+    },
+    {
+      "id": "photo-apollo11-07",
+      "scenario": "photo-apollo11",
+      "lane": "found",
+      "caseTypes": [
+        "photo-detail",
+        "face",
+        "region"
+      ],
+      "screenshot": {
+        "path": "images/photo-apollo11--twin.png",
+        "sha256": "4c03c532efe1290eac62fe0eff76ac577c08f40e0842331d08907cbc27fccd3d",
+        "width": 1600,
+        "height": 1000
+      },
+      "template": {
+        "path": "templates/photo-apollo11-07.png",
+        "sha256": "6903d6ae16aa44bba9d417432d6936b92e16b1fd44f7b0c73e535258d5c70527"
+      },
+      "options": {
+        "region": {
+          "x": 1288,
+          "y": 147,
+          "width": 199,
+          "height": 209
+        }
+      },
+      "expected": {
+        "clickPoint": {
+          "x": 1387,
+          "y": 251
+        },
+        "scale": 1
+      },
+      "feature": null
+    },
+    {
+      "id": "photo-apollo11-08",
+      "scenario": "photo-apollo11",
+      "lane": "found",
+      "caseTypes": [
+        "photo-detail",
+        "face",
+        "rescan"
+      ],
+      "screenshot": {
+        "path": "images/photo-apollo11--rescan.png",
+        "sha256": "e9efe75acf9b6f536c34dcaa7fbb5ac376c4990d24058c6e63981d92c92bfa23",
+        "width": 1600,
+        "height": 1000
+      },
+      "template": {
+        "path": "templates/photo-apollo11-08.png",
+        "sha256": "a7759d9de84c57b70cea85050d34b8b5d45b5f730c230338ec546b74ca148b7d"
+      },
+      "options": {},
+      "expected": {
+        "clickPoint": {
+          "x": 753,
+          "y": 239
+        },
+        "scale": 1
+      },
+      "feature": null
+    },
+    {
+      "id": "photo-apollo11-09",
+      "scenario": "photo-apollo11",
+      "lane": "found",
+      "caseTypes": [
+        "photo-detail",
+        "face",
+        "rescan"
+      ],
+      "screenshot": {
+        "path": "images/photo-apollo11--rescan.png",
+        "sha256": "e9efe75acf9b6f536c34dcaa7fbb5ac376c4990d24058c6e63981d92c92bfa23",
+        "width": 1600,
+        "height": 1000
+      },
+      "template": {
+        "path": "templates/photo-apollo11-09.png",
+        "sha256": "f7b0915069b3723d447244556fb1f5c6d855333155f0d8d5a0a1b4083c6e7301"
+      },
+      "options": {},
+      "expected": {
+        "clickPoint": {
+          "x": 1145,
+          "y": 473
+        },
+        "scale": 1
+      },
+      "feature": null
+    },
+    {
+      "id": "photo-apollo11-10",
+      "scenario": "photo-apollo11",
+      "lane": "absent",
+      "caseTypes": [
+        "photo-detail"
+      ],
+      "screenshot": {
+        "path": "images/photo-apollo11--base.png",
+        "sha256": "68df9823c244013274dd0e105fcc5bb926f84b943417f33b6426f0b6cd883d2e",
+        "width": 1600,
+        "height": 1000
+      },
+      "template": {
+        "path": "templates/photo-apollo11-10.png",
+        "sha256": "b37ba07c424f5003dafc5b210df7bceac45ecf39b530ecc36750bc79b5a64f84"
+      },
+      "options": {},
+      "expected": {
+        "reason": "not-found"
+      },
+      "feature": null
+    },
+    {
+      "id": "photo-osm-kl-01",
+      "scenario": "photo-osm-kl",
+      "lane": "found",
+      "caseTypes": [
+        "photo-detail",
+        "map-icon"
+      ],
+      "screenshot": {
+        "path": "images/photo-osm-kl--base.png",
+        "sha256": "cb75a5ae046dabe1c309ea98f128c9379aa2918900c3450c88e88490d0bfc1c6",
+        "width": 1600,
+        "height": 1000
+      },
+      "template": {
+        "path": "templates/photo-osm-kl-01.png",
+        "sha256": "84fded4529cde30a08d9be1041771d4444e0ebb9f677b9ec0be4a3e97be47f39"
+      },
+      "options": {},
+      "expected": {
+        "clickPoint": {
+          "x": 702,
+          "y": 545
+        },
+        "scale": 1
+      },
+      "feature": null
+    },
+    {
+      "id": "photo-osm-kl-02",
+      "scenario": "photo-osm-kl",
+      "lane": "found",
+      "caseTypes": [
+        "photo-detail",
+        "map-icon",
+        "scale"
+      ],
+      "screenshot": {
+        "path": "images/photo-osm-kl--s110.png",
+        "sha256": "ade3fdeec64ce16c94f803a36b19089a5326c2d92989651ca031e4c53f013c4a",
+        "width": 1600,
+        "height": 1000
+      },
+      "template": {
+        "path": "templates/photo-osm-kl-02.png",
+        "sha256": "84fded4529cde30a08d9be1041771d4444e0ebb9f677b9ec0be4a3e97be47f39"
+      },
+      "options": {
+        "scales": [
+          1,
+          1.1
+        ]
+      },
+      "expected": {
+        "clickPoint": {
+          "x": 772,
+          "y": 599
+        },
+        "scale": 1.1
+      },
+      "feature": null
+    },
+    {
+      "id": "photo-osm-kl-03",
+      "scenario": "photo-osm-kl",
+      "lane": "ambiguous",
+      "caseTypes": [
+        "photo-detail",
+        "map-icon"
+      ],
+      "screenshot": {
+        "path": "images/photo-osm-kl--twin.png",
+        "sha256": "fb3c2e0d0127119ef72a3735c940f5dcfac697e60f411b0f594281232a5b2ad9",
+        "width": 1600,
+        "height": 1000
+      },
+      "template": {
+        "path": "templates/photo-osm-kl-03.png",
+        "sha256": "3b7c06e8256b3a5c8dfa242274574b3c08736be30daa839998abd2fcd674614e"
+      },
+      "options": {},
+      "expected": {
+        "reason": "ambiguous"
+      },
+      "feature": null
+    },
+    {
+      "id": "photo-osm-kl-04",
+      "scenario": "photo-osm-kl",
+      "lane": "found",
+      "caseTypes": [
+        "photo-detail",
+        "map-icon",
+        "region"
+      ],
+      "screenshot": {
+        "path": "images/photo-osm-kl--twin.png",
+        "sha256": "fb3c2e0d0127119ef72a3735c940f5dcfac697e60f411b0f594281232a5b2ad9",
+        "width": 1600,
+        "height": 1000
+      },
+      "template": {
+        "path": "templates/photo-osm-kl-04.png",
+        "sha256": "3b7c06e8256b3a5c8dfa242274574b3c08736be30daa839998abd2fcd674614e"
+      },
+      "options": {
+        "region": {
+          "x": 1092,
+          "y": 222,
+          "width": 129,
+          "height": 95
+        }
+      },
+      "expected": {
+        "clickPoint": {
+          "x": 1156,
+          "y": 269
+        },
+        "scale": 1
+      },
+      "feature": null
+    },
+    {
+      "id": "photo-osm-kl-05",
+      "scenario": "photo-osm-kl",
+      "lane": "absent",
+      "caseTypes": [
+        "photo-detail"
+      ],
+      "screenshot": {
+        "path": "images/photo-osm-kl--base.png",
+        "sha256": "cb75a5ae046dabe1c309ea98f128c9379aa2918900c3450c88e88490d0bfc1c6",
+        "width": 1600,
+        "height": 1000
+      },
+      "template": {
+        "path": "templates/photo-osm-kl-05.png",
+        "sha256": "3a63f812ba082fd561442593f3c481df71af90a24afc200b1d48b48f52c965fe"
+      },
+      "options": {},
+      "expected": {
+        "reason": "not-found"
+      },
+      "feature": null
+    },
+    {
+      "id": "photo-bruegel-games-01",
+      "scenario": "photo-bruegel-games",
+      "lane": "found",
+      "caseTypes": [
+        "photo-detail",
+        "crowded"
+      ],
+      "screenshot": {
+        "path": "images/photo-bruegel-games--base.png",
+        "sha256": "217f79ba8ae9a6f9b9da46fe46b6fe9673c7a4814b536c8662860c656dc3cef7",
+        "width": 1600,
+        "height": 1000
+      },
+      "template": {
+        "path": "templates/photo-bruegel-games-01.png",
+        "sha256": "b37ba07c424f5003dafc5b210df7bceac45ecf39b530ecc36750bc79b5a64f84"
+      },
+      "options": {},
+      "expected": {
+        "clickPoint": {
+          "x": 880,
+          "y": 675
+        },
+        "scale": 1
+      },
+      "feature": null
+    },
+    {
+      "id": "photo-bruegel-games-02",
+      "scenario": "photo-bruegel-games",
+      "lane": "found",
+      "caseTypes": [
+        "photo-detail",
+        "similar-shapes"
+      ],
+      "screenshot": {
+        "path": "images/photo-bruegel-games--base.png",
+        "sha256": "217f79ba8ae9a6f9b9da46fe46b6fe9673c7a4814b536c8662860c656dc3cef7",
+        "width": 1600,
+        "height": 1000
+      },
+      "template": {
+        "path": "templates/photo-bruegel-games-02.png",
+        "sha256": "bd4834d416059e7961b2097b07f00b3b46e226940490e6e16a886ab99e2de145"
+      },
+      "options": {},
+      "expected": {
+        "clickPoint": {
+          "x": 955,
+          "y": 185
+        },
+        "scale": 1
+      },
+      "feature": null
+    },
+    {
+      "id": "photo-bruegel-games-03",
+      "scenario": "photo-bruegel-games",
+      "lane": "found",
+      "caseTypes": [
+        "photo-detail",
+        "crowded",
+        "scale"
+      ],
+      "screenshot": {
+        "path": "images/photo-bruegel-games--s90.png",
+        "sha256": "5b2ce83d685e19020fe668a222968f1386be11afdb463d0b8a81bbafbcc35378",
+        "width": 1600,
+        "height": 1000
+      },
+      "template": {
+        "path": "templates/photo-bruegel-games-03.png",
+        "sha256": "b37ba07c424f5003dafc5b210df7bceac45ecf39b530ecc36750bc79b5a64f84"
+      },
+      "options": {
+        "scales": [
+          0.9,
+          1
+        ]
+      },
+      "expected": {
+        "clickPoint": {
+          "x": 792,
+          "y": 607
+        },
+        "scale": 0.9
+      },
+      "feature": null
+    },
+    {
+      "id": "photo-bruegel-games-04",
+      "scenario": "photo-bruegel-games",
+      "lane": "ambiguous",
+      "caseTypes": [
+        "photo-detail",
+        "crowded"
+      ],
+      "screenshot": {
+        "path": "images/photo-bruegel-games--twin.png",
+        "sha256": "e832fc98b6a369ca164600fa366cb34d223aa674f9af3d00dc2c7e173c041e47",
+        "width": 1600,
+        "height": 1000
+      },
+      "template": {
+        "path": "templates/photo-bruegel-games-04.png",
+        "sha256": "d93f9bf4ba49e2e3d2c11ccd5155ded5e6c9ff038dd6b048e61cf2bf3ee33dc2"
+      },
+      "options": {},
+      "expected": {
+        "reason": "ambiguous"
+      },
+      "feature": null
+    },
+    {
+      "id": "photo-bruegel-games-05",
+      "scenario": "photo-bruegel-games",
+      "lane": "absent",
+      "caseTypes": [
+        "photo-detail"
+      ],
+      "screenshot": {
+        "path": "images/photo-bruegel-games--base.png",
+        "sha256": "217f79ba8ae9a6f9b9da46fe46b6fe9673c7a4814b536c8662860c656dc3cef7",
+        "width": 1600,
+        "height": 1000
+      },
+      "template": {
+        "path": "templates/photo-bruegel-games-05.png",
+        "sha256": "40a5755e3b52ae43fedeffcd10d34d8d4f857d182e544181cbf1f440aea8cc66"
+      },
+      "options": {},
+      "expected": {
+        "reason": "not-found"
+      },
+      "feature": null
+    },
+    {
+      "id": "photo-bosch-garden-01",
+      "scenario": "photo-bosch-garden",
+      "lane": "found",
+      "caseTypes": [
+        "photo-detail",
+        "similar-colors"
+      ],
+      "screenshot": {
+        "path": "images/photo-bosch-garden--base.png",
+        "sha256": "e223bf78562e8b4fba7c68b74e24b37f6466eea0498265d229f00eda71d25c99",
+        "width": 1600,
+        "height": 1000
+      },
+      "template": {
+        "path": "templates/photo-bosch-garden-01.png",
+        "sha256": "64a8f0ea4075e3457ca2b48700a2acf2307829eafd69a28878cb73c30e61d9bb"
+      },
+      "options": {},
+      "expected": {
+        "clickPoint": {
+          "x": 845,
+          "y": 400
+        },
+        "scale": 1
+      },
+      "feature": null
+    },
+    {
+      "id": "photo-bosch-garden-02",
+      "scenario": "photo-bosch-garden",
+      "lane": "found",
+      "caseTypes": [
+        "photo-detail",
+        "face",
+        "scale"
+      ],
+      "screenshot": {
+        "path": "images/photo-bosch-garden--s110.png",
+        "sha256": "99ae32dce360abc5dd4b0390451cdccbfa5313e47a15323ad38c986908c37caf",
+        "width": 1600,
+        "height": 1000
+      },
+      "template": {
+        "path": "templates/photo-bosch-garden-02.png",
+        "sha256": "40a5755e3b52ae43fedeffcd10d34d8d4f857d182e544181cbf1f440aea8cc66"
+      },
+      "options": {
+        "scales": [
+          1,
+          1.1
+        ]
+      },
+      "expected": {
+        "clickPoint": {
+          "x": 1232,
+          "y": 456
+        },
+        "scale": 1.1
+      },
+      "feature": null
+    },
+    {
+      "id": "photo-bosch-garden-03",
+      "scenario": "photo-bosch-garden",
+      "lane": "found",
+      "caseTypes": [
+        "photo-detail",
+        "scale"
+      ],
+      "screenshot": {
+        "path": "images/photo-bosch-garden--s90.png",
+        "sha256": "1d89736c2aebeb0a0158da33d6e6821afb8e9ebeefccec99b0b070c2da8a93c5",
+        "width": 1600,
+        "height": 1000
+      },
+      "template": {
+        "path": "templates/photo-bosch-garden-03.png",
+        "sha256": "8cd726c884a8790bc38f829e8630124886c2edc6bf083bd9f82f22760f633dc0"
+      },
+      "options": {
+        "scales": [
+          0.9,
+          1
+        ]
+      },
+      "expected": {
+        "clickPoint": {
+          "x": 603,
+          "y": 207
+        },
+        "scale": 0.9
+      },
+      "feature": null
+    },
+    {
+      "id": "photo-bosch-garden-04",
+      "scenario": "photo-bosch-garden",
+      "lane": "ambiguous",
+      "caseTypes": [
+        "photo-detail"
+      ],
+      "screenshot": {
+        "path": "images/photo-bosch-garden--twin.png",
+        "sha256": "9c30c42bbda6318a9e78a5f08e960dfe7d77da98cff1d7e80d77bbcb215c1d83",
+        "width": 1600,
+        "height": 1000
+      },
+      "template": {
+        "path": "templates/photo-bosch-garden-04.png",
+        "sha256": "4fd5ad05b24c0101dc3cff38c8fedca01cc5abb75b324f0b754c58b630f8500b"
+      },
+      "options": {},
+      "expected": {
+        "reason": "ambiguous"
+      },
+      "feature": null
+    },
+    {
+      "id": "photo-bosch-garden-05",
+      "scenario": "photo-bosch-garden",
+      "lane": "absent",
+      "caseTypes": [
+        "photo-detail"
+      ],
+      "screenshot": {
+        "path": "images/photo-bosch-garden--base.png",
+        "sha256": "e223bf78562e8b4fba7c68b74e24b37f6466eea0498265d229f00eda71d25c99",
+        "width": 1600,
+        "height": 1000
+      },
+      "template": {
+        "path": "templates/photo-bosch-garden-05.png",
+        "sha256": "bd4834d416059e7961b2097b07f00b3b46e226940490e6e16a886ab99e2de145"
+      },
+      "options": {},
+      "expected": {
+        "reason": "not-found"
+      },
+      "feature": null
+    },
+    {
+      "id": "photo-amsterdam-market-01",
+      "scenario": "photo-amsterdam-market",
+      "lane": "found",
+      "caseTypes": [
+        "photo-detail"
+      ],
+      "screenshot": {
+        "path": "images/photo-amsterdam-market--base.png",
+        "sha256": "e8a01f66e3630ade53412c42e2211b431674b6fc7e0124b5a046ff8d3d633169",
+        "width": 1600,
+        "height": 1000
+      },
+      "template": {
+        "path": "templates/photo-amsterdam-market-01.png",
+        "sha256": "3a63f812ba082fd561442593f3c481df71af90a24afc200b1d48b48f52c965fe"
+      },
+      "options": {},
+      "expected": {
+        "clickPoint": {
+          "x": 620,
+          "y": 253
+        },
+        "scale": 1
+      },
+      "feature": null
+    },
+    {
+      "id": "photo-amsterdam-market-02",
+      "scenario": "photo-amsterdam-market",
+      "lane": "found",
+      "caseTypes": [
+        "photo-detail",
+        "crowded",
+        "similar-colors"
+      ],
+      "screenshot": {
+        "path": "images/photo-amsterdam-market--base.png",
+        "sha256": "e8a01f66e3630ade53412c42e2211b431674b6fc7e0124b5a046ff8d3d633169",
+        "width": 1600,
+        "height": 1000
+      },
+      "template": {
+        "path": "templates/photo-amsterdam-market-02.png",
+        "sha256": "9518f08d597382424321b9ea58165b6b56dd17b1f4b52129b154244c5e7a148f"
+      },
+      "options": {},
+      "expected": {
+        "clickPoint": {
+          "x": 1208,
+          "y": 620
+        },
+        "scale": 1
+      },
+      "feature": null
+    },
+    {
+      "id": "photo-amsterdam-market-03",
+      "scenario": "photo-amsterdam-market",
+      "lane": "found",
+      "caseTypes": [
+        "photo-detail",
+        "crowded",
+        "similar-shapes"
+      ],
+      "screenshot": {
+        "path": "images/photo-amsterdam-market--base.png",
+        "sha256": "e8a01f66e3630ade53412c42e2211b431674b6fc7e0124b5a046ff8d3d633169",
+        "width": 1600,
+        "height": 1000
+      },
+      "template": {
+        "path": "templates/photo-amsterdam-market-03.png",
+        "sha256": "5fef45a4493dc1b59200bb721f0ae1650b5a2bfd63803f3170632907d4dce587"
+      },
+      "options": {},
+      "expected": {
+        "clickPoint": {
+          "x": 905,
+          "y": 800
+        },
+        "scale": 1
+      },
+      "feature": null
+    },
+    {
+      "id": "photo-amsterdam-market-04",
+      "scenario": "photo-amsterdam-market",
+      "lane": "absent",
+      "caseTypes": [
+        "photo-detail"
+      ],
+      "screenshot": {
+        "path": "images/photo-amsterdam-market--base.png",
+        "sha256": "e8a01f66e3630ade53412c42e2211b431674b6fc7e0124b5a046ff8d3d633169",
+        "width": 1600,
+        "height": 1000
+      },
+      "template": {
+        "path": "templates/photo-amsterdam-market-04.png",
+        "sha256": "84fded4529cde30a08d9be1041771d4444e0ebb9f677b9ec0be4a3e97be47f39"
+      },
+      "options": {},
+      "expected": {
+        "reason": "not-found"
+      },
+      "feature": null
+    },
+    {
+      "id": "ui-dashboard-01",
+      "scenario": "ui-dashboard",
+      "lane": "found",
+      "caseTypes": [
+        "similar-colors"
+      ],
+      "screenshot": {
+        "path": "images/ui-dashboard--base.png",
+        "sha256": "5dbb7a43ddf39f3dca94e134c207d9481593798943c87d7e8b90a00a7674bda2",
+        "width": 1280,
+        "height": 720
+      },
+      "template": {
+        "path": "templates/ui-dashboard-01.png",
+        "sha256": "e8dbb338f0786ff66027b19e956071e25e3f433998d004dc96fe8d30a030a1c1"
+      },
+      "options": {},
+      "expected": {
+        "clickPoint": {
+          "x": 221,
+          "y": 208
+        },
+        "scale": 1
+      },
+      "feature": null
+    },
+    {
+      "id": "ui-dashboard-02",
+      "scenario": "ui-dashboard",
+      "lane": "found",
+      "caseTypes": [
+        "similar-colors"
+      ],
+      "screenshot": {
+        "path": "images/ui-dashboard--base.png",
+        "sha256": "5dbb7a43ddf39f3dca94e134c207d9481593798943c87d7e8b90a00a7674bda2",
+        "width": 1280,
+        "height": 720
+      },
+      "template": {
+        "path": "templates/ui-dashboard-02.png",
+        "sha256": "d55044e827be5d1c257fc8b77b9f1fbfa4e9971377e915cac96dd2e65e3b9b4a"
+      },
+      "options": {},
+      "expected": {
+        "clickPoint": {
+          "x": 336,
+          "y": 208
+        },
+        "scale": 1
+      },
+      "feature": null
+    },
+    {
+      "id": "ui-dashboard-03",
+      "scenario": "ui-dashboard",
+      "lane": "found",
+      "caseTypes": [
+        "similar-shapes"
+      ],
+      "screenshot": {
+        "path": "images/ui-dashboard--base.png",
+        "sha256": "5dbb7a43ddf39f3dca94e134c207d9481593798943c87d7e8b90a00a7674bda2",
+        "width": 1280,
+        "height": 720
+      },
+      "template": {
+        "path": "templates/ui-dashboard-03.png",
+        "sha256": "48a1036201f443742bd4a57aed4b445b6f47c72ea3c904905ac5ac54a66a9662"
+      },
+      "options": {},
+      "expected": {
+        "clickPoint": {
+          "x": 747,
+          "y": 209
+        },
+        "scale": 1
+      },
+      "feature": null
+    },
+    {
+      "id": "ui-dashboard-04",
+      "scenario": "ui-dashboard",
+      "lane": "ambiguous",
+      "caseTypes": [
+        "crowded"
+      ],
+      "screenshot": {
+        "path": "images/ui-dashboard--base.png",
+        "sha256": "5dbb7a43ddf39f3dca94e134c207d9481593798943c87d7e8b90a00a7674bda2",
+        "width": 1280,
+        "height": 720
+      },
+      "template": {
+        "path": "templates/ui-dashboard-04.png",
+        "sha256": "1f619116e60c4b649852175f4a42407b5db79750ecbc6c202e850cf9643124df"
+      },
+      "options": {},
+      "expected": {
+        "reason": "ambiguous"
+      },
+      "feature": null
+    },
+    {
+      "id": "ui-dashboard-05",
+      "scenario": "ui-dashboard",
+      "lane": "found",
+      "caseTypes": [
+        "region",
+        "crowded"
+      ],
+      "screenshot": {
+        "path": "images/ui-dashboard--base.png",
+        "sha256": "5dbb7a43ddf39f3dca94e134c207d9481593798943c87d7e8b90a00a7674bda2",
+        "width": 1280,
+        "height": 720
+      },
+      "template": {
+        "path": "templates/ui-dashboard-05.png",
+        "sha256": "1f619116e60c4b649852175f4a42407b5db79750ecbc6c202e850cf9643124df"
+      },
+      "options": {
+        "region": {
+          "x": 530,
+          "y": 385,
+          "width": 89,
+          "height": 61
+        }
+      },
+      "expected": {
+        "clickPoint": {
+          "x": 574,
+          "y": 415
+        },
+        "scale": 1
+      },
+      "feature": null
+    },
+    {
+      "id": "ui-dashboard-06",
+      "scenario": "ui-dashboard",
+      "lane": "found",
+      "caseTypes": [
+        "click-offset"
+      ],
+      "screenshot": {
+        "path": "images/ui-dashboard--base.png",
+        "sha256": "5dbb7a43ddf39f3dca94e134c207d9481593798943c87d7e8b90a00a7674bda2",
+        "width": 1280,
+        "height": 720
+      },
+      "template": {
+        "path": "templates/ui-dashboard-06.png",
+        "sha256": "25dd4365cd329631dbefe834fb69be19ba2b067d7bd088476f1aba005730edfb"
+      },
+      "options": {
+        "clickOffset": {
+          "x": 8,
+          "y": 10
+        }
+      },
+      "expected": {
+        "clickPoint": {
+          "x": 673,
+          "y": 336
+        },
+        "scale": 1
+      },
+      "feature": null
+    },
+    {
+      "id": "ui-dashboard-07",
+      "scenario": "ui-dashboard",
+      "lane": "found",
+      "caseTypes": [
+        "scale"
+      ],
+      "screenshot": {
+        "path": "images/ui-dashboard--z110.png",
+        "sha256": "d30b6a0ec95073df2f8fc3bb233ed5dee12795cf609ea4a4114d5b36c69854c0",
+        "width": 1280,
+        "height": 720
+      },
+      "template": {
+        "path": "templates/ui-dashboard-07.png",
+        "sha256": "6c8702e56e8058d2545e17f7fd5ca2bd50de50cb6fc8c1f957bc87251657d229"
+      },
+      "options": {
+        "scales": [
+          1,
+          1.1
+        ]
+      },
+      "expected": {
+        "clickPoint": {
+          "x": 803,
+          "y": 422
+        },
+        "scale": 1.1
+      },
+      "feature": null
+    },
+    {
+      "id": "ui-dashboard-08",
+      "scenario": "ui-dashboard",
+      "lane": "found",
+      "caseTypes": [
+        "scale"
+      ],
+      "screenshot": {
+        "path": "images/ui-dashboard--z125.png",
+        "sha256": "bc964b6c5dde6db4efa28791c2a87396f69f16f688f351d56d9fe36e7bfad255",
+        "width": 1280,
+        "height": 720
+      },
+      "template": {
+        "path": "templates/ui-dashboard-08.png",
+        "sha256": "6c8702e56e8058d2545e17f7fd5ca2bd50de50cb6fc8c1f957bc87251657d229"
+      },
+      "options": {
+        "scales": [
+          1,
+          1.25
+        ]
+      },
+      "expected": {
+        "clickPoint": {
+          "x": 913,
+          "y": 480
+        },
+        "scale": 1.25
+      },
+      "feature": null
+    },
+    {
+      "id": "ui-dashboard-09",
+      "scenario": "ui-dashboard",
+      "lane": "found",
+      "caseTypes": [
+        "theme"
+      ],
+      "screenshot": {
+        "path": "images/ui-dashboard--dark.png",
+        "sha256": "aa4b2cfff35d63bea78fec724dc07f9ccbe1be9ede12e9101daade4c82e7cd84",
+        "width": 1280,
+        "height": 720
+      },
+      "template": {
+        "path": "templates/ui-dashboard-09.png",
+        "sha256": "35586b836b911540d3f35c95bcbc34b565bb436367f8b612dd3b8b7e0669e664"
+      },
+      "options": {},
+      "expected": {
+        "clickPoint": {
+          "x": 809,
+          "y": 209
+        },
+        "scale": 1
+      },
+      "feature": null
+    },
+    {
+      "id": "ui-dashboard-10",
+      "scenario": "ui-dashboard",
+      "lane": "found",
+      "caseTypes": [
+        "anti-aliasing"
+      ],
+      "screenshot": {
+        "path": "images/ui-dashboard--aa.png",
+        "sha256": "96f73885abd881798d3e99c09e3bfbcbc821294235687c20c870aae92cefa2b6",
+        "width": 1280,
+        "height": 720
+      },
+      "template": {
+        "path": "templates/ui-dashboard-10.png",
+        "sha256": "e8dbb338f0786ff66027b19e956071e25e3f433998d004dc96fe8d30a030a1c1"
+      },
+      "options": {},
+      "expected": {
+        "clickPoint": {
+          "x": 221,
+          "y": 208
+        },
+        "scale": 1
+      },
+      "feature": null
+    },
+    {
+      "id": "ui-dashboard-11",
+      "scenario": "ui-dashboard",
+      "lane": "found",
+      "caseTypes": [
+        "occlusion"
+      ],
+      "screenshot": {
+        "path": "images/ui-dashboard--covered.png",
+        "sha256": "0e2a1403aa053581ac8c3d097c25ce809a48b6d5c168e58e8202175183378e77",
+        "width": 1280,
+        "height": 720
+      },
+      "template": {
+        "path": "templates/ui-dashboard-11.png",
+        "sha256": "6c8702e56e8058d2545e17f7fd5ca2bd50de50cb6fc8c1f957bc87251657d229"
+      },
+      "options": {},
+      "expected": {
+        "clickPoint": {
+          "x": 730,
+          "y": 384
+        },
+        "scale": 1
+      },
+      "feature": null
+    },
+    {
+      "id": "ui-dashboard-12",
+      "scenario": "ui-dashboard",
+      "lane": "absent",
+      "caseTypes": [],
+      "screenshot": {
+        "path": "images/ui-dashboard--base.png",
+        "sha256": "5dbb7a43ddf39f3dca94e134c207d9481593798943c87d7e8b90a00a7674bda2",
+        "width": 1280,
+        "height": 720
+      },
+      "template": {
+        "path": "templates/ui-dashboard-12.png",
+        "sha256": "a164e7ce917c2148992145e294ebd9a8890e90f004e4f654645d27385c01140c"
+      },
+      "options": {},
+      "expected": {
+        "reason": "not-found"
+      },
+      "feature": null
+    },
+    {
+      "id": "ui-dashboard-13",
+      "scenario": "ui-dashboard",
+      "lane": "invalid",
+      "caseTypes": [],
+      "screenshot": {
+        "path": "images/ui-dashboard--base.png",
+        "sha256": "5dbb7a43ddf39f3dca94e134c207d9481593798943c87d7e8b90a00a7674bda2",
+        "width": 1280,
+        "height": 720
+      },
+      "template": {
+        "path": "templates/ui-dashboard-13.png",
+        "sha256": "e13aff306856522ff7d65e67c5c39c0fe6274fe2896e9ee71a55e32c205cf5da"
+      },
+      "options": {},
+      "expected": {
+        "reason": "invalid-template"
+      },
+      "feature": null
+    },
+    {
+      "id": "ui-dashboard-14",
+      "scenario": "ui-dashboard",
+      "lane": "invalid",
+      "caseTypes": [
+        "region"
+      ],
+      "screenshot": {
+        "path": "images/ui-dashboard--base.png",
+        "sha256": "5dbb7a43ddf39f3dca94e134c207d9481593798943c87d7e8b90a00a7674bda2",
+        "width": 1280,
+        "height": 720
+      },
+      "template": {
+        "path": "templates/ui-dashboard-14.png",
+        "sha256": "6c8702e56e8058d2545e17f7fd5ca2bd50de50cb6fc8c1f957bc87251657d229"
+      },
+      "options": {
+        "region": {
+          "x": 400,
+          "y": 300,
+          "width": 50,
+          "height": 20
+        }
+      },
+      "expected": {
+        "reason": "invalid-size"
+      },
+      "feature": null
+    },
+    {
+      "id": "ui-dashboard-15",
+      "scenario": "ui-dashboard",
+      "lane": "invalid",
+      "caseTypes": [],
+      "screenshot": {
+        "path": "images/ui-dashboard--base.png",
+        "sha256": "5dbb7a43ddf39f3dca94e134c207d9481593798943c87d7e8b90a00a7674bda2",
+        "width": 1280,
+        "height": 720
+      },
+      "template": {
+        "path": "templates/ui-dashboard-15.png",
+        "sha256": "19d74f6eab76bbb18c218d23eb886f86775284803b8ad6f0c1e77e7668120a56"
+      },
+      "options": {
+        "region": {
+          "x": 300,
+          "y": 300,
+          "width": 80,
+          "height": 0
+        }
+      },
+      "expected": {
+        "reason": "invalid-region"
+      },
+      "feature": null
+    },
+    {
+      "id": "ui-dashboard-16",
+      "scenario": "ui-dashboard",
+      "lane": "invalid",
+      "caseTypes": [],
+      "screenshot": {
+        "path": "images/ui-dashboard--base.png",
+        "sha256": "5dbb7a43ddf39f3dca94e134c207d9481593798943c87d7e8b90a00a7674bda2",
+        "width": 1280,
+        "height": 720
+      },
+      "template": {
+        "path": "templates/ui-dashboard-16.png",
+        "sha256": "19d74f6eab76bbb18c218d23eb886f86775284803b8ad6f0c1e77e7668120a56"
+      },
+      "options": {
+        "fullPage": true,
+        "region": "main"
+      },
+      "expected": {
+        "reason": "invalid-options"
+      },
+      "feature": null
+    },
+    {
+      "id": "ui-dashboard-17",
+      "scenario": "ui-dashboard",
+      "lane": "found",
+      "caseTypes": [
+        "similar-colors",
+        "theme"
+      ],
+      "screenshot": {
+        "path": "images/ui-dashboard--dark.png",
+        "sha256": "aa4b2cfff35d63bea78fec724dc07f9ccbe1be9ede12e9101daade4c82e7cd84",
+        "width": 1280,
+        "height": 720
+      },
+      "template": {
+        "path": "templates/ui-dashboard-17.png",
+        "sha256": "d55044e827be5d1c257fc8b77b9f1fbfa4e9971377e915cac96dd2e65e3b9b4a"
+      },
+      "options": {},
+      "expected": {
+        "clickPoint": {
+          "x": 336,
+          "y": 208
+        },
+        "scale": 1
+      },
+      "feature": null
+    },
+    {
+      "id": "ui-dashboard-18",
+      "scenario": "ui-dashboard",
+      "lane": "found",
+      "caseTypes": [
+        "similar-shapes",
+        "scale"
+      ],
+      "screenshot": {
+        "path": "images/ui-dashboard--z125.png",
+        "sha256": "bc964b6c5dde6db4efa28791c2a87396f69f16f688f351d56d9fe36e7bfad255",
+        "width": 1280,
+        "height": 720
+      },
+      "template": {
+        "path": "templates/ui-dashboard-18.png",
+        "sha256": "48a1036201f443742bd4a57aed4b445b6f47c72ea3c904905ac5ac54a66a9662"
+      },
+      "options": {
+        "scales": [
+          1,
+          1.25
+        ]
+      },
+      "expected": {
+        "clickPoint": {
+          "x": 934,
+          "y": 262
+        },
+        "scale": 1.25
+      },
+      "feature": null
+    },
+    {
+      "id": "lab-admin-01",
+      "scenario": "lab-admin",
+      "lane": "found",
+      "caseTypes": [
+        "region"
+      ],
+      "screenshot": {
+        "path": "images/lab-admin--base.png",
+        "sha256": "dddf57afb36e562cd80aa073ababd9051a1b2fadd1741d451263460d3c31acd7",
+        "width": 1280,
+        "height": 720
+      },
+      "template": {
+        "path": "templates/lab-admin-01.png",
+        "sha256": "a164e7ce917c2148992145e294ebd9a8890e90f004e4f654645d27385c01140c"
+      },
+      "options": {
+        "region": {
+          "x": 968,
+          "y": 0,
+          "width": 175,
+          "height": 114
+        }
+      },
+      "expected": {
+        "clickPoint": {
+          "x": 1055,
+          "y": 55
+        },
+        "scale": 1
+      },
+      "feature": null
+    },
+    {
+      "id": "lab-admin-02",
+      "scenario": "lab-admin",
+      "lane": "ambiguous",
+      "caseTypes": [
+        "crowded",
+        "region"
+      ],
+      "screenshot": {
+        "path": "images/lab-admin--base.png",
+        "sha256": "dddf57afb36e562cd80aa073ababd9051a1b2fadd1741d451263460d3c31acd7",
+        "width": 1280,
+        "height": 720
+      },
+      "template": {
+        "path": "templates/lab-admin-02.png",
+        "sha256": "223de8c0a9aa38cde4f9140c28b9c9f455d273608e28784ec4f1f414f04c6c0f"
+      },
+      "options": {
+        "region": {
+          "x": 300,
+          "y": 420,
+          "width": 960,
+          "height": 290
+        }
+      },
+      "expected": {
+        "reason": "ambiguous"
+      },
+      "feature": null
+    },
+    {
+      "id": "lab-admin-03",
+      "scenario": "lab-admin",
+      "lane": "found",
+      "caseTypes": [
+        "crowded",
+        "region"
+      ],
+      "screenshot": {
+        "path": "images/lab-admin--base.png",
+        "sha256": "dddf57afb36e562cd80aa073ababd9051a1b2fadd1741d451263460d3c31acd7",
+        "width": 1280,
+        "height": 720
+      },
+      "template": {
+        "path": "templates/lab-admin-03.png",
+        "sha256": "223de8c0a9aa38cde4f9140c28b9c9f455d273608e28784ec4f1f414f04c6c0f"
+      },
+      "options": {
+        "region": {
+          "x": 927,
+          "y": 539,
+          "width": 185,
+          "height": 114
+        }
+      },
+      "expected": {
+        "clickPoint": {
+          "x": 1019,
+          "y": 596
+        },
+        "scale": 1
+      },
+      "feature": null
+    },
+    {
+      "id": "photo-apollo13-01",
+      "scenario": "photo-apollo13",
+      "lane": "found",
+      "caseTypes": [
+        "photo-detail",
+        "face"
+      ],
+      "screenshot": {
+        "path": "images/photo-apollo13--base.png",
+        "sha256": "900996151fbe4c6379c4f258072270efb7d9abc2cf445f638e82877caf8e2b5d",
+        "width": 1600,
+        "height": 1000
+      },
+      "template": {
+        "path": "templates/photo-apollo13-01.png",
+        "sha256": "1fc2c3ea834907070b3cf788096dff4c9822eb4e5c77068c812d0a1e854888ac"
+      },
+      "options": {},
+      "expected": {
+        "clickPoint": {
+          "x": 750,
+          "y": 475
+        },
+        "scale": 1
+      },
+      "feature": null
+    },
+    {
+      "id": "photo-apollo13-02",
+      "scenario": "photo-apollo13",
+      "lane": "found",
+      "caseTypes": [
+        "photo-detail",
+        "face",
+        "scale"
+      ],
+      "screenshot": {
+        "path": "images/photo-apollo13--s110.png",
+        "sha256": "b338a9786be32a8ae6bca1557ba0bbfe2b11136f7798a6fd88106dbe6625df7e",
+        "width": 1600,
+        "height": 1000
+      },
+      "template": {
+        "path": "templates/photo-apollo13-02.png",
+        "sha256": "0cf7c642165040b23bf5a3eea7203f032dc1244e6f2b447b5fd16648ea53a817"
+      },
+      "options": {
+        "scales": [
+          1,
+          1.1
+        ]
+      },
+      "expected": {
+        "clickPoint": {
+          "x": 1270,
+          "y": 654
+        },
+        "scale": 1.1
+      },
+      "feature": null
+    },
+    {
+      "id": "photo-apollo13-03",
+      "scenario": "photo-apollo13",
+      "lane": "found",
+      "caseTypes": [
+        "photo-detail",
+        "face",
+        "scale"
+      ],
+      "screenshot": {
+        "path": "images/photo-apollo13--s90.png",
+        "sha256": "c47d9a42213da670d2b4ba6831655abb7712b518db23da9ec9081672076525a3",
+        "width": 1600,
+        "height": 1000
+      },
+      "template": {
+        "path": "templates/photo-apollo13-03.png",
+        "sha256": "9d1869d39e5ccc9469d26aa604b687ae5d57cd40c8ed01c55ebac2d14cb0b279"
+      },
+      "options": {
+        "scales": [
+          0.9,
+          1
+        ]
+      },
+      "expected": {
+        "clickPoint": {
+          "x": 387,
+          "y": 360
+        },
+        "scale": 0.9
+      },
+      "feature": null
+    },
+    {
+      "id": "photo-apollo13-04",
+      "scenario": "photo-apollo13",
+      "lane": "ambiguous",
+      "caseTypes": [
+        "photo-detail",
+        "face"
+      ],
+      "screenshot": {
+        "path": "images/photo-apollo13--twin.png",
+        "sha256": "41c365df12e00c8d153e0918a409120ff5abf8ce751b9f1f93bef2cfeafe8382",
+        "width": 1600,
+        "height": 1000
+      },
+      "template": {
+        "path": "templates/photo-apollo13-04.png",
+        "sha256": "1cf1b6ce54450a5656b2758294a13b782bc5c07fecf5ba10c3801e75458faccf"
+      },
+      "options": {},
+      "expected": {
+        "reason": "ambiguous"
+      },
+      "feature": null
+    },
+    {
+      "id": "photo-apollo13-05",
+      "scenario": "photo-apollo13",
+      "lane": "absent",
+      "caseTypes": [
+        "photo-detail",
+        "face"
+      ],
+      "screenshot": {
+        "path": "images/photo-apollo13--base.png",
+        "sha256": "900996151fbe4c6379c4f258072270efb7d9abc2cf445f638e82877caf8e2b5d",
+        "width": 1600,
+        "height": 1000
+      },
+      "template": {
+        "path": "templates/photo-apollo13-05.png",
+        "sha256": "675af101bcc7cc145e27a7e9533dcc9d60e97ebca969ae79a7b1a0190f5b9c0a"
+      },
+      "options": {},
+      "expected": {
+        "reason": "not-found"
+      },
+      "feature": null
+    },
+    {
+      "id": "photo-usgs-tesla-01",
+      "scenario": "photo-usgs-tesla",
+      "lane": "found",
+      "caseTypes": [
+        "photo-detail",
+        "map-icon"
+      ],
+      "screenshot": {
+        "path": "images/photo-usgs-tesla--base.png",
+        "sha256": "e4f870e3a9ce2e7ed05efc7f57f83bf676596ca38612e73830aff056108ba94f",
+        "width": 1600,
+        "height": 1000
+      },
+      "template": {
+        "path": "templates/photo-usgs-tesla-01.png",
+        "sha256": "d520d144b77120b260677a7920b8cc991b4e7f511a8531c05d401ed2aa746621"
+      },
+      "options": {},
+      "expected": {
+        "clickPoint": {
+          "x": 248,
+          "y": 372
+        },
+        "scale": 1
+      },
+      "feature": null
+    },
+    {
+      "id": "photo-usgs-tesla-02",
+      "scenario": "photo-usgs-tesla",
+      "lane": "found",
+      "caseTypes": [
+        "photo-detail",
+        "map-icon",
+        "scale"
+      ],
+      "screenshot": {
+        "path": "images/photo-usgs-tesla--s110.png",
+        "sha256": "d97b3328f01961d40f96eb1ad3a50984e941b183c5287f6eb06a9e8658829ff9",
+        "width": 1600,
+        "height": 1000
+      },
+      "template": {
+        "path": "templates/photo-usgs-tesla-02.png",
+        "sha256": "1351cbe6597983f16380983e2e03c063fa8f260a8c4fbb82a852c41b49cee33f"
+      },
+      "options": {
+        "scales": [
+          1,
+          1.1
+        ]
+      },
+      "expected": {
+        "clickPoint": {
+          "x": 566,
+          "y": 368
+        },
+        "scale": 1.1
+      },
+      "feature": null
+    },
+    {
+      "id": "photo-usgs-tesla-03",
+      "scenario": "photo-usgs-tesla",
+      "lane": "ambiguous",
+      "caseTypes": [
+        "photo-detail",
+        "map-icon"
+      ],
+      "screenshot": {
+        "path": "images/photo-usgs-tesla--twin.png",
+        "sha256": "4080e3f7d801b5b1320e49df9a02ae1d25b021e2c76bfa02a81f2c22390d5db7",
+        "width": 1600,
+        "height": 1000
+      },
+      "template": {
+        "path": "templates/photo-usgs-tesla-03.png",
+        "sha256": "3713cfdbfc8e30308b20ad972a4a7a77796f92fc0058c3a1cc04b0db97ae1e5d"
+      },
+      "options": {},
+      "expected": {
+        "reason": "ambiguous"
+      },
+      "feature": null
+    },
+    {
+      "id": "photo-usgs-tesla-04",
+      "scenario": "photo-usgs-tesla",
+      "lane": "absent",
+      "caseTypes": [
+        "photo-detail"
+      ],
+      "screenshot": {
+        "path": "images/photo-usgs-tesla--base.png",
+        "sha256": "e4f870e3a9ce2e7ed05efc7f57f83bf676596ca38612e73830aff056108ba94f",
+        "width": 1600,
+        "height": 1000
+      },
+      "template": {
+        "path": "templates/photo-usgs-tesla-04.png",
+        "sha256": "569b10714a05b74c4f43ce4f2316b575f24da327135ffabe623d21d9740a6cf7"
+      },
+      "options": {},
+      "expected": {
+        "reason": "not-found"
+      },
+      "feature": null
+    },
+    {
+      "id": "photo-bruegel-proverbs-01",
+      "scenario": "photo-bruegel-proverbs",
+      "lane": "found",
+      "caseTypes": [
+        "photo-detail",
+        "crowded"
+      ],
+      "screenshot": {
+        "path": "images/photo-bruegel-proverbs--base.png",
+        "sha256": "96e41fb273dc5c7a170a1dc7d78c2f68c70a9b5d0d820bfc93b203f962674d58",
+        "width": 1600,
+        "height": 1000
+      },
+      "template": {
+        "path": "templates/photo-bruegel-proverbs-01.png",
+        "sha256": "391f20866e839109fc55819751ffc9c9f30fc9e1e799c27e8db94005a7a116bc"
+      },
+      "options": {},
+      "expected": {
+        "clickPoint": {
+          "x": 775,
+          "y": 475
+        },
+        "scale": 1
+      },
+      "feature": null
+    },
+    {
+      "id": "photo-bruegel-proverbs-02",
+      "scenario": "photo-bruegel-proverbs",
+      "lane": "found",
+      "caseTypes": [
+        "photo-detail",
+        "scale"
+      ],
+      "screenshot": {
+        "path": "images/photo-bruegel-proverbs--s110.png",
+        "sha256": "09f694c20c9f76a99a252f5097b14f54d1791fef51397c639813fe2f75d6c1f6",
+        "width": 1600,
+        "height": 1000
+      },
+      "template": {
+        "path": "templates/photo-bruegel-proverbs-02.png",
+        "sha256": "675af101bcc7cc145e27a7e9533dcc9d60e97ebca969ae79a7b1a0190f5b9c0a"
+      },
+      "options": {
+        "scales": [
+          1,
+          1.1
+        ]
+      },
+      "expected": {
+        "clickPoint": {
+          "x": 1287,
+          "y": 418
+        },
+        "scale": 1.1
+      },
+      "feature": null
+    },
+    {
+      "id": "photo-bruegel-proverbs-03",
+      "scenario": "photo-bruegel-proverbs",
+      "lane": "ambiguous",
+      "caseTypes": [
+        "photo-detail",
+        "crowded"
+      ],
+      "screenshot": {
+        "path": "images/photo-bruegel-proverbs--twin.png",
+        "sha256": "2334b4ee68003ae4e9b68f4526011f40c044e15cb4dcfe26b50a43e6f7383862",
+        "width": 1600,
+        "height": 1000
+      },
+      "template": {
+        "path": "templates/photo-bruegel-proverbs-03.png",
+        "sha256": "d3988f8dc03bf19fc9dec2cb305fec10ae60a4f45762e2ee429fa47c76c24a13"
+      },
+      "options": {},
+      "expected": {
+        "reason": "ambiguous"
+      },
+      "feature": null
+    },
+    {
+      "id": "photo-bruegel-proverbs-04",
+      "scenario": "photo-bruegel-proverbs",
+      "lane": "found",
+      "caseTypes": [
+        "photo-detail",
+        "region"
+      ],
+      "screenshot": {
+        "path": "images/photo-bruegel-proverbs--twin.png",
+        "sha256": "2334b4ee68003ae4e9b68f4526011f40c044e15cb4dcfe26b50a43e6f7383862",
+        "width": 1600,
+        "height": 1000
+      },
+      "template": {
+        "path": "templates/photo-bruegel-proverbs-04.png",
+        "sha256": "d3988f8dc03bf19fc9dec2cb305fec10ae60a4f45762e2ee429fa47c76c24a13"
+      },
+      "options": {
+        "region": {
+          "x": 1076,
+          "y": 152,
+          "width": 234,
+          "height": 164
+        }
+      },
+      "expected": {
+        "clickPoint": {
+          "x": 1193,
+          "y": 234
+        },
+        "scale": 1
+      },
+      "feature": null
+    },
+    {
+      "id": "photo-bruegel-proverbs-05",
+      "scenario": "photo-bruegel-proverbs",
+      "lane": "absent",
+      "caseTypes": [
+        "photo-detail"
+      ],
+      "screenshot": {
+        "path": "images/photo-bruegel-proverbs--base.png",
+        "sha256": "96e41fb273dc5c7a170a1dc7d78c2f68c70a9b5d0d820bfc93b203f962674d58",
+        "width": 1600,
+        "height": 1000
+      },
+      "template": {
+        "path": "templates/photo-bruegel-proverbs-05.png",
+        "sha256": "9d1869d39e5ccc9469d26aa604b687ae5d57cd40c8ed01c55ebac2d14cb0b279"
+      },
+      "options": {},
+      "expected": {
+        "reason": "not-found"
+      },
+      "feature": null
+    },
+    {
+      "id": "photo-iss-night-01",
+      "scenario": "photo-iss-night",
+      "lane": "found",
+      "caseTypes": [
+        "photo-detail"
+      ],
+      "screenshot": {
+        "path": "images/photo-iss-night--base.png",
+        "sha256": "f352a91b1a458da1ff012f712b3f5a169385e32848a9a0ac7235c823c0f5fad0",
+        "width": 1600,
+        "height": 1000
+      },
+      "template": {
+        "path": "templates/photo-iss-night-01.png",
+        "sha256": "569b10714a05b74c4f43ce4f2316b575f24da327135ffabe623d21d9740a6cf7"
+      },
+      "options": {},
+      "expected": {
+        "clickPoint": {
+          "x": 814,
+          "y": 675
+        },
+        "scale": 1
+      },
+      "feature": null
+    },
+    {
+      "id": "photo-iss-night-02",
+      "scenario": "photo-iss-night",
+      "lane": "found",
+      "caseTypes": [
+        "photo-detail",
+        "scale"
+      ],
+      "screenshot": {
+        "path": "images/photo-iss-night--s110.png",
+        "sha256": "969d220216df197f49208afeeac2cc3652c03b7d4f7fae332caa2dbfd8fe9541",
+        "width": 1600,
+        "height": 1000
+      },
+      "template": {
+        "path": "templates/photo-iss-night-02.png",
+        "sha256": "54f903fef21ddd69326fc129d44badb9408bcb29f2856e947e91102223e3060f"
+      },
+      "options": {
+        "scales": [
+          1,
+          1.1
+        ]
+      },
+      "expected": {
+        "clickPoint": {
+          "x": 1228,
+          "y": 252
+        },
+        "scale": 1.1
+      },
+      "feature": null
+    },
+    {
+      "id": "photo-iss-night-03",
+      "scenario": "photo-iss-night",
+      "lane": "ambiguous",
+      "caseTypes": [
+        "photo-detail"
+      ],
+      "screenshot": {
+        "path": "images/photo-iss-night--twin.png",
+        "sha256": "f89d8dd307d0de714c88953e6de9ad77fa82ec3d23d08086178c36fef28d5930",
+        "width": 1600,
+        "height": 1000
+      },
+      "template": {
+        "path": "templates/photo-iss-night-03.png",
+        "sha256": "39f06fbcdaec67d08d197301e08dd768511a0ce94ab4646439131dd426d25f73"
+      },
+      "options": {},
+      "expected": {
+        "reason": "ambiguous"
+      },
+      "feature": null
+    },
+    {
+      "id": "photo-iss-night-04",
+      "scenario": "photo-iss-night",
+      "lane": "absent",
+      "caseTypes": [
+        "photo-detail"
+      ],
+      "screenshot": {
+        "path": "images/photo-iss-night--base.png",
+        "sha256": "f352a91b1a458da1ff012f712b3f5a169385e32848a9a0ac7235c823c0f5fad0",
+        "width": 1600,
+        "height": 1000
+      },
+      "template": {
+        "path": "templates/photo-iss-night-04.png",
+        "sha256": "d520d144b77120b260677a7920b8cc991b4e7f511a8531c05d401ed2aa746621"
+      },
+      "options": {},
+      "expected": {
+        "reason": "not-found"
+      },
+      "feature": null
+    }
+  ]
+}

@@ -1,0 +1,2647 @@
+{
+  "schema": "cep-vision-report/1",
+  "runId": "20261213T093929Z",
+  "status": "complete",
+  "statusReason": "",
+  "engine": {
+    "id": "baseline",
+    "package": "opencv-wasm",
+    "version": "4.3.0-10",
+    "kind": "baseline",
+    "shortlistOrder": 0,
+    "smoke": {
+      "status": "pass",
+      "matchTemplate": true,
+      "init": "sync",
+      "offline": true,
+      "licenseFiles": [
+        {
+          "package": "opencv-wasm",
+          "files": [
+            "LICENSE"
+          ]
+        }
+      ],
+      "notes": "opencv-wasm@4.3.0-10: ui-toolbar-01 peak (173,155) score 1.0000, expected (173,155)",
+      "checkedAt": "2026-12-12T16:08:16.945Z"
+    }
+  },
+  "environment": {
+    "cpuModel": "Intel(R) Core(TM) i5-6400 CPU @ 2.70GHz",
+    "kernel": "7.3.6-300.fc45.x86_64",
+    "podman": "6.2.1",
+    "imageDigest": "0a49bc1f1814d89d468dd305daddc38a0626dc8d42d47c6963cad9445f8d52da",
+    "imageSizeBytes": 4513983915,
+    "node": "v26.13.1",
+    "playwright": "1.65.1",
+    "cepVersion": "0.31.0",
+    "commit": "36e35b5bbd0a122afaa28fb2812a19617291a495-dirty",
+    "command": "python3 /home/lausser/git/check_cep/src/check_cep --image check_cep:bench-baseline --host-name vision-bench --service-description baseline --probe-location bench --test-artifact /home/lausser/git/check_cep/tests/vision-bench/harness --test-artifact /home/lausser/git/check_cep/tests/vision-bench/corpus --result-dir /home/lausser/git/check_cep/tests/vision-bench/reports/baseline/20261213T093929Z/rounds/r01/%t --timeout 2465 --environ VISION_BENCH_ENGINE=baseline --environ VISION_BENCH_ROUND=1 --environ VISION_BENCH_SEED=32 --environ VISION_BENCH_BUDGET_S=2465 --environ VISION_BENCH_SKIP_FEATURE_CASES=0"
+  },
+  "corpus": {
+    "version": "1.0.0",
+    "manifestSha256": "a0934bfb9501009897f2760482953e69ebdb6fa2dadcdfaceb16a54d804a2cb4"
+  },
+  "gate": {
+    "version": 1,
+    "sha256": "08c5cb1e12869b93a51b3e341c9e1b72bc22bdb5143e33ac097b892b553049ee"
+  },
+  "protocol": {
+    "rounds": 20,
+    "warmupPerCase": 3,
+    "measuredPerCasePerRound": 1,
+    "seed": 32,
+    "pairedWith": null,
+    "roundOrder": [
+      "s1-4.12",
+      "baseline",
+      "baseline",
+      "s1-4.12",
+      "s1-4.12",
+      "baseline",
+      "baseline",
+      "s1-4.12",
+      "s1-4.12",
+      "baseline",
+      "s1-4.12",
+      "baseline",
+      "s1-4.12",
+      "baseline",
+      "baseline",
+      "s1-4.12",
+      "s1-4.12",
+      "baseline",
+      "baseline",
+      "s1-4.12",
+      "baseline",
+      "s1-4.12",
+      "s1-4.12",
+      "baseline",
+      "baseline",
+      "s1-4.12",
+      "baseline",
+      "s1-4.12",
+      "s1-4.12",
+      "baseline",
+      "s1-4.12",
+      "baseline",
+      "baseline",
+      "s1-4.12",
+      "s1-4.12",
+      "baseline",
+      "baseline",
+      "s1-4.12",
+      "s1-4.12",
+      "baseline"
+    ],
+    "skipFeatureCases": false,
+    "resourceRunId": null
+  },
+  "cases": [
+    {
+      "caseId": "ui-toolbar-01",
+      "reason": "found",
+      "clickPoint": {
+        "x": 217,
+        "y": 175
+      },
+      "scale": 1,
+      "positionError": 0,
+      "outcome": "correct",
+      "decisionsIdentical": true,
+      "timing": {
+        "warmMedianMs": 209.536,
+        "warmP95Ms": 215.731,
+        "warmMad": 3.949,
+        "samples": 20
+      },
+      "error": null,
+      "captureMedianMs": 38.6,
+      "debugSha256": null
+    },
+    {
+      "caseId": "ui-toolbar-02",
+      "reason": "found",
+      "clickPoint": {
+        "x": 324,
+        "y": 175
+      },
+      "scale": 1,
+      "positionError": 0,
+      "outcome": "correct",
+      "decisionsIdentical": true,
+      "timing": {
+        "warmMedianMs": 209.244,
+        "warmP95Ms": 212.694,
+        "warmMad": 2.578,
+        "samples": 20
+      },
+      "error": null,
+      "captureMedianMs": 28.499,
+      "debugSha256": null
+    },
+    {
+      "caseId": "ui-toolbar-03",
+      "reason": "found",
+      "clickPoint": {
+        "x": 265,
+        "y": 274
+      },
+      "scale": 1,
+      "positionError": 0,
+      "outcome": "correct",
+      "decisionsIdentical": true,
+      "timing": {
+        "warmMedianMs": 198.243,
+        "warmP95Ms": 219.877,
+        "warmMad": 3.446,
+        "samples": 20
+      },
+      "error": null,
+      "captureMedianMs": 39.088,
+      "debugSha256": null
+    },
+    {
+      "caseId": "ui-toolbar-04",
+      "reason": "found",
+      "clickPoint": {
+        "x": 475,
+        "y": 274
+      },
+      "scale": 1,
+      "positionError": 0,
+      "outcome": "correct",
+      "decisionsIdentical": true,
+      "timing": {
+        "warmMedianMs": 198.159,
+        "warmP95Ms": 212.409,
+        "warmMad": 2.085,
+        "samples": 20
+      },
+      "error": null,
+      "captureMedianMs": 39.205,
+      "debugSha256": null
+    },
+    {
+      "caseId": "ui-toolbar-05",
+      "reason": "ambiguous",
+      "clickPoint": {
+        "x": 1080,
+        "y": 370
+      },
+      "scale": 1,
+      "positionError": null,
+      "outcome": "correct",
+      "decisionsIdentical": true,
+      "timing": {
+        "warmMedianMs": 199.033,
+        "warmP95Ms": 205.97,
+        "warmMad": 2.89,
+        "samples": 20
+      },
+      "error": null,
+      "captureMedianMs": 37.185,
+      "debugSha256": null
+    },
+    {
+      "caseId": "ui-toolbar-06",
+      "reason": "found",
+      "clickPoint": {
+        "x": 1080,
+        "y": 408
+      },
+      "scale": 1,
+      "positionError": 0,
+      "outcome": "correct",
+      "decisionsIdentical": true,
+      "timing": {
+        "warmMedianMs": 3.489,
+        "warmP95Ms": 3.894,
+        "warmMad": 0.091,
+        "samples": 20
+      },
+      "error": null,
+      "captureMedianMs": 29.662,
+      "debugSha256": null
+    },
+    {
+      "caseId": "ui-toolbar-07",
+      "reason": "found",
+      "clickPoint": {
+        "x": 192,
+        "y": 539
+      },
+      "scale": 1,
+      "positionError": 0,
+      "outcome": "correct",
+      "decisionsIdentical": true,
+      "timing": {
+        "warmMedianMs": 229.863,
+        "warmP95Ms": 236.975,
+        "warmMad": 3.341,
+        "samples": 20
+      },
+      "error": null,
+      "captureMedianMs": 36.327,
+      "debugSha256": null
+    },
+    {
+      "caseId": "ui-toolbar-08",
+      "reason": "found",
+      "clickPoint": {
+        "x": 567,
+        "y": 175
+      },
+      "scale": 1,
+      "positionError": 0,
+      "outcome": "correct",
+      "decisionsIdentical": true,
+      "timing": {
+        "warmMedianMs": 203.299,
+        "warmP95Ms": 210.973,
+        "warmMad": 1.853,
+        "samples": 20
+      },
+      "error": null,
+      "captureMedianMs": 35.428,
+      "debugSha256": null
+    },
+    {
+      "caseId": "ui-toolbar-09",
+      "reason": "not-found",
+      "clickPoint": {
+        "x": 624,
+        "y": 191
+      },
+      "scale": 1.1,
+      "positionError": 1.414,
+      "outcome": "missed",
+      "decisionsIdentical": true,
+      "timing": {
+        "warmMedianMs": 145.365,
+        "warmP95Ms": 151.553,
+        "warmMad": 3.481,
+        "samples": 20
+      },
+      "error": null,
+      "captureMedianMs": 37.729,
+      "debugSha256": null
+    },
+    {
+      "caseId": "ui-toolbar-10",
+      "reason": "not-found",
+      "clickPoint": {
+        "x": 709,
+        "y": 218
+      },
+      "scale": 1.25,
+      "positionError": 1,
+      "outcome": "missed",
+      "decisionsIdentical": true,
+      "timing": {
+        "warmMedianMs": 147.918,
+        "warmP95Ms": 153.502,
+        "warmMad": 3.322,
+        "samples": 20
+      },
+      "error": null,
+      "captureMedianMs": 37.272,
+      "debugSha256": null
+    },
+    {
+      "caseId": "ui-toolbar-11",
+      "reason": "not-found",
+      "clickPoint": {
+        "x": 511,
+        "y": 157
+      },
+      "scale": 0.9,
+      "positionError": 1,
+      "outcome": "missed",
+      "decisionsIdentical": true,
+      "timing": {
+        "warmMedianMs": 138.359,
+        "warmP95Ms": 147.818,
+        "warmMad": 1.846,
+        "samples": 20
+      },
+      "error": null,
+      "captureMedianMs": 30.554,
+      "debugSha256": null
+    },
+    {
+      "caseId": "ui-toolbar-12",
+      "reason": "not-found",
+      "clickPoint": {
+        "x": 436,
+        "y": 176
+      },
+      "scale": 0.97,
+      "positionError": 1,
+      "outcome": "missed",
+      "decisionsIdentical": true,
+      "timing": {
+        "warmMedianMs": 201.709,
+        "warmP95Ms": 219.983,
+        "warmMad": 2.611,
+        "samples": 20
+      },
+      "error": null,
+      "captureMedianMs": 37.964,
+      "debugSha256": null
+    },
+    {
+      "caseId": "ui-toolbar-13",
+      "reason": "not-found",
+      "clickPoint": {
+        "x": 1080,
+        "y": 428
+      },
+      "scale": 1,
+      "positionError": 19,
+      "outcome": "missed",
+      "decisionsIdentical": true,
+      "timing": {
+        "warmMedianMs": 3.477,
+        "warmP95Ms": 3.858,
+        "warmMad": 0.063,
+        "samples": 20
+      },
+      "error": null,
+      "captureMedianMs": 29.549,
+      "debugSha256": null
+    },
+    {
+      "caseId": "ui-toolbar-14",
+      "reason": "found",
+      "clickPoint": {
+        "x": 436,
+        "y": 175
+      },
+      "scale": 1,
+      "positionError": 0,
+      "outcome": "correct",
+      "decisionsIdentical": true,
+      "timing": {
+        "warmMedianMs": 197.467,
+        "warmP95Ms": 203.47,
+        "warmMad": 1.468,
+        "samples": 20
+      },
+      "error": null,
+      "captureMedianMs": 35.875,
+      "debugSha256": null
+    },
+    {
+      "caseId": "ui-toolbar-15",
+      "reason": "not-found",
+      "clickPoint": {
+        "x": 567,
+        "y": 175
+      },
+      "scale": 1,
+      "positionError": 0,
+      "outcome": "missed",
+      "decisionsIdentical": true,
+      "timing": {
+        "warmMedianMs": 204.066,
+        "warmP95Ms": 214.872,
+        "warmMad": 2.323,
+        "samples": 20
+      },
+      "error": null,
+      "captureMedianMs": 33.091,
+      "debugSha256": null
+    },
+    {
+      "caseId": "ui-toolbar-16",
+      "reason": "not-found",
+      "clickPoint": {
+        "x": 1081,
+        "y": 386
+      },
+      "scale": 1.03,
+      "positionError": null,
+      "outcome": "correct",
+      "decisionsIdentical": true,
+      "timing": {
+        "warmMedianMs": 227.815,
+        "warmP95Ms": 244.693,
+        "warmMad": 4.648,
+        "samples": 20
+      },
+      "error": null,
+      "captureMedianMs": 34.108,
+      "debugSha256": null
+    },
+    {
+      "caseId": "ui-toolbar-17",
+      "reason": "invalid-template",
+      "clickPoint": null,
+      "scale": null,
+      "positionError": null,
+      "outcome": "correct",
+      "decisionsIdentical": true,
+      "timing": {
+        "warmMedianMs": 17.417,
+        "warmP95Ms": 22.238,
+        "warmMad": 0.458,
+        "samples": 20
+      },
+      "error": null,
+      "captureMedianMs": 44.166,
+      "debugSha256": null
+    },
+    {
+      "caseId": "ui-toolbar-18",
+      "reason": "unreadable-template",
+      "clickPoint": null,
+      "scale": null,
+      "positionError": null,
+      "outcome": "correct",
+      "decisionsIdentical": true,
+      "timing": {
+        "warmMedianMs": 16.176,
+        "warmP95Ms": 21.115,
+        "warmMad": 0.429,
+        "samples": 20
+      },
+      "error": null,
+      "captureMedianMs": 42.077,
+      "debugSha256": null
+    },
+    {
+      "caseId": "ui-toolbar-19",
+      "reason": "invalid-size",
+      "clickPoint": null,
+      "scale": null,
+      "positionError": null,
+      "outcome": "correct",
+      "decisionsIdentical": true,
+      "timing": {
+        "warmMedianMs": 0.933,
+        "warmP95Ms": 1.063,
+        "warmMad": 0.04,
+        "samples": 20
+      },
+      "error": null,
+      "captureMedianMs": 32.075,
+      "debugSha256": null
+    },
+    {
+      "caseId": "ui-toolbar-20",
+      "reason": "invalid-region",
+      "clickPoint": null,
+      "scale": null,
+      "positionError": null,
+      "outcome": "correct",
+      "decisionsIdentical": true,
+      "timing": {
+        "warmMedianMs": 0.566,
+        "warmP95Ms": 0.747,
+        "warmMad": 0.059,
+        "samples": 20
+      },
+      "error": null,
+      "captureMedianMs": 0,
+      "debugSha256": null
+    },
+    {
+      "caseId": "ui-toolbar-21",
+      "reason": "invalid-options",
+      "clickPoint": null,
+      "scale": null,
+      "positionError": null,
+      "outcome": "correct",
+      "decisionsIdentical": true,
+      "timing": {
+        "warmMedianMs": 0.554,
+        "warmP95Ms": 0.663,
+        "warmMad": 0.036,
+        "samples": 20
+      },
+      "error": null,
+      "captureMedianMs": 0,
+      "debugSha256": null
+    },
+    {
+      "caseId": "ui-toolbar-22",
+      "reason": "not-found",
+      "clickPoint": {
+        "x": 300,
+        "y": 250
+      },
+      "scale": 0.97,
+      "positionError": 42.438,
+      "outcome": "missed",
+      "decisionsIdentical": true,
+      "timing": {
+        "warmMedianMs": 197.741,
+        "warmP95Ms": 214.187,
+        "warmMad": 3.138,
+        "samples": 20
+      },
+      "error": null,
+      "captureMedianMs": 38.014,
+      "debugSha256": null
+    },
+    {
+      "caseId": "ui-toolbar-23",
+      "reason": "found",
+      "clickPoint": {
+        "x": 239,
+        "y": 192
+      },
+      "scale": 1.1,
+      "positionError": 0,
+      "outcome": "correct",
+      "decisionsIdentical": true,
+      "timing": {
+        "warmMedianMs": 149.771,
+        "warmP95Ms": 162.141,
+        "warmMad": 1.992,
+        "samples": 20
+      },
+      "error": null,
+      "captureMedianMs": 36.524,
+      "debugSha256": null
+    },
+    {
+      "caseId": "ui-toolbar-24",
+      "reason": "found",
+      "clickPoint": {
+        "x": 593,
+        "y": 341
+      },
+      "scale": 1.25,
+      "positionError": 0,
+      "outcome": "correct",
+      "decisionsIdentical": true,
+      "timing": {
+        "warmMedianMs": 136.016,
+        "warmP95Ms": 146.271,
+        "warmMad": 2.993,
+        "samples": 20
+      },
+      "error": null,
+      "captureMedianMs": 31.741,
+      "debugSha256": null
+    },
+    {
+      "caseId": "ui-toolbar-25",
+      "reason": "found",
+      "clickPoint": {
+        "x": 324,
+        "y": 175
+      },
+      "scale": 1,
+      "positionError": 0,
+      "outcome": "correct",
+      "decisionsIdentical": true,
+      "timing": {
+        "warmMedianMs": 209.581,
+        "warmP95Ms": 212.46,
+        "warmMad": 1.758,
+        "samples": 20
+      },
+      "error": null,
+      "captureMedianMs": 36.967,
+      "debugSha256": null
+    },
+    {
+      "caseId": "ui-grid-01",
+      "reason": "ambiguous",
+      "clickPoint": {
+        "x": 496,
+        "y": 339
+      },
+      "scale": 1,
+      "positionError": 0,
+      "outcome": "wrong-ambiguity",
+      "decisionsIdentical": true,
+      "timing": {
+        "warmMedianMs": 201.768,
+        "warmP95Ms": 230.929,
+        "warmMad": 3.231,
+        "samples": 20
+      },
+      "error": null,
+      "captureMedianMs": 40.397,
+      "debugSha256": null
+    },
+    {
+      "caseId": "ui-grid-02",
+      "reason": "ambiguous",
+      "clickPoint": {
+        "x": 396,
+        "y": 250
+      },
+      "scale": 1,
+      "positionError": null,
+      "outcome": "correct",
+      "decisionsIdentical": true,
+      "timing": {
+        "warmMedianMs": 229.119,
+        "warmP95Ms": 248.408,
+        "warmMad": 6.103,
+        "samples": 20
+      },
+      "error": null,
+      "captureMedianMs": 39.609,
+      "debugSha256": null
+    },
+    {
+      "caseId": "ui-grid-03",
+      "reason": "found",
+      "clickPoint": {
+        "x": 896,
+        "y": 450
+      },
+      "scale": 1,
+      "positionError": 0,
+      "outcome": "correct",
+      "decisionsIdentical": true,
+      "timing": {
+        "warmMedianMs": 5.596,
+        "warmP95Ms": 6.8,
+        "warmMad": 0.196,
+        "samples": 20
+      },
+      "error": null,
+      "captureMedianMs": 27.819,
+      "debugSha256": null
+    },
+    {
+      "caseId": "ui-grid-04",
+      "reason": "ambiguous",
+      "clickPoint": {
+        "x": 545,
+        "y": 385
+      },
+      "scale": 1.1,
+      "positionError": 1,
+      "outcome": "wrong-ambiguity",
+      "decisionsIdentical": true,
+      "timing": {
+        "warmMedianMs": 140.252,
+        "warmP95Ms": 146.615,
+        "warmMad": 1.194,
+        "samples": 20
+      },
+      "error": null,
+      "captureMedianMs": 42.012,
+      "debugSha256": null
+    },
+    {
+      "caseId": "ui-grid-05",
+      "reason": "not-found",
+      "clickPoint": {
+        "x": 646,
+        "y": 502
+      },
+      "scale": 1.03,
+      "positionError": 221.515,
+      "outcome": "missed",
+      "decisionsIdentical": true,
+      "timing": {
+        "warmMedianMs": 201.89,
+        "warmP95Ms": 217.174,
+        "warmMad": 3.952,
+        "samples": 20
+      },
+      "error": null,
+      "captureMedianMs": 38.434,
+      "debugSha256": null
+    },
+    {
+      "caseId": "ui-grid-06",
+      "reason": "not-found",
+      "clickPoint": {
+        "x": 1130,
+        "y": 597
+      },
+      "scale": 0.97,
+      "positionError": null,
+      "outcome": "correct",
+      "decisionsIdentical": true,
+      "timing": {
+        "warmMedianMs": 200.167,
+        "warmP95Ms": 205.429,
+        "warmMad": 2.802,
+        "samples": 20
+      },
+      "error": null,
+      "captureMedianMs": 36.716,
+      "debugSha256": null
+    },
+    {
+      "caseId": "ui-grid-07",
+      "reason": "ambiguous",
+      "clickPoint": {
+        "x": 620,
+        "y": 437
+      },
+      "scale": 1.25,
+      "positionError": 0,
+      "outcome": "wrong-ambiguity",
+      "decisionsIdentical": true,
+      "timing": {
+        "warmMedianMs": 143.153,
+        "warmP95Ms": 159.523,
+        "warmMad": 3.949,
+        "samples": 20
+      },
+      "error": null,
+      "captureMedianMs": 41.849,
+      "debugSha256": null
+    },
+    {
+      "caseId": "ui-grid-08",
+      "reason": "ambiguous",
+      "clickPoint": {
+        "x": 446,
+        "y": 315
+      },
+      "scale": 0.9,
+      "positionError": 0,
+      "outcome": "wrong-ambiguity",
+      "decisionsIdentical": true,
+      "timing": {
+        "warmMedianMs": 155.663,
+        "warmP95Ms": 163.105,
+        "warmMad": 1.362,
+        "samples": 20
+      },
+      "error": null,
+      "captureMedianMs": 43.127,
+      "debugSha256": null
+    },
+    {
+      "caseId": "login-01",
+      "reason": "found",
+      "clickPoint": {
+        "x": 830,
+        "y": 317
+      },
+      "scale": 1,
+      "positionError": 0,
+      "outcome": "correct",
+      "decisionsIdentical": true,
+      "timing": {
+        "warmMedianMs": 173.955,
+        "warmP95Ms": 181.931,
+        "warmMad": 2.448,
+        "samples": 20
+      },
+      "error": null,
+      "captureMedianMs": 59.043,
+      "debugSha256": null
+    },
+    {
+      "caseId": "login-02",
+      "reason": "found",
+      "clickPoint": {
+        "x": 830,
+        "y": 396
+      },
+      "scale": 1,
+      "positionError": 0,
+      "outcome": "correct",
+      "decisionsIdentical": true,
+      "timing": {
+        "warmMedianMs": 174.307,
+        "warmP95Ms": 184.291,
+        "warmMad": 3.057,
+        "samples": 20
+      },
+      "error": null,
+      "captureMedianMs": 58.426,
+      "debugSha256": null
+    },
+    {
+      "caseId": "login-03",
+      "reason": "found",
+      "clickPoint": {
+        "x": 830,
+        "y": 473
+      },
+      "scale": 1,
+      "positionError": 0,
+      "outcome": "correct",
+      "decisionsIdentical": true,
+      "timing": {
+        "warmMedianMs": 169.51,
+        "warmP95Ms": 189.491,
+        "warmMad": 3.598,
+        "samples": 20
+      },
+      "error": null,
+      "captureMedianMs": 52.478,
+      "debugSha256": null
+    },
+    {
+      "caseId": "login-04",
+      "reason": "found",
+      "clickPoint": {
+        "x": 830,
+        "y": 407
+      },
+      "scale": 1,
+      "positionError": 0,
+      "outcome": "correct",
+      "decisionsIdentical": true,
+      "timing": {
+        "warmMedianMs": 173.782,
+        "warmP95Ms": 180.763,
+        "warmMad": 3.368,
+        "samples": 20
+      },
+      "error": null,
+      "captureMedianMs": 55.062,
+      "debugSha256": null
+    },
+    {
+      "caseId": "form-01",
+      "reason": "found",
+      "clickPoint": {
+        "x": 640,
+        "y": 273
+      },
+      "scale": 1,
+      "positionError": 0,
+      "outcome": "correct",
+      "decisionsIdentical": true,
+      "timing": {
+        "warmMedianMs": 156.003,
+        "warmP95Ms": 158.862,
+        "warmMad": 2.085,
+        "samples": 20
+      },
+      "error": null,
+      "captureMedianMs": 102.828,
+      "debugSha256": null
+    },
+    {
+      "caseId": "form-02",
+      "reason": "found",
+      "clickPoint": {
+        "x": 640,
+        "y": 334
+      },
+      "scale": 1,
+      "positionError": 0,
+      "outcome": "correct",
+      "decisionsIdentical": true,
+      "timing": {
+        "warmMedianMs": 156.398,
+        "warmP95Ms": 162.114,
+        "warmMad": 2.234,
+        "samples": 20
+      },
+      "error": null,
+      "captureMedianMs": 106.999,
+      "debugSha256": null
+    },
+    {
+      "caseId": "form-03",
+      "reason": "found",
+      "clickPoint": {
+        "x": 695,
+        "y": 395
+      },
+      "scale": 1,
+      "positionError": 0,
+      "outcome": "correct",
+      "decisionsIdentical": true,
+      "timing": {
+        "warmMedianMs": 157.807,
+        "warmP95Ms": 170.91,
+        "warmMad": 2.371,
+        "samples": 20
+      },
+      "error": null,
+      "captureMedianMs": 103.909,
+      "debugSha256": null
+    },
+    {
+      "caseId": "form-04",
+      "reason": "found",
+      "clickPoint": {
+        "x": 639,
+        "y": 510
+      },
+      "scale": 1.1,
+      "positionError": 1,
+      "outcome": "correct",
+      "decisionsIdentical": true,
+      "timing": {
+        "warmMedianMs": 151.015,
+        "warmP95Ms": 163.418,
+        "warmMad": 3.864,
+        "samples": 20
+      },
+      "error": null,
+      "captureMedianMs": 91.208,
+      "debugSha256": null
+    },
+    {
+      "caseId": "console-01",
+      "reason": "ambiguous",
+      "clickPoint": {
+        "x": 667,
+        "y": 260
+      },
+      "scale": 1,
+      "positionError": null,
+      "outcome": "correct",
+      "decisionsIdentical": true,
+      "timing": {
+        "warmMedianMs": 207.549,
+        "warmP95Ms": 211.274,
+        "warmMad": 2.587,
+        "samples": 20
+      },
+      "error": null,
+      "captureMedianMs": 36.021,
+      "debugSha256": null
+    },
+    {
+      "caseId": "console-02",
+      "reason": "found",
+      "clickPoint": {
+        "x": 1193,
+        "y": 311
+      },
+      "scale": 1,
+      "positionError": 0,
+      "outcome": "correct",
+      "decisionsIdentical": true,
+      "timing": {
+        "warmMedianMs": 3.774,
+        "warmP95Ms": 5.105,
+        "warmMad": 0.168,
+        "samples": 20
+      },
+      "error": null,
+      "captureMedianMs": 29.576,
+      "debugSha256": null
+    },
+    {
+      "caseId": "console-03",
+      "reason": "not-found",
+      "clickPoint": {
+        "x": 263,
+        "y": 160
+      },
+      "scale": 1.03,
+      "positionError": null,
+      "outcome": "correct",
+      "decisionsIdentical": true,
+      "timing": {
+        "warmMedianMs": 210.737,
+        "warmP95Ms": 217.538,
+        "warmMad": 3.304,
+        "samples": 20
+      },
+      "error": null,
+      "captureMedianMs": 36.048,
+      "debugSha256": null
+    },
+    {
+      "caseId": "lab-adjacent-01",
+      "reason": "found",
+      "clickPoint": {
+        "x": 529,
+        "y": 382
+      },
+      "scale": 1,
+      "positionError": 0,
+      "outcome": "correct",
+      "decisionsIdentical": true,
+      "timing": {
+        "warmMedianMs": 235.722,
+        "warmP95Ms": 247.642,
+        "warmMad": 4.882,
+        "samples": 20
+      },
+      "error": null,
+      "captureMedianMs": 51.919,
+      "debugSha256": null
+    },
+    {
+      "caseId": "lab-adjacent-02",
+      "reason": "found",
+      "clickPoint": {
+        "x": 345,
+        "y": 382
+      },
+      "scale": 1,
+      "positionError": 0,
+      "outcome": "correct",
+      "decisionsIdentical": true,
+      "timing": {
+        "warmMedianMs": 236.558,
+        "warmP95Ms": 245.795,
+        "warmMad": 4.28,
+        "samples": 20
+      },
+      "error": null,
+      "captureMedianMs": 47.697,
+      "debugSha256": null
+    },
+    {
+      "caseId": "lab-adjacent-03",
+      "reason": "not-found",
+      "clickPoint": {
+        "x": 525,
+        "y": 383
+      },
+      "scale": 1.03,
+      "positionError": null,
+      "outcome": "correct",
+      "decisionsIdentical": true,
+      "timing": {
+        "warmMedianMs": 204.829,
+        "warmP95Ms": 221.01,
+        "warmMad": 1.737,
+        "samples": 20
+      },
+      "error": null,
+      "captureMedianMs": 46.213,
+      "debugSha256": null
+    },
+    {
+      "caseId": "lab-login-01",
+      "reason": "found",
+      "clickPoint": {
+        "x": 302,
+        "y": 491
+      },
+      "scale": 1,
+      "positionError": 0,
+      "outcome": "correct",
+      "decisionsIdentical": true,
+      "timing": {
+        "warmMedianMs": 16.811,
+        "warmP95Ms": 25.291,
+        "warmMad": 1.024,
+        "samples": 20
+      },
+      "error": null,
+      "captureMedianMs": 32.739,
+      "debugSha256": null
+    },
+    {
+      "caseId": "lab-login-02",
+      "reason": "found",
+      "clickPoint": {
+        "x": 302,
+        "y": 589
+      },
+      "scale": 1,
+      "positionError": 0,
+      "outcome": "correct",
+      "decisionsIdentical": true,
+      "timing": {
+        "warmMedianMs": 16.289,
+        "warmP95Ms": 18.775,
+        "warmMad": 0.497,
+        "samples": 20
+      },
+      "error": null,
+      "captureMedianMs": 33.358,
+      "debugSha256": null
+    },
+    {
+      "caseId": "photo-apollo11-01",
+      "reason": "found",
+      "clickPoint": {
+        "x": 775,
+        "y": 280
+      },
+      "scale": 1,
+      "positionError": 0,
+      "outcome": "correct",
+      "decisionsIdentical": true,
+      "timing": {
+        "warmMedianMs": 349.194,
+        "warmP95Ms": 358.711,
+        "warmMad": 3.875,
+        "samples": 20
+      },
+      "error": null,
+      "captureMedianMs": 350.09,
+      "debugSha256": null
+    },
+    {
+      "caseId": "photo-apollo11-02",
+      "reason": "found",
+      "clickPoint": {
+        "x": 675,
+        "y": 523
+      },
+      "scale": 1,
+      "positionError": 0,
+      "outcome": "correct",
+      "decisionsIdentical": true,
+      "timing": {
+        "warmMedianMs": 386.762,
+        "warmP95Ms": 404.295,
+        "warmMad": 4.389,
+        "samples": 20
+      },
+      "error": null,
+      "captureMedianMs": 339.525,
+      "debugSha256": null
+    },
+    {
+      "caseId": "photo-apollo11-03",
+      "reason": "found",
+      "clickPoint": {
+        "x": 965,
+        "y": 493
+      },
+      "scale": 1,
+      "positionError": 0,
+      "outcome": "correct",
+      "decisionsIdentical": true,
+      "timing": {
+        "warmMedianMs": 436.86,
+        "warmP95Ms": 458.663,
+        "warmMad": 5.667,
+        "samples": 20
+      },
+      "error": null,
+      "captureMedianMs": 347.676,
+      "debugSha256": null
+    },
+    {
+      "caseId": "photo-apollo11-04",
+      "reason": "found",
+      "clickPoint": {
+        "x": 429,
+        "y": 550
+      },
+      "scale": 1.1,
+      "positionError": 0,
+      "outcome": "correct",
+      "decisionsIdentical": true,
+      "timing": {
+        "warmMedianMs": 270.678,
+        "warmP95Ms": 288.964,
+        "warmMad": 4.679,
+        "samples": 20
+      },
+      "error": null,
+      "captureMedianMs": 361.678,
+      "debugSha256": null
+    },
+    {
+      "caseId": "photo-apollo11-05",
+      "reason": "found",
+      "clickPoint": {
+        "x": 351,
+        "y": 450
+      },
+      "scale": 0.9,
+      "positionError": 0,
+      "outcome": "correct",
+      "decisionsIdentical": true,
+      "timing": {
+        "warmMedianMs": 261.293,
+        "warmP95Ms": 294.392,
+        "warmMad": 7.326,
+        "samples": 20
+      },
+      "error": null,
+      "captureMedianMs": 330.182,
+      "debugSha256": null
+    },
+    {
+      "caseId": "photo-apollo11-06",
+      "reason": "ambiguous",
+      "clickPoint": {
+        "x": 1387,
+        "y": 251
+      },
+      "scale": 1,
+      "positionError": null,
+      "outcome": "correct",
+      "decisionsIdentical": true,
+      "timing": {
+        "warmMedianMs": 382.673,
+        "warmP95Ms": 407.924,
+        "warmMad": 4.112,
+        "samples": 20
+      },
+      "error": null,
+      "captureMedianMs": 156.831,
+      "debugSha256": null
+    },
+    {
+      "caseId": "photo-apollo11-07",
+      "reason": "found",
+      "clickPoint": {
+        "x": 1387,
+        "y": 251
+      },
+      "scale": 1,
+      "positionError": 0,
+      "outcome": "correct",
+      "decisionsIdentical": true,
+      "timing": {
+        "warmMedianMs": 13.514,
+        "warmP95Ms": 15.873,
+        "warmMad": 0.359,
+        "samples": 20
+      },
+      "error": null,
+      "captureMedianMs": 37.068,
+      "debugSha256": null
+    },
+    {
+      "caseId": "photo-apollo11-08",
+      "reason": "found",
+      "clickPoint": {
+        "x": 753,
+        "y": 239
+      },
+      "scale": 1,
+      "positionError": 0,
+      "outcome": "correct",
+      "decisionsIdentical": true,
+      "timing": {
+        "warmMedianMs": 349.697,
+        "warmP95Ms": 386.211,
+        "warmMad": 7.269,
+        "samples": 20
+      },
+      "error": null,
+      "captureMedianMs": 354.353,
+      "debugSha256": null
+    },
+    {
+      "caseId": "photo-apollo11-09",
+      "reason": "found",
+      "clickPoint": {
+        "x": 1145,
+        "y": 473
+      },
+      "scale": 1,
+      "positionError": 0,
+      "outcome": "correct",
+      "decisionsIdentical": true,
+      "timing": {
+        "warmMedianMs": 362.092,
+        "warmP95Ms": 386.007,
+        "warmMad": 5.49,
+        "samples": 20
+      },
+      "error": null,
+      "captureMedianMs": 350.642,
+      "debugSha256": null
+    },
+    {
+      "caseId": "photo-apollo11-10",
+      "reason": "not-found",
+      "clickPoint": {
+        "x": 1262,
+        "y": 508
+      },
+      "scale": 0.97,
+      "positionError": null,
+      "outcome": "correct",
+      "decisionsIdentical": true,
+      "timing": {
+        "warmMedianMs": 440.143,
+        "warmP95Ms": 455.443,
+        "warmMad": 1.821,
+        "samples": 20
+      },
+      "error": null,
+      "captureMedianMs": 350.807,
+      "debugSha256": null
+    },
+    {
+      "caseId": "photo-osm-kl-01",
+      "reason": "found",
+      "clickPoint": {
+        "x": 702,
+        "y": 545
+      },
+      "scale": 1,
+      "positionError": 0,
+      "outcome": "correct",
+      "decisionsIdentical": true,
+      "timing": {
+        "warmMedianMs": 394.312,
+        "warmP95Ms": 432.114,
+        "warmMad": 7.179,
+        "samples": 20
+      },
+      "error": null,
+      "captureMedianMs": 260.533,
+      "debugSha256": null
+    },
+    {
+      "caseId": "photo-osm-kl-02",
+      "reason": "found",
+      "clickPoint": {
+        "x": 772,
+        "y": 599
+      },
+      "scale": 1.1,
+      "positionError": 0,
+      "outcome": "correct",
+      "decisionsIdentical": true,
+      "timing": {
+        "warmMedianMs": 315.395,
+        "warmP95Ms": 355.645,
+        "warmMad": 6.409,
+        "samples": 20
+      },
+      "error": null,
+      "captureMedianMs": 271.492,
+      "debugSha256": null
+    },
+    {
+      "caseId": "photo-osm-kl-03",
+      "reason": "ambiguous",
+      "clickPoint": {
+        "x": 346,
+        "y": 269
+      },
+      "scale": 1,
+      "positionError": null,
+      "outcome": "correct",
+      "decisionsIdentical": true,
+      "timing": {
+        "warmMedianMs": 355.783,
+        "warmP95Ms": 375.746,
+        "warmMad": 4.4,
+        "samples": 20
+      },
+      "error": null,
+      "captureMedianMs": 125.344,
+      "debugSha256": null
+    },
+    {
+      "caseId": "photo-osm-kl-04",
+      "reason": "found",
+      "clickPoint": {
+        "x": 1156,
+        "y": 269
+      },
+      "scale": 1,
+      "positionError": 0,
+      "outcome": "correct",
+      "decisionsIdentical": true,
+      "timing": {
+        "warmMedianMs": 5.26,
+        "warmP95Ms": 5.78,
+        "warmMad": 0.195,
+        "samples": 20
+      },
+      "error": null,
+      "captureMedianMs": 28.169,
+      "debugSha256": null
+    },
+    {
+      "caseId": "photo-osm-kl-05",
+      "reason": "not-found",
+      "clickPoint": {
+        "x": 312,
+        "y": 448
+      },
+      "scale": 1.03,
+      "positionError": null,
+      "outcome": "correct",
+      "decisionsIdentical": true,
+      "timing": {
+        "warmMedianMs": 417.637,
+        "warmP95Ms": 432.133,
+        "warmMad": 9.63,
+        "samples": 20
+      },
+      "error": null,
+      "captureMedianMs": 265.473,
+      "debugSha256": null
+    },
+    {
+      "caseId": "photo-bruegel-games-01",
+      "reason": "found",
+      "clickPoint": {
+        "x": 880,
+        "y": 675
+      },
+      "scale": 1,
+      "positionError": 0,
+      "outcome": "correct",
+      "decisionsIdentical": true,
+      "timing": {
+        "warmMedianMs": 437.957,
+        "warmP95Ms": 455.978,
+        "warmMad": 3.605,
+        "samples": 20
+      },
+      "error": null,
+      "captureMedianMs": 245.651,
+      "debugSha256": null
+    },
+    {
+      "caseId": "photo-bruegel-games-02",
+      "reason": "found",
+      "clickPoint": {
+        "x": 955,
+        "y": 185
+      },
+      "scale": 1,
+      "positionError": 0,
+      "outcome": "correct",
+      "decisionsIdentical": true,
+      "timing": {
+        "warmMedianMs": 396.206,
+        "warmP95Ms": 419.557,
+        "warmMad": 4.593,
+        "samples": 20
+      },
+      "error": null,
+      "captureMedianMs": 245.849,
+      "debugSha256": null
+    },
+    {
+      "caseId": "photo-bruegel-games-03",
+      "reason": "found",
+      "clickPoint": {
+        "x": 792,
+        "y": 607
+      },
+      "scale": 0.9,
+      "positionError": 0,
+      "outcome": "correct",
+      "decisionsIdentical": true,
+      "timing": {
+        "warmMedianMs": 300.495,
+        "warmP95Ms": 309.452,
+        "warmMad": 1.941,
+        "samples": 20
+      },
+      "error": null,
+      "captureMedianMs": 234.68,
+      "debugSha256": null
+    },
+    {
+      "caseId": "photo-bruegel-games-04",
+      "reason": "ambiguous",
+      "clickPoint": {
+        "x": 435,
+        "y": 333
+      },
+      "scale": 1,
+      "positionError": null,
+      "outcome": "correct",
+      "decisionsIdentical": true,
+      "timing": {
+        "warmMedianMs": 354.359,
+        "warmP95Ms": 387.834,
+        "warmMad": 7.012,
+        "samples": 20
+      },
+      "error": null,
+      "captureMedianMs": 114.993,
+      "debugSha256": null
+    },
+    {
+      "caseId": "photo-bruegel-games-05",
+      "reason": "not-found",
+      "clickPoint": {
+        "x": 982,
+        "y": 330
+      },
+      "scale": 0.97,
+      "positionError": null,
+      "outcome": "correct",
+      "decisionsIdentical": true,
+      "timing": {
+        "warmMedianMs": 386.438,
+        "warmP95Ms": 412.716,
+        "warmMad": 4.955,
+        "samples": 20
+      },
+      "error": null,
+      "captureMedianMs": 249.031,
+      "debugSha256": null
+    },
+    {
+      "caseId": "photo-bosch-garden-01",
+      "reason": "found",
+      "clickPoint": {
+        "x": 845,
+        "y": 400
+      },
+      "scale": 1,
+      "positionError": 0,
+      "outcome": "correct",
+      "decisionsIdentical": true,
+      "timing": {
+        "warmMedianMs": 396.913,
+        "warmP95Ms": 408.915,
+        "warmMad": 4.034,
+        "samples": 20
+      },
+      "error": null,
+      "captureMedianMs": 252.902,
+      "debugSha256": null
+    },
+    {
+      "caseId": "photo-bosch-garden-02",
+      "reason": "found",
+      "clickPoint": {
+        "x": 1232,
+        "y": 456
+      },
+      "scale": 1.1,
+      "positionError": 0,
+      "outcome": "correct",
+      "decisionsIdentical": true,
+      "timing": {
+        "warmMedianMs": 287.655,
+        "warmP95Ms": 304.767,
+        "warmMad": 4.805,
+        "samples": 20
+      },
+      "error": null,
+      "captureMedianMs": 266.377,
+      "debugSha256": null
+    },
+    {
+      "caseId": "photo-bosch-garden-03",
+      "reason": "found",
+      "clickPoint": {
+        "x": 603,
+        "y": 207
+      },
+      "scale": 0.9,
+      "positionError": 0,
+      "outcome": "correct",
+      "decisionsIdentical": true,
+      "timing": {
+        "warmMedianMs": 247.365,
+        "warmP95Ms": 301.97,
+        "warmMad": 4.669,
+        "samples": 20
+      },
+      "error": null,
+      "captureMedianMs": 244.235,
+      "debugSha256": null
+    },
+    {
+      "caseId": "photo-bosch-garden-04",
+      "reason": "ambiguous",
+      "clickPoint": {
+        "x": 1227,
+        "y": 197
+      },
+      "scale": 1,
+      "positionError": null,
+      "outcome": "correct",
+      "decisionsIdentical": true,
+      "timing": {
+        "warmMedianMs": 350.958,
+        "warmP95Ms": 360.641,
+        "warmMad": 3.342,
+        "samples": 20
+      },
+      "error": null,
+      "captureMedianMs": 101.77,
+      "debugSha256": null
+    },
+    {
+      "caseId": "photo-bosch-garden-05",
+      "reason": "not-found",
+      "clickPoint": {
+        "x": 658,
+        "y": 743
+      },
+      "scale": 0.97,
+      "positionError": null,
+      "outcome": "correct",
+      "decisionsIdentical": true,
+      "timing": {
+        "warmMedianMs": 391.428,
+        "warmP95Ms": 416.813,
+        "warmMad": 4.875,
+        "samples": 20
+      },
+      "error": null,
+      "captureMedianMs": 252.816,
+      "debugSha256": null
+    },
+    {
+      "caseId": "photo-amsterdam-market-01",
+      "reason": "found",
+      "clickPoint": {
+        "x": 620,
+        "y": 253
+      },
+      "scale": 1,
+      "positionError": 0,
+      "outcome": "correct",
+      "decisionsIdentical": true,
+      "timing": {
+        "warmMedianMs": 417.719,
+        "warmP95Ms": 444.763,
+        "warmMad": 3.96,
+        "samples": 20
+      },
+      "error": null,
+      "captureMedianMs": 342.748,
+      "debugSha256": null
+    },
+    {
+      "caseId": "photo-amsterdam-market-02",
+      "reason": "found",
+      "clickPoint": {
+        "x": 1208,
+        "y": 620
+      },
+      "scale": 1,
+      "positionError": 0,
+      "outcome": "correct",
+      "decisionsIdentical": true,
+      "timing": {
+        "warmMedianMs": 381.526,
+        "warmP95Ms": 422.386,
+        "warmMad": 3.823,
+        "samples": 20
+      },
+      "error": null,
+      "captureMedianMs": 335.248,
+      "debugSha256": null
+    },
+    {
+      "caseId": "photo-amsterdam-market-03",
+      "reason": "found",
+      "clickPoint": {
+        "x": 905,
+        "y": 800
+      },
+      "scale": 1,
+      "positionError": 0,
+      "outcome": "correct",
+      "decisionsIdentical": true,
+      "timing": {
+        "warmMedianMs": 502.432,
+        "warmP95Ms": 558.994,
+        "warmMad": 6.223,
+        "samples": 20
+      },
+      "error": null,
+      "captureMedianMs": 341.64,
+      "debugSha256": null
+    },
+    {
+      "caseId": "photo-amsterdam-market-04",
+      "reason": "not-found",
+      "clickPoint": {
+        "x": 605,
+        "y": 325
+      },
+      "scale": 1.03,
+      "positionError": null,
+      "outcome": "correct",
+      "decisionsIdentical": true,
+      "timing": {
+        "warmMedianMs": 395.232,
+        "warmP95Ms": 410.344,
+        "warmMad": 3.873,
+        "samples": 20
+      },
+      "error": null,
+      "captureMedianMs": 338.936,
+      "debugSha256": null
+    },
+    {
+      "caseId": "ui-dashboard-01",
+      "reason": "found",
+      "clickPoint": {
+        "x": 221,
+        "y": 208
+      },
+      "scale": 1,
+      "positionError": 0,
+      "outcome": "correct",
+      "decisionsIdentical": true,
+      "timing": {
+        "warmMedianMs": 199.101,
+        "warmP95Ms": 208.376,
+        "warmMad": 3.349,
+        "samples": 20
+      },
+      "error": null,
+      "captureMedianMs": 37.297,
+      "debugSha256": null
+    },
+    {
+      "caseId": "ui-dashboard-02",
+      "reason": "found",
+      "clickPoint": {
+        "x": 336,
+        "y": 208
+      },
+      "scale": 1,
+      "positionError": 0,
+      "outcome": "correct",
+      "decisionsIdentical": true,
+      "timing": {
+        "warmMedianMs": 199.812,
+        "warmP95Ms": 217.481,
+        "warmMad": 3.32,
+        "samples": 20
+      },
+      "error": null,
+      "captureMedianMs": 37.158,
+      "debugSha256": null
+    },
+    {
+      "caseId": "ui-dashboard-03",
+      "reason": "found",
+      "clickPoint": {
+        "x": 747,
+        "y": 209
+      },
+      "scale": 1,
+      "positionError": 0,
+      "outcome": "correct",
+      "decisionsIdentical": true,
+      "timing": {
+        "warmMedianMs": 196.485,
+        "warmP95Ms": 203.288,
+        "warmMad": 3.787,
+        "samples": 20
+      },
+      "error": null,
+      "captureMedianMs": 37.185,
+      "debugSha256": null
+    },
+    {
+      "caseId": "ui-dashboard-04",
+      "reason": "ambiguous",
+      "clickPoint": {
+        "x": 574,
+        "y": 343
+      },
+      "scale": 1,
+      "positionError": null,
+      "outcome": "correct",
+      "decisionsIdentical": true,
+      "timing": {
+        "warmMedianMs": 205.879,
+        "warmP95Ms": 212.139,
+        "warmMad": 1.757,
+        "samples": 20
+      },
+      "error": null,
+      "captureMedianMs": 38.338,
+      "debugSha256": null
+    },
+    {
+      "caseId": "ui-dashboard-05",
+      "reason": "found",
+      "clickPoint": {
+        "x": 574,
+        "y": 415
+      },
+      "scale": 1,
+      "positionError": 0,
+      "outcome": "correct",
+      "decisionsIdentical": true,
+      "timing": {
+        "warmMedianMs": 2.145,
+        "warmP95Ms": 2.874,
+        "warmMad": 0.132,
+        "samples": 20
+      },
+      "error": null,
+      "captureMedianMs": 31.182,
+      "debugSha256": null
+    },
+    {
+      "caseId": "ui-dashboard-06",
+      "reason": "found",
+      "clickPoint": {
+        "x": 673,
+        "y": 336
+      },
+      "scale": 1,
+      "positionError": 0,
+      "outcome": "correct",
+      "decisionsIdentical": true,
+      "timing": {
+        "warmMedianMs": 201.181,
+        "warmP95Ms": 228.204,
+        "warmMad": 2.48,
+        "samples": 20
+      },
+      "error": null,
+      "captureMedianMs": 35.034,
+      "debugSha256": null
+    },
+    {
+      "caseId": "ui-dashboard-07",
+      "reason": "found",
+      "clickPoint": {
+        "x": 803,
+        "y": 422
+      },
+      "scale": 1.1,
+      "positionError": 0,
+      "outcome": "correct",
+      "decisionsIdentical": true,
+      "timing": {
+        "warmMedianMs": 144.765,
+        "warmP95Ms": 158.885,
+        "warmMad": 3.264,
+        "samples": 20
+      },
+      "error": null,
+      "captureMedianMs": 36.64,
+      "debugSha256": null
+    },
+    {
+      "caseId": "ui-dashboard-08",
+      "reason": "found",
+      "clickPoint": {
+        "x": 913,
+        "y": 480
+      },
+      "scale": 1.25,
+      "positionError": 0,
+      "outcome": "correct",
+      "decisionsIdentical": true,
+      "timing": {
+        "warmMedianMs": 159.631,
+        "warmP95Ms": 164.689,
+        "warmMad": 2.107,
+        "samples": 20
+      },
+      "error": null,
+      "captureMedianMs": 34.949,
+      "debugSha256": null
+    },
+    {
+      "caseId": "ui-dashboard-09",
+      "reason": "not-found",
+      "clickPoint": {
+        "x": 279,
+        "y": 228
+      },
+      "scale": 0.97,
+      "positionError": 530.34,
+      "outcome": "missed",
+      "decisionsIdentical": true,
+      "timing": {
+        "warmMedianMs": 200.702,
+        "warmP95Ms": 207.233,
+        "warmMad": 4.75,
+        "samples": 20
+      },
+      "error": null,
+      "captureMedianMs": 37.238,
+      "debugSha256": null
+    },
+    {
+      "caseId": "ui-dashboard-10",
+      "reason": "found",
+      "clickPoint": {
+        "x": 221,
+        "y": 208
+      },
+      "scale": 1,
+      "positionError": 0,
+      "outcome": "correct",
+      "decisionsIdentical": true,
+      "timing": {
+        "warmMedianMs": 198.282,
+        "warmP95Ms": 227.617,
+        "warmMad": 3.106,
+        "samples": 20
+      },
+      "error": null,
+      "captureMedianMs": 35.141,
+      "debugSha256": null
+    },
+    {
+      "caseId": "ui-dashboard-11",
+      "reason": "not-found",
+      "clickPoint": {
+        "x": 730,
+        "y": 384
+      },
+      "scale": 1,
+      "positionError": 0,
+      "outcome": "missed",
+      "decisionsIdentical": true,
+      "timing": {
+        "warmMedianMs": 208.712,
+        "warmP95Ms": 226.906,
+        "warmMad": 6.1,
+        "samples": 20
+      },
+      "error": null,
+      "captureMedianMs": 39.538,
+      "debugSha256": null
+    },
+    {
+      "caseId": "ui-dashboard-12",
+      "reason": "not-found",
+      "clickPoint": {
+        "x": 745,
+        "y": 360
+      },
+      "scale": 1.03,
+      "positionError": null,
+      "outcome": "correct",
+      "decisionsIdentical": true,
+      "timing": {
+        "warmMedianMs": 200.29,
+        "warmP95Ms": 209.074,
+        "warmMad": 2.883,
+        "samples": 20
+      },
+      "error": null,
+      "captureMedianMs": 35.95,
+      "debugSha256": null
+    },
+    {
+      "caseId": "ui-dashboard-13",
+      "reason": "invalid-template",
+      "clickPoint": null,
+      "scale": null,
+      "positionError": null,
+      "outcome": "correct",
+      "decisionsIdentical": true,
+      "timing": {
+        "warmMedianMs": 17.381,
+        "warmP95Ms": 22.155,
+        "warmMad": 1.084,
+        "samples": 20
+      },
+      "error": null,
+      "captureMedianMs": 36.539,
+      "debugSha256": null
+    },
+    {
+      "caseId": "ui-dashboard-14",
+      "reason": "invalid-size",
+      "clickPoint": null,
+      "scale": null,
+      "positionError": null,
+      "outcome": "correct",
+      "decisionsIdentical": true,
+      "timing": {
+        "warmMedianMs": 0.917,
+        "warmP95Ms": 1.056,
+        "warmMad": 0.041,
+        "samples": 20
+      },
+      "error": null,
+      "captureMedianMs": 32.123,
+      "debugSha256": null
+    },
+    {
+      "caseId": "ui-dashboard-15",
+      "reason": "invalid-region",
+      "clickPoint": null,
+      "scale": null,
+      "positionError": null,
+      "outcome": "correct",
+      "decisionsIdentical": true,
+      "timing": {
+        "warmMedianMs": 0.428,
+        "warmP95Ms": 0.99,
+        "warmMad": 0.06,
+        "samples": 20
+      },
+      "error": null,
+      "captureMedianMs": 0,
+      "debugSha256": null
+    },
+    {
+      "caseId": "ui-dashboard-16",
+      "reason": "invalid-options",
+      "clickPoint": null,
+      "scale": null,
+      "positionError": null,
+      "outcome": "correct",
+      "decisionsIdentical": true,
+      "timing": {
+        "warmMedianMs": 0.401,
+        "warmP95Ms": 0.496,
+        "warmMad": 0.031,
+        "samples": 20
+      },
+      "error": null,
+      "captureMedianMs": 0,
+      "debugSha256": null
+    },
+    {
+      "caseId": "ui-dashboard-17",
+      "reason": "not-found",
+      "clickPoint": {
+        "x": 696,
+        "y": 301
+      },
+      "scale": 1.03,
+      "positionError": 371.819,
+      "outcome": "missed",
+      "decisionsIdentical": true,
+      "timing": {
+        "warmMedianMs": 198.702,
+        "warmP95Ms": 222.515,
+        "warmMad": 2.335,
+        "samples": 20
+      },
+      "error": null,
+      "captureMedianMs": 36.854,
+      "debugSha256": null
+    },
+    {
+      "caseId": "ui-dashboard-18",
+      "reason": "found",
+      "clickPoint": {
+        "x": 934,
+        "y": 262
+      },
+      "scale": 1.25,
+      "positionError": 0,
+      "outcome": "correct",
+      "decisionsIdentical": true,
+      "timing": {
+        "warmMedianMs": 136.595,
+        "warmP95Ms": 143.506,
+        "warmMad": 2.118,
+        "samples": 20
+      },
+      "error": null,
+      "captureMedianMs": 37.908,
+      "debugSha256": null
+    },
+    {
+      "caseId": "lab-admin-01",
+      "reason": "found",
+      "clickPoint": {
+        "x": 1055,
+        "y": 55
+      },
+      "scale": 1,
+      "positionError": 0,
+      "outcome": "correct",
+      "decisionsIdentical": true,
+      "timing": {
+        "warmMedianMs": 5.942,
+        "warmP95Ms": 6.6,
+        "warmMad": 0.378,
+        "samples": 20
+      },
+      "error": null,
+      "captureMedianMs": 28.591,
+      "debugSha256": null
+    },
+    {
+      "caseId": "lab-admin-02",
+      "reason": "ambiguous",
+      "clickPoint": {
+        "x": 540,
+        "y": 621
+      },
+      "scale": 1,
+      "positionError": null,
+      "outcome": "correct",
+      "decisionsIdentical": true,
+      "timing": {
+        "warmMedianMs": 118.813,
+        "warmP95Ms": 141.734,
+        "warmMad": 3.162,
+        "samples": 20
+      },
+      "error": null,
+      "captureMedianMs": 38.614,
+      "debugSha256": null
+    },
+    {
+      "caseId": "lab-admin-03",
+      "reason": "found",
+      "clickPoint": {
+        "x": 1019,
+        "y": 596
+      },
+      "scale": 1,
+      "positionError": 0,
+      "outcome": "correct",
+      "decisionsIdentical": true,
+      "timing": {
+        "warmMedianMs": 6.08,
+        "warmP95Ms": 7.361,
+        "warmMad": 0.28,
+        "samples": 20
+      },
+      "error": null,
+      "captureMedianMs": 27.607,
+      "debugSha256": null
+    },
+    {
+      "caseId": "photo-apollo13-01",
+      "reason": "found",
+      "clickPoint": {
+        "x": 750,
+        "y": 475
+      },
+      "scale": 1,
+      "positionError": 0,
+      "outcome": "correct",
+      "decisionsIdentical": true,
+      "timing": {
+        "warmMedianMs": 353.3,
+        "warmP95Ms": 395.352,
+        "warmMad": 5.916,
+        "samples": 20
+      },
+      "error": null,
+      "captureMedianMs": 389.063,
+      "debugSha256": null
+    },
+    {
+      "caseId": "photo-apollo13-02",
+      "reason": "found",
+      "clickPoint": {
+        "x": 1270,
+        "y": 654
+      },
+      "scale": 1.1,
+      "positionError": 0,
+      "outcome": "correct",
+      "decisionsIdentical": true,
+      "timing": {
+        "warmMedianMs": 266.973,
+        "warmP95Ms": 281.391,
+        "warmMad": 2.961,
+        "samples": 20
+      },
+      "error": null,
+      "captureMedianMs": 398.203,
+      "debugSha256": null
+    },
+    {
+      "caseId": "photo-apollo13-03",
+      "reason": "found",
+      "clickPoint": {
+        "x": 387,
+        "y": 360
+      },
+      "scale": 0.9,
+      "positionError": 0,
+      "outcome": "correct",
+      "decisionsIdentical": true,
+      "timing": {
+        "warmMedianMs": 256.997,
+        "warmP95Ms": 261.974,
+        "warmMad": 3.659,
+        "samples": 20
+      },
+      "error": null,
+      "captureMedianMs": 379.392,
+      "debugSha256": null
+    },
+    {
+      "caseId": "photo-apollo13-04",
+      "reason": "ambiguous",
+      "clickPoint": {
+        "x": 370,
+        "y": 235
+      },
+      "scale": 1,
+      "positionError": null,
+      "outcome": "correct",
+      "decisionsIdentical": true,
+      "timing": {
+        "warmMedianMs": 375.34,
+        "warmP95Ms": 392.448,
+        "warmMad": 6.04,
+        "samples": 20
+      },
+      "error": null,
+      "captureMedianMs": 186.904,
+      "debugSha256": null
+    },
+    {
+      "caseId": "photo-apollo13-05",
+      "reason": "not-found",
+      "clickPoint": {
+        "x": 857,
+        "y": 562
+      },
+      "scale": 0.97,
+      "positionError": null,
+      "outcome": "correct",
+      "decisionsIdentical": true,
+      "timing": {
+        "warmMedianMs": 431.258,
+        "warmP95Ms": 445.236,
+        "warmMad": 4.074,
+        "samples": 20
+      },
+      "error": null,
+      "captureMedianMs": 380.657,
+      "debugSha256": null
+    },
+    {
+      "caseId": "photo-usgs-tesla-01",
+      "reason": "found",
+      "clickPoint": {
+        "x": 248,
+        "y": 372
+      },
+      "scale": 1,
+      "positionError": 0,
+      "outcome": "correct",
+      "decisionsIdentical": true,
+      "timing": {
+        "warmMedianMs": 423.261,
+        "warmP95Ms": 445.973,
+        "warmMad": 4.1,
+        "samples": 20
+      },
+      "error": null,
+      "captureMedianMs": 283.696,
+      "debugSha256": null
+    },
+    {
+      "caseId": "photo-usgs-tesla-02",
+      "reason": "found",
+      "clickPoint": {
+        "x": 566,
+        "y": 368
+      },
+      "scale": 1.1,
+      "positionError": 0,
+      "outcome": "correct",
+      "decisionsIdentical": true,
+      "timing": {
+        "warmMedianMs": 284.349,
+        "warmP95Ms": 304.229,
+        "warmMad": 6.574,
+        "samples": 20
+      },
+      "error": null,
+      "captureMedianMs": 295.686,
+      "debugSha256": null
+    },
+    {
+      "caseId": "photo-usgs-tesla-03",
+      "reason": "ambiguous",
+      "clickPoint": {
+        "x": 254,
+        "y": 165
+      },
+      "scale": 1,
+      "positionError": null,
+      "outcome": "correct",
+      "decisionsIdentical": true,
+      "timing": {
+        "warmMedianMs": 369.366,
+        "warmP95Ms": 398.802,
+        "warmMad": 4.828,
+        "samples": 20
+      },
+      "error": null,
+      "captureMedianMs": 183.092,
+      "debugSha256": null
+    },
+    {
+      "caseId": "photo-usgs-tesla-04",
+      "reason": "not-found",
+      "clickPoint": {
+        "x": 893,
+        "y": 790
+      },
+      "scale": 1,
+      "positionError": null,
+      "outcome": "correct",
+      "decisionsIdentical": true,
+      "timing": {
+        "warmMedianMs": 399.915,
+        "warmP95Ms": 420.209,
+        "warmMad": 6.357,
+        "samples": 20
+      },
+      "error": null,
+      "captureMedianMs": 285.217,
+      "debugSha256": null
+    },
+    {
+      "caseId": "photo-bruegel-proverbs-01",
+      "reason": "found",
+      "clickPoint": {
+        "x": 775,
+        "y": 475
+      },
+      "scale": 1,
+      "positionError": 0,
+      "outcome": "correct",
+      "decisionsIdentical": true,
+      "timing": {
+        "warmMedianMs": 394.289,
+        "warmP95Ms": 426.665,
+        "warmMad": 5.877,
+        "samples": 20
+      },
+      "error": null,
+      "captureMedianMs": 248.637,
+      "debugSha256": null
+    },
+    {
+      "caseId": "photo-bruegel-proverbs-02",
+      "reason": "found",
+      "clickPoint": {
+        "x": 1287,
+        "y": 417
+      },
+      "scale": 1.1,
+      "positionError": 1,
+      "outcome": "correct",
+      "decisionsIdentical": true,
+      "timing": {
+        "warmMedianMs": 320.368,
+        "warmP95Ms": 346.847,
+        "warmMad": 4.246,
+        "samples": 20
+      },
+      "error": null,
+      "captureMedianMs": 263.145,
+      "debugSha256": null
+    },
+    {
+      "caseId": "photo-bruegel-proverbs-03",
+      "reason": "ambiguous",
+      "clickPoint": {
+        "x": 383,
+        "y": 234
+      },
+      "scale": 1,
+      "positionError": null,
+      "outcome": "correct",
+      "decisionsIdentical": true,
+      "timing": {
+        "warmMedianMs": 400.102,
+        "warmP95Ms": 415.847,
+        "warmMad": 3.409,
+        "samples": 20
+      },
+      "error": null,
+      "captureMedianMs": 115.344,
+      "debugSha256": null
+    },
+    {
+      "caseId": "photo-bruegel-proverbs-04",
+      "reason": "found",
+      "clickPoint": {
+        "x": 1193,
+        "y": 234
+      },
+      "scale": 1,
+      "positionError": 0,
+      "outcome": "correct",
+      "decisionsIdentical": true,
+      "timing": {
+        "warmMedianMs": 13.457,
+        "warmP95Ms": 16.416,
+        "warmMad": 0.382,
+        "samples": 20
+      },
+      "error": null,
+      "captureMedianMs": 36.801,
+      "debugSha256": null
+    },
+    {
+      "caseId": "photo-bruegel-proverbs-05",
+      "reason": "not-found",
+      "clickPoint": {
+        "x": 1273,
+        "y": 547
+      },
+      "scale": 1,
+      "positionError": null,
+      "outcome": "correct",
+      "decisionsIdentical": true,
+      "timing": {
+        "warmMedianMs": 353.899,
+        "warmP95Ms": 385.739,
+        "warmMad": 9.074,
+        "samples": 20
+      },
+      "error": null,
+      "captureMedianMs": 256.371,
+      "debugSha256": null
+    },
+    {
+      "caseId": "photo-iss-night-01",
+      "reason": "found",
+      "clickPoint": {
+        "x": 814,
+        "y": 675
+      },
+      "scale": 1,
+      "positionError": 0,
+      "outcome": "correct",
+      "decisionsIdentical": true,
+      "timing": {
+        "warmMedianMs": 374.286,
+        "warmP95Ms": 390.806,
+        "warmMad": 4.769,
+        "samples": 20
+      },
+      "error": null,
+      "captureMedianMs": 136.167,
+      "debugSha256": null
+    },
+    {
+      "caseId": "photo-iss-night-02",
+      "reason": "found",
+      "clickPoint": {
+        "x": 1228,
+        "y": 252
+      },
+      "scale": 1.1,
+      "positionError": 0,
+      "outcome": "correct",
+      "decisionsIdentical": true,
+      "timing": {
+        "warmMedianMs": 289.07,
+        "warmP95Ms": 298.728,
+        "warmMad": 4.262,
+        "samples": 20
+      },
+      "error": null,
+      "captureMedianMs": 144.794,
+      "debugSha256": null
+    },
+    {
+      "caseId": "photo-iss-night-03",
+      "reason": "ambiguous",
+      "clickPoint": {
+        "x": 402,
+        "y": 333
+      },
+      "scale": 1,
+      "positionError": null,
+      "outcome": "correct",
+      "decisionsIdentical": true,
+      "timing": {
+        "warmMedianMs": 350.967,
+        "warmP95Ms": 384.456,
+        "warmMad": 5.583,
+        "samples": 20
+      },
+      "error": null,
+      "captureMedianMs": 66.341,
+      "debugSha256": null
+    },
+    {
+      "caseId": "photo-iss-night-04",
+      "reason": "not-found",
+      "clickPoint": {
+        "x": 815,
+        "y": 713
+      },
+      "scale": 0.97,
+      "positionError": null,
+      "outcome": "correct",
+      "decisionsIdentical": true,
+      "timing": {
+        "warmMedianMs": 393.61,
+        "warmP95Ms": 435.191,
+        "warmMad": 6.867,
+        "samples": 20
+      },
+      "error": null,
+      "captureMedianMs": 140.416,
+      "debugSha256": null
+    }
+  ],
+  "summary": {
+    "lanes": {
+      "found": {
+        "dev": {
+          "correct": 45,
+          "wrong-click": 0,
+          "missed": 8,
+          "wrong-ambiguity": 4,
+          "failure": 0
+        },
+        "heldout": {
+          "correct": 21,
+          "wrong-click": 0,
+          "missed": 3,
+          "wrong-ambiguity": 0,
+          "failure": 0
+        }
+      },
+      "absent": {
+        "dev": {
+          "correct": 9,
+          "wrong-click": 0,
+          "missed": 0,
+          "wrong-ambiguity": 0,
+          "failure": 0
+        },
+        "heldout": {
+          "correct": 5,
+          "wrong-click": 0,
+          "missed": 0,
+          "wrong-ambiguity": 0,
+          "failure": 0
+        }
+      },
+      "ambiguous": {
+        "dev": {
+          "correct": 7,
+          "wrong-click": 0,
+          "missed": 0,
+          "wrong-ambiguity": 0,
+          "failure": 0
+        },
+        "heldout": {
+          "correct": 6,
+          "wrong-click": 0,
+          "missed": 0,
+          "wrong-ambiguity": 0,
+          "failure": 0
+        }
+      },
+      "invalid": {
+        "dev": {
+          "correct": 5,
+          "wrong-click": 0,
+          "missed": 0,
+          "wrong-ambiguity": 0,
+          "failure": 0
+        },
+        "heldout": {
+          "correct": 4,
+          "wrong-click": 0,
+          "missed": 0,
+          "wrong-ambiguity": 0,
+          "failure": 0
+        }
+      }
+    },
+    "hardLane": {
+      "size": 15,
+      "correct": 0
+    },
+    "cold": {
+      "medianMs": 275.709,
+      "p95Ms": 288.969,
+      "madRatio": 0.014,
+      "samples": 20
+    },
+    "warm": {
+      "perLane": {
+        "found": {
+          "medianMs": 200.702,
+          "p95Ms": 214.872
+        },
+        "absent": {
+          "medianMs": 388.933,
+          "p95Ms": 411.53
+        },
+        "ambiguous": {
+          "medianMs": 350.967,
+          "p95Ms": 375.746
+        },
+        "invalid": {
+          "medianMs": 0.917,
+          "p95Ms": 1.056
+        }
+      },
+      "allCases": {
+        "medianMs": 203.299,
+        "p95Ms": 217.481,
+        "madRatio": 0.016
+      }
+    },
+    "memory": {
+      "peakRssBytes": 368439296,
+      "rssGrowthBytes": 109457408
+    },
+    "variability": {
+      "casesWithinThreshold": 0.983,
+      "threshold": 0.05,
+      "minMadMs": 0.5,
+      "coldMadRatio": 0.014,
+      "coldThreshold": 0.1
+    },
+    "safetyFindings": []
+  }
+}

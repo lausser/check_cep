@@ -1,0 +1,16 @@
+{
+  "status": "pass",
+  "matchTemplate": true,
+  "init": "sync",
+  "offline": true,
+  "licenseFiles": [
+    {
+      "package": "opencv-wasm",
+      "files": [
+        "LICENSE"
+      ]
+    }
+  ],
+  "notes": "opencv-wasm@4.3.0-10: ui-toolbar-01 peak (173,155) score 1.0000, expected (173,155)",
+  "checkedAt": "2026-12-12T16:08:16.945Z"
+}

@@ -1,0 +1,31 @@
+# Benchmark image for one engine build (spec 032, contracts/bench-cli.md).
+#
+# Built by `make bench-image ENGINE=<id>` FROM the current check_cep:test. The
+# candidate package is installed at its exact version at build time and
+# check-cep-vision/engine/index.js is pointed at its adapter; `baseline` goes
+# through the same steps without a package change, so image sizes compare like
+# for like. There is no runtime switch: nothing here is read when a check runs.
+ARG BASE_IMAGE=check_cep:test
+FROM ${BASE_IMAGE}
+
+# Not a CEP_* name: build-time only, never visible to a check run (Principle IV).
+ARG ENGINE=baseline
+
+COPY --chown=pwuser:pwuser engines.json /tmp/vision-bench-engines.json
+RUN set -e; \
+    SPEC=$(node -e ' \
+      const { engines } = require("/tmp/vision-bench-engines.json"); \
+      const e = engines.find((x) => x.id === process.argv[1]); \
+      if (!e) { console.error("unknown engine id: " + process.argv[1]); process.exit(1); } \
+      if (/[~^<>=* ]/.test(e.version)) { console.error("version must be exact: " + e.version); process.exit(1); } \
+      console.log([e.kind, e.package, e.version, e.adapter].join(" "));' "$ENGINE"); \
+    set -- $SPEC; KIND=$1; PACKAGE=$2; VERSION=$3; ADAPTER=$4; \
+    if [ "$KIND" != "baseline" ]; then \
+        npm install --no-save --ignore-scripts "$PACKAGE@$VERSION"; \
+    fi; \
+    test -f "check-cep-vision/engine/$ADAPTER.js" || { echo "adapter $ADAPTER.js missing"; exit 1; }; \
+    printf "module.exports = require('./%s');\n" "$ADAPTER" > check-cep-vision/engine/index.js; \
+    node -e 'const e = require("check-cep-vision/engine"); console.log("vision-bench engine: " + e.id)'; \
+    rm -f /tmp/vision-bench-engines.json
+
+LABEL org.check-cep.vision-bench.engine="${ENGINE}"

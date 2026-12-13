@@ -1,0 +1,65 @@
+<!doctype html>
+<!--
+  Vision benchmark scenario (spec 032): toolbar with similar colours, similar
+  icon shapes, repeated rows, a composite checkbox row and an export button.
+  Project-own, no external resources. Variants are switched by the corpus
+  generator: html.dark (theme), html.aa (heavier anti-aliasing), html.covered
+  (export button partly covered), CSS zoom (scale cases).
+-->
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Toolbar</title>
+<style>
+  :root { --bg: #f4f6f8; --panel: #ffffff; --text: #1d2733; --muted: #5b6876; --line: #d8dee5; }
+  html.dark { --bg: #14181d; --panel: #1f252c; --text: #e6ebf0; --muted: #9aa6b2; --line: #36404a; }
+  html.aa body { -webkit-text-stroke: 0.4px currentColor; }
+  * { box-sizing: border-box; }
+  body { margin: 0; font: 15px/1.4 Arial, Helvetica, sans-serif; background: var(--bg); color: var(--text); }
+  header { height: 96px; padding: 30px 40px; background: #243447; color: #fff; font-size: 24px; font-weight: bold; }
+  main { padding: 40px 150px; }
+  .panel { background: var(--panel); border: 1px solid var(--line); border-radius: 8px; padding: 18px 22px; margin-bottom: 18px; }
+  .btn { display: inline-block; padding: 10px 22px; margin-right: 18px; border-radius: 6px; color: #fff; font-weight: bold; border: 0; font-size: 15px; }
+  #btn-delete { background: #c1121f; }
+  #btn-remove { background: #e63946; }
+  #btn-archive { background: #f77f00; }
+  #btn-export { background: #1d6fb8; position: relative; }
+  #btn-export-cover { display: none; position: absolute; left: 0; top: 0; width: 46px; height: 100%; background: #6c757d; border-radius: 6px 0 0 6px; }
+  html.covered #btn-export-cover { display: block; }
+  .icons span { display: inline-block; width: 44px; height: 44px; margin-right: 26px; vertical-align: middle; }
+  #ic-circle { border-radius: 50%; background: #2a9d8f; }
+  #ic-circle-dot { border-radius: 50%; background: radial-gradient(circle, #fff 0 5px, #2a9d8f 6px); }
+  #ic-ring { border-radius: 50%; border: 9px solid #2a9d8f; }
+  #ic-square { background: #2a9d8f; }
+  #ic-rounded { background: #2a9d8f; border-radius: 10px; }
+  #ic-notch { background: linear-gradient(135deg, transparent 0 9px, #2a9d8f 10px); }
+  .rows .row { display: flex; align-items: center; justify-content: space-between; height: 38px; border-bottom: 1px solid var(--line); }
+  .rows .row:last-child { border-bottom: 0; }
+  .edit { padding: 5px 14px; background: #e9ecef; color: #243447; border-radius: 4px; font-size: 13px; font-weight: bold; }
+  html.dark .edit { background: #36404a; color: #e6ebf0; }
+  .check-row { display: inline-flex; align-items: center; gap: 10px; padding: 6px 10px; }
+  .check-row .box { width: 18px; height: 18px; border: 2px solid #243447; border-radius: 3px; }
+  html.dark .check-row .box { border-color: #e6ebf0; }
+</style>
+</head>
+<body>
+<header>Fleet console</header>
+<main>
+  <div class="panel">
+    <span class="btn" id="btn-delete">Delete</span><span class="btn" id="btn-remove">Delete</span><span class="btn" id="btn-archive">Archive</span><span class="btn" id="btn-export"><span id="btn-export-cover"></span>Export CSV</span>
+  </div>
+  <div class="panel icons">
+    <span id="ic-circle"></span><span id="ic-circle-dot"></span><span id="ic-ring"></span><span id="ic-square"></span><span id="ic-rounded"></span><span id="ic-notch"></span>
+  </div>
+  <div class="panel rows">
+    <div class="row" id="row-1"><span>host-alpha.example.net</span><span class="edit">Edit</span></div>
+    <div class="row" id="row-2"><span>host-bravo.example.net</span><span class="edit">Edit</span></div>
+    <div class="row" id="row-3"><span>host-charlie.example.net</span><span class="edit">Edit</span></div>
+  </div>
+  <div class="panel">
+    <span class="check-row" id="opt-notify"><span class="box" id="opt-notify-box"></span><span>Send notifications</span></span>
+    <span class="check-row" id="opt-digest"><span class="box"></span><span>Daily digest</span></span>
+  </div>
+</main>
+</body>
+</html>

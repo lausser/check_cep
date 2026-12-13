@@ -1,0 +1,15 @@
+{
+  "schema": "cep-vision-engines/1",
+  "engines": [
+    { "id": "baseline", "package": "opencv-wasm", "version": "4.3.0-10", "kind": "baseline",
+      "shortlistOrder": 0, "adapter": "opencv-wasm", "smoke": null },
+    { "id": "s1-4.12", "package": "@techstark/opencv-js", "version": "4.12.0-release.1", "kind": "refresh",
+      "shortlistOrder": 1, "adapter": "techstark-opencv-js", "smoke": null },
+    { "id": "s1-5.0", "package": "@techstark/opencv-js", "version": "5.0.0-release.1", "kind": "refresh",
+      "shortlistOrder": 2, "adapter": "techstark-opencv-js", "smoke": null },
+    { "id": "s2-4.13", "package": "@opencvjs/node", "version": "4.13.0-release.1", "kind": "refresh",
+      "shortlistOrder": 3, "adapter": "opencvjs-node", "smoke": null },
+    { "id": "s2-5.0", "package": "@opencvjs/node", "version": "5.0.0-release.2", "kind": "refresh",
+      "shortlistOrder": 4, "adapter": "opencvjs-node", "smoke": null }
+  ]
+}

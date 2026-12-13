@@ -768,3 +768,61 @@ design (CTA is visually distinct from social buttons) eliminates
 ambiguity without explicit regions.
 
 See [tc_vision_example_login/README.md](../tests/fixtures/tc_vision_example_login/README.md).
+
+
+## Matching Engine
+
+`check-cep-vision` matches templates with OpenCV 4.3, compiled to
+WebAssembly (`opencv-wasm` 4.3.0-10). In December 2026 it was measured
+against four newer OpenCV builds for Node.js, and it stays: none of them was
+better without costing more. Nothing changes for test authors.
+
+### What was measured
+
+A benchmark corpus of 117 cases (`tests/vision-bench/`) runs every engine
+through the public `vision.locateByImage()` inside a real `check_cep` run,
+20 rounds each, offline. The cases come from project pages (toolbars,
+dashboards, forms, a crowded icon grid) and from public-domain photos and
+maps (faces in a crew portrait, a label on a map, details in paintings), in
+four lanes: the template is there once, not at all, several times, or the
+template or options are defective. A third of the cases sit in scenarios
+that were never used while building the corpus.
+
+| Lane | Cases | Solved by the current engine |
+|---|---:|---:|
+| found | 81 | 66 |
+| absent | 14 | 14 |
+| ambiguous | 13 | 13 |
+| invalid | 9 | 9 |
+
+The current engine never clicked a wrong spot: every case it does not solve
+fails visibly, as "not found" or "ambiguous". A match takes about 205 ms
+(median, screenshot capture excluded); the first match of a check run about
+280 ms; the test process peaks at about 350 MB.
+
+Candidates were `@techstark/opencv-js` 4.12 and 5.0 and `@opencvjs/node`
+4.13 and 5.0. All four made exactly the same decisions as the current engine,
+case for case. Their warm matches were up to 8 % faster, but their first
+match in a check run took about twice as long (they start the WebAssembly
+runtime asynchronously), and the 5.0 builds needed about 15 % more memory.
+The frozen gate allows at most 10 % more of any of these, so all four
+failed. The decision record is `tests/vision-bench/gate/decision.md`.
+
+### Where matching reaches its limits
+
+The 15 found cases the current engine does not solve show what to avoid
+when you capture templates. All newer engines fail on the same cases, so
+these are limits of the method, not of a version:
+
+- **Theme**: a template captured in the light theme is not found in the dark
+  theme. Capture templates in the theme the check will see.
+- **Zoom**: a page rendered 10 % or 25 % larger or smaller than the template
+  is often not found, even when the scale is listed in `scales`. Capture the
+  template at the zoom the check uses.
+- **Partly covered targets** (a tooltip or banner over the button) are not
+  found.
+- **Crowded look-alikes**: in a grid of similar icons a slightly scaled
+  target is reported as ambiguous. Use a `region` around the target.
+
+Photos and maps were not a problem in the corpus: faces, map labels and
+details in paintings were found, refused or reported ambiguous correctly.

@@ -1,0 +1,155 @@
+{
+  "schema": "cep-vision-decision/1",
+  "gate": {
+    "version": 1,
+    "sha256": "08c5cb1e12869b93a51b3e341c9e1b72bc22bdb5143e33ac097b892b553049ee",
+    "frozenAt": "2026-12-12T22:33:40.720Z",
+    "frozenBy": "maintainer"
+  },
+  "corpus": {
+    "version": "1.0.0",
+    "manifestSha256": "a0934bfb9501009897f2760482953e69ebdb6fa2dadcdfaceb16a54d804a2cb4"
+  },
+  "reference": "reports/baseline/20261212T202611Z/report.json",
+  "referenceSafetyFindings": [],
+  "decision": "retain",
+  "chosen": null,
+  "candidates": [
+    {
+      "engine": "s1-4.12",
+      "runId": "20261213T093929Z",
+      "kind": "refresh",
+      "shortlistOrder": 1,
+      "verdict": "fail",
+      "failedRules": [
+        {
+          "rule": "G6",
+          "detail": "cold.median 2.216 > 1.10; cold.p95 2.227 > 1.10; warm.invalid.p95 1.210 > 1.10"
+        }
+      ],
+      "inconclusive": [],
+      "newlySolvedHard": 0,
+      "warmMedianMs": 204.684,
+      "peakRssBytes": 397869056,
+      "imageSizeBytes": 4546694576,
+      "ratios": {
+        "cold.median": 2.216,
+        "cold.p95": 2.227,
+        "warm.all.median": 1.007,
+        "warm.all.p95": 1.002,
+        "warm.found.median": 0.994,
+        "warm.found.p95": 0.978,
+        "warm.absent.median": 0.999,
+        "warm.absent.p95": 0.97,
+        "warm.ambiguous.median": 1.003,
+        "warm.ambiguous.p95": 0.976,
+        "warm.invalid.median": 1.045,
+        "warm.invalid.p95": 1.21,
+        "memory.peakRss": 1.08,
+        "image.size": 1.007
+      }
+    },
+    {
+      "engine": "s1-5.0",
+      "runId": "20261213T114602Z",
+      "kind": "refresh",
+      "shortlistOrder": 2,
+      "verdict": "fail",
+      "failedRules": [
+        {
+          "rule": "G6",
+          "detail": "cold.median 2.247 > 1.10; cold.p95 2.244 > 1.10; memory.peakRss 1.152 > 1.10"
+        }
+      ],
+      "inconclusive": [],
+      "newlySolvedHard": 0,
+      "warmMedianMs": 193.493,
+      "peakRssBytes": 419332096,
+      "imageSizeBytes": 4552077743,
+      "ratios": {
+        "cold.median": 2.247,
+        "cold.p95": 2.244,
+        "warm.all.median": 0.939,
+        "warm.all.p95": 0.955,
+        "warm.found.median": 0.954,
+        "warm.found.p95": 0.971,
+        "warm.absent.median": 0.942,
+        "warm.absent.p95": 0.938,
+        "warm.ambiguous.median": 0.96,
+        "warm.ambiguous.p95": 0.945,
+        "warm.invalid.median": 1.019,
+        "warm.invalid.p95": 0.828,
+        "memory.peakRss": 1.152,
+        "image.size": 1.008
+      }
+    },
+    {
+      "engine": "s2-4.13",
+      "runId": "20261213T135113Z",
+      "kind": "refresh",
+      "shortlistOrder": 3,
+      "verdict": "fail",
+      "failedRules": [
+        {
+          "rule": "G6",
+          "detail": "cold.median 1.951 > 1.10; cold.p95 2.017 > 1.10"
+        }
+      ],
+      "inconclusive": [],
+      "newlySolvedHard": 0,
+      "warmMedianMs": 201.183,
+      "peakRssBytes": 397742080,
+      "imageSizeBytes": 4548402609,
+      "ratios": {
+        "cold.median": 1.951,
+        "cold.p95": 2.017,
+        "warm.all.median": 0.985,
+        "warm.all.p95": 0.98,
+        "warm.found.median": 0.985,
+        "warm.found.p95": 0.963,
+        "warm.absent.median": 0.979,
+        "warm.absent.p95": 0.96,
+        "warm.ambiguous.median": 0.98,
+        "warm.ambiguous.p95": 0.979,
+        "warm.invalid.median": 0.991,
+        "warm.invalid.p95": 0.585,
+        "memory.peakRss": 1.063,
+        "image.size": 1.008
+      }
+    },
+    {
+      "engine": "s2-5.0",
+      "runId": "20261213T155658Z",
+      "kind": "refresh",
+      "shortlistOrder": 4,
+      "verdict": "fail",
+      "failedRules": [
+        {
+          "rule": "G6",
+          "detail": "cold.median 2.213 > 1.10; cold.p95 2.074 > 1.10; warm.invalid.p95 1.557 > 1.10; memory.peakRss 1.145 > 1.10"
+        }
+      ],
+      "inconclusive": [],
+      "newlySolvedHard": 0,
+      "warmMedianMs": 188.592,
+      "peakRssBytes": 421638144,
+      "imageSizeBytes": 4552142255,
+      "ratios": {
+        "cold.median": 2.213,
+        "cold.p95": 2.074,
+        "warm.all.median": 0.922,
+        "warm.all.p95": 0.93,
+        "warm.found.median": 0.93,
+        "warm.found.p95": 0.93,
+        "warm.absent.median": 0.944,
+        "warm.absent.p95": 0.94,
+        "warm.ambiguous.median": 0.943,
+        "warm.ambiguous.p95": 0.917,
+        "warm.invalid.median": 1,
+        "warm.invalid.p95": 1.557,
+        "memory.peakRss": 1.145,
+        "image.size": 1.008
+      }
+    }
+  ]
+}

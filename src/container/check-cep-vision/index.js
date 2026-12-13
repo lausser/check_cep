@@ -1,7 +1,8 @@
 const fsp = require('node:fs/promises');
 const path = require('node:path');
 const { PNG } = require('pngjs');
-const { cv } = require('opencv-wasm');
+const engine = require('./engine');
+const timing = require('./engine/timing');
 
 const DEFAULT_CONFIDENCE = 0.9;
 const DEFAULT_TIMEOUT_MS = 1200;
@@ -67,22 +68,18 @@ function encodePng(image) {
   return PNG.sync.write(png);
 }
 
+let engineReadyPromise = null;
+
 /**
- * Convert an RGBA image into a grayscale OpenCV matrix.
- *
- * Grayscale is used only for the fast candidate-generation phase. Final
- * verification still uses color-aware scoring later in the pipeline.
+ * Resolve once the matching engine can be used. Some WebAssembly builds start
+ * asynchronously; the public functions are async anyway, so this is invisible
+ * to test authors.
  */
-function toGrayMat(image) {
-  const rgba = cv.matFromImageData({
-    data: new Uint8ClampedArray(image.data.buffer, image.data.byteOffset, image.data.byteLength),
-    width: image.width,
-    height: image.height,
-  });
-  const gray = new cv.Mat();
-  cv.cvtColor(rgba, gray, cv.COLOR_RGBA2GRAY, 0);
-  rgba.delete();
-  return gray;
+function engineReady() {
+  if (!engineReadyPromise) {
+    engineReadyPromise = engine.ready();
+  }
+  return engineReadyPromise;
 }
 
 /**
@@ -217,16 +214,16 @@ function dedupeCandidates(candidates, limit, overlapThreshold) {
 }
 
 /**
- * Collect the strongest candidate coordinates from the raw OpenCV result
- * matrix without sorting the entire matrix output.
+ * Collect the strongest candidate coordinates from the engine's correlation
+ * map without sorting the entire map.
  */
-function collectTopCandidates(resultMat, width, height, scale, limit) {
-  const raw = resultMat.data32F || resultMat.data64F || resultMat.data;
+function collectTopCandidates(matchMap, width, height, scale, limit) {
+  const raw = matchMap.data;
   const candidateBuffer = [];
   const maxEntries = Math.max(limit * DEFAULT_CANDIDATE_BUFFER_MULTIPLIER, limit);
-  for (let y = 0; y < resultMat.rows; y += 1) {
-    for (let x = 0; x < resultMat.cols; x += 1) {
-      const score = raw[y * resultMat.cols + x];
+  for (let y = 0; y < matchMap.rows; y += 1) {
+    for (let x = 0; x < matchMap.cols; x += 1) {
+      const score = raw[y * matchMap.cols + x];
       if (!Number.isFinite(score)) {
         continue;
       }
@@ -243,33 +240,25 @@ function collectTopCandidates(resultMat, width, height, scale, limit) {
  * match because color is intentionally verified later.
  */
 function grayscaleCandidates(source, scaledTemplates, scales, limit) {
-  const sourceGray = toGrayMat(source);
-  try {
-    const candidates = [];
-    for (const scale of scales) {
-      const templateBundle = scaledTemplates.get(scaleKey(scale));
-      if (!templateBundle) {
-        continue;
-      }
-      const scaledTemplate = templateBundle.image;
-      if (scaledTemplate.width > source.width || scaledTemplate.height > source.height) {
-        continue;
-      }
-      const templateGray = toGrayMat(scaledTemplate);
-      const result = new cv.Mat();
-      try {
-        cv.matchTemplate(sourceGray, templateGray, result, cv.TM_CCOEFF_NORMED);
-        candidates.push(...collectTopCandidates(result, scaledTemplate.width, scaledTemplate.height, scale, limit));
-      } finally {
-        result.delete();
-        templateGray.delete();
-      }
+  const candidates = [];
+  for (const scale of scales) {
+    const templateBundle = scaledTemplates.get(scaleKey(scale));
+    if (!templateBundle) {
+      continue;
     }
-    candidates.sort((a, b) => b.score - a.score);
-    return dedupeCandidates(candidates, limit, 0.45);
-  } finally {
-    sourceGray.delete();
+    const scaledTemplate = templateBundle.image;
+    if (scaledTemplate.width > source.width || scaledTemplate.height > source.height) {
+      continue;
+    }
+    const matchMap = engine.matchTemplateGray(source, scaledTemplate);
+    try {
+      candidates.push(...collectTopCandidates(matchMap, scaledTemplate.width, scaledTemplate.height, scale, limit));
+    } finally {
+      matchMap.dispose();
+    }
   }
+  candidates.sort((a, b) => b.score - a.score);
+  return dedupeCandidates(candidates, limit, 0.45);
 }
 
 /**
@@ -668,7 +657,7 @@ async function loadTemplateBundle(templatePath, scales) {
  * color-aware verification, ambiguity checks, and optional debug artefact
  * writing.
  */
-async function locateWithTemplate(page, templateBundle, options = {}) {
+async function locateWithTemplate(page, templateBundle, options = {}, stats = null) {
   const confidence = options.confidence ?? DEFAULT_CONFIDENCE;
   const ambiguityGap = options.ambiguityGap ?? DEFAULT_AMBIGUITY_GAP;
   const scales = options.scales ?? DEFAULT_SCALES;
@@ -709,7 +698,11 @@ async function locateWithTemplate(page, templateBundle, options = {}) {
     return result;
   }
 
+  const captureStart = performance.now();
   const screenshotBuffer = await captureRegion(page, resolvedRegion.effectiveRegion, options.fullPage === true);
+  if (stats) {
+    stats.captureMs = performance.now() - captureStart;
+  }
   const source = decodePng(screenshotBuffer);
 
   if (!templateBundle.ok) {
@@ -743,6 +736,7 @@ async function locateWithTemplate(page, templateBundle, options = {}) {
     return result;
   }
 
+  await engineReady();
   const candidates = grayscaleCandidates(source, templateBundle.scaledTemplates, scales, options.maxCandidates ?? 4);
   const verified = verifyCandidates(source, templateBundle.scaledTemplates, candidates);
   const bestLocal = verified[0] || null;
@@ -833,9 +827,12 @@ async function locateByImage(page, templatePath, options = {}) {
     console.log('[CEPDBG] locateByImage rejected: no visual browser');
     throw new Error('locateByImage requires a visual browser (current: lightpanda). Use DOM selectors instead.');
   }
+  const startedAt = performance.now();
+  const stats = { captureMs: 0 };
   const scales = options.scales ?? DEFAULT_SCALES;
   const templateBundle = await loadTemplateBundle(templatePath, scales);
-  const result = await locateWithTemplate(page, templateBundle, options);
+  const result = await locateWithTemplate(page, templateBundle, options, stats);
+  timing.record(stats.captureMs, performance.now() - startedAt);
   console.log('[CEPDBG] locateByImage result: reason=' + result.reason + (result.bestCandidate ? ' score=' + result.bestCandidate.combinedScore.toFixed(4) : ''));
   return result;
 }

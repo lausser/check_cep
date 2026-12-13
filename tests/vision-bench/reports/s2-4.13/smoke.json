@@ -1,0 +1,22 @@
+{
+  "status": "pass",
+  "matchTemplate": true,
+  "init": "async",
+  "offline": true,
+  "licenseFiles": [
+    {
+      "package": "@opencvjs/node",
+      "files": [
+        "LICENSE"
+      ]
+    },
+    {
+      "package": "@opencvjs/types",
+      "files": [
+        "LICENSE"
+      ]
+    }
+  ],
+  "notes": "@opencvjs/node@4.13.0-release.1: ui-toolbar-01 peak (173,155) score 1.0000, expected (173,155)",
+  "checkedAt": "2026-12-12T16:08:36.480Z"
+}
