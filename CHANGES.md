@@ -9,7 +9,7 @@ From 0.23.0 on, each release has a versioned heading
 
 ---
 
-## 0.33.0 — Unreleased — Spec 033 — Skills Modernization
+## 0.33.0 — 2026-12-16 — Spec 033 — Skills Modernization
 
 The three project skills (`cep-test-authoring`, `check-cep-vision`,
 `sakuli-migration`) are rewritten, corrected and measured. Checks are not
