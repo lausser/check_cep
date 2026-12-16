@@ -402,7 +402,11 @@ check_cep sets these variables itself; `--environ` rejects them with UNKNOWN
 The display variables (`DISPLAY`, `WAYLAND_DISPLAY`, `XDG_RUNTIME_DIR`,
 `XAUTHORITY`) are not reserved, but in `--headed`/`--vnc` mode the plugin's
 own values win. `OPENCODE_CONFIG` is allowed; with `--authoring
---opencode-config` the overlay path wins.
+--opencode-config` the overlay path wins. With `--authoring`,
+`--environ OPENCODE_MODEL=<provider>/<model>[#<variant>]` makes that model
+opencode's default in the shell; a model that does not resolve only warns
+there, while an unattended `cep_authoring` run stops with exit code 2. See
+[Other AI models](ai-authoring.md#other-ai-models).
 
 ### Container environment and proxies
 

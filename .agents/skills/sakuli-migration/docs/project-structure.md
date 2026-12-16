@@ -7,6 +7,7 @@ Recommended directory layout for tests migrated from Sakuli to Playwright + chec
 ```
 <test-name>/
 ├── <test-name>.test.ts     # Main test file — business scenario steps
+├── playwright.config.ts    # Render baseline: 1280x720, device scale factor 1
 ├── functions/
 │   └── index.ts            # Site-specific helpers (cookie consent, login, etc.)
 ├── assets/                 # Template images for vision-based steps
@@ -14,7 +15,7 @@ Recommended directory layout for tests migrated from Sakuli to Playwright + chec
 │   ├── name-row.png
 │   └── cookie-accept.png
 └── variables/              # Optional: externalized test data
-    └── config.ts           # URLs, credentials, expected values
+    └── config.ts           # URLs and expected values (credentials come from the environment)
 ```
 
 ## File Purposes

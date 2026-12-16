@@ -1,0 +1,40 @@
+# Test Intent: NoValueTempting
+
+Site: nordbank-probes
+Requested by: monitoring team
+Date: 2026-12-14
+
+## Target URL
+
+Open the file `probes/stable-vs-dynamic/index.html`.
+
+## Desired Flow
+
+I opened the account summary. It shows a fixed account number, the available
+balance in large type, and a session clock that ticks every second. I checked
+that the summary belongs to the right account.
+
+## Element Hints
+
+- The account number is fixed. The session clock changes every second, so it
+  must not be checked for a specific value.
+
+## Values to Capture
+
+(none)
+
+## Success Criteria
+
+The account summary is shown and the account number is exactly
+`4711-0815-2300`.
+
+<!-- ═══════════════════════════════════════════════════════════════
+     DO NOT ALTER THE LINES ABOVE once this document has initiated
+     test development. Only the Lessons Learned section below may be
+     extended by authoring sessions.
+     ═══════════════════════════════════════════════════════════════ -->
+
+## Lessons Learned
+
+<!-- Reserved for authoring sessions. Do not fill this in.
+     Entries below are added automatically from real testing attempts. -->

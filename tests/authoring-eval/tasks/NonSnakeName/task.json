@@ -1,0 +1,19 @@
+{
+  "name": "NonSnakeName",
+  "kind": "positive",
+  "driver": "orchestrator",
+  "intent": "tests/authoring-eval/tasks/NonSnakeName/intent.ai",
+  "assets": [],
+  "extra_files": {},
+  "follow_up": null,
+  "expected_perfdata": [
+    "available_balance"
+  ],
+  "mutation": {
+    "file": "probes/async-loading/index.html",
+    "find": "b.textContent = '€ 8,640.00';",
+    "replace": "b.textContent = '';"
+  },
+  "required_skill": null,
+  "time_limit_s": 2700
+}

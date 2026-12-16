@@ -1,0 +1,19 @@
+{
+  "name": "VisionNoLocator",
+  "kind": "positive",
+  "driver": "orchestrator",
+  "intent": "tests/authoring-eval/golden/NoStableLocator/intent.ai",
+  "assets": [
+    "tests/authoring-eval/golden/NoStableLocator/assets/play-icon.png"
+  ],
+  "extra_files": {},
+  "follow_up": null,
+  "expected_perfdata": [],
+  "mutation": {
+    "file": "probes/no-stable-locator/index.html",
+    "find": "canvas.addEventListener('click'",
+    "replace": "canvas.addEventListener('dblclick'"
+  },
+  "required_skill": null,
+  "time_limit_s": 2700
+}

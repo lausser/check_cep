@@ -13,7 +13,7 @@ import subprocess
 import pytest
 
 from conftest import run_check_cep, local_test_dir, run_check_cep_s3
-from conftest import _mod as cep, CEP_PLUGIN
+from conftest import _mod as cep, CEP_PLUGIN, CEP_AI_IMAGE, requires_ai_image
 
 
 # ---------------------------------------------------------------------------
@@ -705,6 +705,35 @@ def test_opencode_config_missing_file_exits_3(tmp_path):
 # ---------------------------------------------------------------------------
 # Spec 030: service workspace, usage errors, defaults without OMD_ROOT
 # ---------------------------------------------------------------------------
+
+def _authoring_start_in_image(model):
+    """Run the authoring shell start in the AI image, with the final
+    `exec bash -i` replaced by a print of the preselected model."""
+    script = cep.AUTHORING_SHELL_START.replace(
+        "exec bash -i", 'echo "CONTENT=${OPENCODE_CONFIG_CONTENT-unset}"')
+    env_args = ["--env", f"OPENCODE_MODEL={model}"] if model else []
+    return subprocess.run(
+        ["podman", "run", "--rm", "--network", "none", *env_args,
+         "--entrypoint", "bash", CEP_AI_IMAGE, "-c", script],
+        capture_output=True, text=True, timeout=180)
+
+
+@requires_ai_image
+@pytest.mark.parametrize("model,content,stderr", [
+    (None, "unset", ""),
+    ("opencode/big-pickle", '{"model":"opencode/big-pickle"}', ""),
+    ("nosuch/model", "unset",
+     "cep_model: warning: model 'nosuch/model' does not resolve; available providers: opencode\n"),
+], ids=["no-model", "known-model", "unknown-model"])
+def test_authoring_shell_start_preselects_model_in_image(model, content, stderr):
+    """In the AI image the shell start makes a resolving OPENCODE_MODEL the
+    OpenCode default; an unknown one only warns, and the shell still starts
+    (exit 0). Without OPENCODE_MODEL nothing changes (contracts/cep-model.md)."""
+    proc = _authoring_start_in_image(model)
+    assert proc.returncode == 0, proc.stderr
+    assert proc.stdout == f"CONTENT={content}\n"
+    assert proc.stderr == stderr
+
 
 def _podman_run_args(tmp_path):
     path = tmp_path / "podman-run.args"

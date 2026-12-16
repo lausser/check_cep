@@ -188,6 +188,34 @@ When a small template can't be found reliably:
 
 This is a standard migration technique. See [staged-anchor example](../../check-cep-vision/examples/staged-anchor.ts).
 
+## Rule 9: Step Timings Become Step Titles, Nothing Is Added
+
+Sakuli measures a step with `testCase.endOfStep(name, warningSeconds,
+criticalSeconds)`. In Playwright the same measurement is a `test.step()`:
+
+```typescript
+// Sakuli
+await _click(_submit("Sign in"));
+await testCase.endOfStep("Sign in", 10);
+
+// Playwright
+await test.step('sign_in', async () => {
+  await page.getByRole('button', { name: 'Sign in' }).click();
+  await expect(page.locator('#account-name')).toHaveText('Demo Checking Account');
+});
+```
+
+- The step title is the Sakuli step name in short snake_case (`"Sign in"` →
+  `sign_in`). check_cep reports each step duration in milliseconds under
+  that label, so no code is needed to measure it.
+- Warning and critical times stay out of the test. Hand them to the operator
+  as check options: `endOfStep("Sign in", 10, 20)` →
+  `--warningx sign_in=10000 --criticalx sign_in=20000`.
+- Step durations are not custom perfdata. Emit custom perfdata (a
+  `NagiosPerfData:` line or a `perfdata_*` annotation) only for a value the
+  original script recorded or the operator asks for, under the rules of the
+  perfdata section of the `cep-test-authoring` skill.
+
 ## Debugging a Migration
 
 When a migrated step fails:

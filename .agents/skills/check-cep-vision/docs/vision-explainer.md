@@ -15,13 +15,14 @@ explainable: every match decision can be traced back to pixel-level arithmetic.
 
 | Package | Role | Size |
 |---------|------|------|
-| `opencv-wasm` | WebAssembly build of OpenCV -- provides `cv.matchTemplate()` | ~4 MB WASM binary, no native deps |
-| `pngjs` | Pure-JavaScript PNG encoder/decoder | ~50 KB |
+| `opencv-wasm` | WebAssembly build of OpenCV -- provides `cv.matchTemplate()` | about 9 MB (WASM embedded in JavaScript), no native deps |
+| `pngjs` | Pure-JavaScript PNG encoder/decoder | under 1 MB |
 
 Both run inside Node.js. The WASM binary is platform-independent: same binary
 on any OS and architecture. The trade-off vs native OpenCV is speed, but for
 matching a small template against a single screenshot it is more than fast
-enough (typically 50-150 ms per match attempt).
+enough: about 50-300 ms per match attempt in the container, more for large
+regions and for the first call (WASM start-up).
 
 There is no neural network, no ML model, no OCR engine. Template matching is
 classical computer vision: a sliding window of normalized cross-correlation

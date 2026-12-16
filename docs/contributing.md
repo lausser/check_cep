@@ -20,7 +20,7 @@ made: [Releasing](releasing.md). Please follow the
 | `tests/fixtures/` | Playwright tests used as input by the integration tests |
 | `etc/check_cep/tests/` | the two starter checks of the README. Everything else under `etc/` is ignored by git |
 | `omd-demo/`, `demo-portal/` | demo configuration for an OMD site, demo web shop |
-| `.agents/skills/` | instructions for the AI that authors tests |
+| `.agents/skills/` | instructions for the AI that authors tests. Only the skills listed in `PROJECT_SKILLS` (Makefile) are tracked and shipped in the `ai` image; a new project skill goes into that list and into the allowlist in `.gitignore`. Personal skills placed here stay local. To use the project skills in Claude Code in this repository: `for s in cep-test-authoring check-cep-vision sakuli-migration; do ln -s ../../.agents/skills/$s .claude/skills/$s; done` (OpenCode finds `.agents/skills/` on its own) |
 | `scripts/` | release and version checks |
 | `docs/` | this documentation |
 

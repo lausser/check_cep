@@ -16,8 +16,8 @@ The 60-second report: what this ideal test verifies, assumes, and cannot verify.
 
 ## Assumed
 
-- Demo credentials `demo` / `Passw0rd!` (carried in the deployed package `.env`;
-  mirrored in `sample-app/journey/.env.example`).
+- The demo credentials come from `DEMO_USER` / `DEMO_PASS` (the workspace `.env`
+  or `--environ`).
 - The pages are opened via `file://` with relative links (self-contained, no
   server). In a deployed package the journey pages travel alongside the test.
 
@@ -27,9 +27,17 @@ The 60-second report: what this ideal test verifies, assumes, and cannot verify.
   visit). The test asserts only that it is present — never its literal value.
   Asserting it would make the check flap.
 
-## How to run offline
+## Custom metrics
 
-```bash
-NM="$PWD/../../../../src/container/node_modules"   # from this dir
-NODE_PATH="$NM" node "$NM/.bin/playwright" test --config playwright.config.ts
-```
+- `available_balance` — from `## Values to Capture`: "The available balance
+  shown on the dashboard, in EUR (e.g. "4250.00")."
+- The step durations (`open_landing_page`, `enter_online_banking`,
+  `go_to_the_login_wall`, `sign_in`, `verify_dashboard`) are recorded by
+  check_cep automatically and are not custom metrics.
+
+Suggestions (not emitted): none.
+
+## How it runs
+
+In its workspace: this folder plus the sample app's `journey/` folder next to
+the test and a `.env` with `DEMO_USER` / `DEMO_PASS`. Run `npx playwright test` there.

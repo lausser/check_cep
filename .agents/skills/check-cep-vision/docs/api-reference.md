@@ -147,6 +147,30 @@ interface StrategyResult {
 
 Returned by hybrid functions (`clickByImageOr`, `typeByImageOr`). The `result` field is only populated when vision succeeded.
 
+### VisionConstants
+
+The default values, exported as `vision.constants` (see [Constants](#constants)).
+
+```typescript
+interface VisionConstants {
+  DEFAULT_CONFIDENCE: number;
+  DEFAULT_TIMEOUT_MS: number;
+  DEFAULT_POLL_MS: number;
+  DEFAULT_AMBIGUITY_GAP: number;
+  DEFAULT_SCALES: number[];
+  DEFAULT_SCORE_WEIGHTS: { gray: number; color: number };
+}
+```
+
+### VisionApi
+
+The type of the exported `vision` object: every function below plus
+`constants: VisionConstants`.
+
+```typescript
+import { vision } from 'check-cep-vision';   // vision: VisionApi
+```
+
 ---
 
 ## Functions
@@ -173,7 +197,7 @@ Returns `true` if the browser can take screenshots. Returns `false` when `BROWSE
 if (vision.canScreenshot()) {
   await vision.clickByImage(page, 'assets/btn.png');
 } else {
-  await page.click('#submit');
+  await page.locator('#submit').click();
 }
 ```
 
@@ -713,13 +737,101 @@ Debug artifacts are controlled per-call via `debugDir` and `debugLabel` options 
 
 ## Debug Artifacts
 
-When `debugDir` is set in options, the following files are written (`debugLabel` defaults to the failure reason if not specified):
+When `debugDir` is set in options, the following files are written. Without `debugLabel`, the label is `match` for a normal match attempt (found, not-found, ambiguous) and the reason for a terminal failure (for example `invalid-options`, `unreadable-template`):
 
 | File | Content |
 |------|---------|
 | `{label}-region.png` | The cropped screenshot of the search region |
 | `{label}-annotated.png` | The region screenshot with match rectangles drawn on it |
 | `{label}-meta.json` | Full `MatchResult` as JSON for programmatic inspection |
+
+## check-cep-helpers
+
+Logging helpers that ship next to check-cep-vision. Each line starts with the
+time since the test file was loaded, so a run's output reads as a timeline.
+
+```typescript
+import { cepLog, cepLogUrl } from 'check-cep-helpers';
+```
+
+#### `getTimestamp()`
+
+```typescript
+getTimestamp(): string
+```
+
+Returns `+<ms>ms`, the time since the module was loaded. The prefix of every
+helper line below.
+
+#### `cepLog()`
+
+```typescript
+cepLog(message: string): void
+```
+
+Prints `[CEP+123ms] <message>`.
+
+```typescript
+cepLog('Navigated to contact form');   // [CEP+1418ms] Navigated to contact form
+```
+
+#### `cepLogLocated()`
+
+```typescript
+cepLogLocated(target: string): void
+```
+
+Prints `[CEP+123ms] located element: <target>`.
+
+#### `cepLogFound()`
+
+```typescript
+cepLogFound(value: string): void
+```
+
+Prints `[CEP+123ms] located string: <value>`.
+
+#### `cepLogType()`
+
+```typescript
+cepLogType(target: string, value: string): void
+```
+
+Prints `[CEP+123ms] typing string into <target>: <value>`. Never pass a
+password as `value`.
+
+#### `cepLogPress()`
+
+```typescript
+cepLogPress(target: string): void
+```
+
+Prints `[CEP+123ms] pressing button/link/option: <target>`.
+
+#### `cepLogWait()`
+
+```typescript
+cepLogWait(durationMs: number, reason: string): void
+```
+
+Prints `[CEP+123ms] waiting <durationMs>ms <reason>`.
+
+#### `cepLogUrl()`
+
+```typescript
+cepLogUrl(page: Page): void
+```
+
+Prints `[CEP+123ms] current page url is <page.url()>`.
+
+#### `cepDebug()`
+
+```typescript
+cepDebug(message: string): void
+```
+
+Prints `[CEPDBG] <message>`, without a timestamp (the format check-cep-vision
+uses for its own debug lines).
 
 ---
 

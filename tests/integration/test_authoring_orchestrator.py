@@ -3,8 +3,9 @@ cep_package, in the service-workspace layout (spec 030).
 
 These exercise the parts that need no real AI or browser:
   - PREFLIGHT failures (missing required section, missing @-referenced file,
-    a `google/…` model without GEMINI_API_KEY) each exit 2 with a message
-    naming the problem.
+    a `google/…` model without GEMINI_API_KEY, an explicit OPENCODE_MODEL
+    that does not resolve) each exit 2 with a message naming the problem;
+    the metrics record carries the resolved reasoning effort.
   - Cap-termination: when the loop never passes the gate, it produces no
     package, writes a progress report to the results dir, and exits 1.
   - Critic verdict extraction (contract §3): clean JSON, JSON embedded in
@@ -413,3 +414,65 @@ def test_package_cleartext_password_warns_without_printing_it(tmp_path):
     assert "WARNING: CLEARTEXT PASSWORD? Login/Login.test.ts line 2" in out
     assert "hunter2" not in out
     assert len(list((tmp_path / "results").glob("Login-*.tar.gz"))) == 1, out
+
+
+# --- explicit OPENCODE_MODEL must resolve (spec 033, cep-model contract) ------
+
+_MODELS = "in-house/bench-model\nopencode/big-pickle\n"
+_DEBUG_CONFIG = ('[{"type":"document","info":{"providers":{"in-house":{"models":{"bench-model":'
+                 '{"name":"bench-model","settings":{"reasoningEffort":"high"}}}}}}}]')
+
+
+def _model_bin(tmp_path):
+    """`opencode models|debug` answered from fixtures, everything else passed
+    on to the loop stub in fakebin; the real cep_model next to it."""
+    bin_dir = tmp_path / "modelbin"
+    bin_dir.mkdir(exist_ok=True)
+    (tmp_path / "models.txt").write_text(_MODELS)
+    (tmp_path / "debug.json").write_text(_DEBUG_CONFIG)
+    (bin_dir / "opencode").write_text(
+        "#!/bin/sh\n"
+        f'case "$1" in models) cat "{tmp_path}/models.txt"; exit 0 ;; '
+        f'debug) cat "{tmp_path}/debug.json"; exit 0 ;; esac\n'
+        f'exec "{tmp_path}/fakebin/opencode" "$@"\n')
+    (bin_dir / "opencode").chmod(0o755)
+    (bin_dir / "cep_model").symlink_to(IMAGE_DIR / "cep_model")
+    return str(bin_dir)
+
+
+def _run_with_model(tmp_path, model, args):
+    intent = _workspace(tmp_path)
+    _fakebin(tmp_path)
+    path = os.pathsep.join([_model_bin(tmp_path), str(tmp_path / "fakebin"), os.environ["PATH"]])
+    env = {"PATH": path, "OPENCODE_MODEL": model}
+    return _run(intent, args=args, env_extra=env), tmp_path / "results" / "Portfolio-metrics.json"
+
+
+def test_preflight_unknown_model_fails(tmp_path):
+    (out, code), metrics = _run_with_model(tmp_path, "in-house/nosuch", ["--dry-run"])
+    assert code == 2, out
+    assert ("cep_model: model 'in-house/nosuch' does not resolve; "
+            "available providers: in-house, opencode") in out
+    assert '"effort": "unset"' in metrics.read_text()
+
+
+def test_preflight_unknown_variant_fails(tmp_path):
+    (out, code), _ = _run_with_model(tmp_path, "in-house/bench-model#nope", ["--dry-run"])
+    assert code == 2, out
+    assert "has no variant 'nope'" in out
+
+
+def test_preflight_known_model_records_effort(tmp_path):
+    (out, code), metrics = _run_with_model(tmp_path, "in-house/bench-model", ["-n", "1", "-r", "1"])
+    assert "PREFLIGHT: model=in-house/bench-model effort=high" in out
+    assert code == 1, out  # stubbed RUN always fails → cap
+    record = metrics.read_text()
+    assert '"model": "in-house/bench-model"' in record and '"effort": "high"' in record
+
+
+def test_preflight_without_model_records_effort_unset(tmp_path):
+    intent = _workspace(tmp_path)
+    out, code = _run(intent, args=["-n", "1", "-r", "1"], tmp_path=tmp_path)
+    assert code == 1, out
+    record = (tmp_path / "results" / "Portfolio-metrics.json").read_text()
+    assert '"model": "opencode/big-pickle"' in record and '"effort": "unset"' in record

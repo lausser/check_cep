@@ -1,11 +1,14 @@
 # Development internals
 examples/
-# ...but the cep-test-authoring skill exemplars ARE shipped (spec 021):
-# they are baked into the ai image by the Makefile's _copy-skills step and
-# referenced from SKILL.md, so they must be tracked. The directory itself
-# must be un-excluded before its contents can be re-included.
-!.agents/skills/cep-test-authoring/examples/
-!.agents/skills/cep-test-authoring/examples/**
+# Skills: only the project skills are tracked, the same list as PROJECT_SKILLS
+# in the Makefile (the skills shipped in the ai image). A personal skill put
+# into .agents/skills/ stays local and is never shipped.
+/.agents/skills/*
+!/.agents/skills/cep-test-authoring/
+!/.agents/skills/check-cep-vision/
+!/.agents/skills/sakuli-migration/
+# Their examples/ folders are shipped too (the rule above ignores examples/).
+!/.agents/skills/*/examples/
 specs/
 etc/
 # Everything under etc/ is private, except the two starter checks. Each level
@@ -24,7 +27,7 @@ etc/
 !/etc/check_cep/tests/consol/homepage/
 /etc/check_cep/tests/*/*/.env
 docs/.teaser.lock
-tasks/
+/tasks/
 ai-diary/
 
 # Temp build artifact (Makefile copies .agents/skills here for Docker context)

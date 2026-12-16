@@ -1,219 +1,153 @@
 ---
 name: check-cep-vision
-description: Expert guidance for writing Playwright tests with check-cep-vision image-based locators. Use when writing tests that need to find, click, or type into UI elements by visual template matching instead of DOM selectors. Triggers on check-cep-vision, image matching, template matching, visual locator, clickByImage, typeByImage, vision-based testing, locateByImage, waitForImage, highlightByImage, or hybrid fallback.
+description: Find, click, type into and highlight page elements by image (OpenCV template matching) in Playwright tests run by check_cep, with the in-house check-cep-vision library and its DOM fallback and best-effort helpers. Use it whenever a check_cep test needs a template image, a vision call (clickByImage, typeByImage, waitForImage, existsByImage, locateByImage, highlightByImage, clickByImageOr, typeByImageOr, clickBestEffort), a fix for a not-found or ambiguous match, or logging with check-cep-helpers. Not for elements a stable DOM locator can reach; use plain Playwright locators there.
 ---
 
-# check-cep-vision: Image-Based Locators for Playwright
+# check-cep-vision
 
-A container-bundled library that adds image-based element location to Playwright using OpenCV template matching. Test authors locate, click, type, and highlight UI elements by providing a PNG screenshot of the target instead of a CSS/ARIA selector.
+An in-house library, preinstalled in the check_cep container, that locates
+elements by a PNG template instead of a selector. Its API is not in any
+model's training data: look things up in `docs/api-reference.md` instead of
+guessing names or options.
 
-## When to Use
+## When to use, when not
 
-Use `check-cep-vision` when:
+Use vision when the DOM gives no stable handle:
 
-- The page uses dynamically generated CSS class names (e.g., CSS modules, Tailwind JIT)
-- The target is a canvas, WebGL scene, or embedded PDF with no DOM elements
-- You are migrating Sakuli/SikuliX tests that were always image-driven
-- The test validates what the **user sees**, not just what the HTML contains
-- Multiple similar inputs exist and visual context (label + field) disambiguates them
+- canvas, WebGL, or an embedded PDF without DOM elements
+- generated class names and no role, label, text or test id
+- the test must prove what the user sees (a logo, a rendered chart)
+- a Sakuli step that was image-based (see the sakuli-migration skill)
 
-## When NOT to Use
+Use a DOM locator (`getByRole`, `getByText`, `getByLabel`, `getByTestId`)
+whenever one is stable: it is faster and survives redesigns. The best-effort
+helpers (`clickBestEffort`, `fillBestEffort`, `typeBestEffort`) are DOM
+helpers for elements that move or re-render, and belong in any test.
 
-Do **not** use vision locators when:
-
-- A stable DOM selector exists (`data-testid`, ARIA role, semantic label)
-- The element has accessible text that Playwright's `getByRole()` or `getByText()` can find
-- The page is simple, stable HTML — DOM locators are faster and easier to maintain
-
-**Default recommendation**: Use DOM locators first. Add vision only when DOM is insufficient.
-
-## Quick Start
+## Quick start
 
 ```typescript
 import { test, expect } from '@playwright/test';
 import { vision } from 'check-cep-vision';
 
-test('click the submit button by image', async ({ page }) => {
-  await page.goto('https://example.com/form');
-
-  // Click a button found by its visual appearance
-  await vision.clickByImage(page, 'assets/submit-btn.png', {
-    region: 'main',
-  });
-
+test('click submit button by image', async ({ page }) => {
+  await page.goto('form.html');
+  await vision.clickByImage(page, 'assets/submit-btn.png', { region: 'main' });
   await expect(page).toHaveURL(/success/);
 });
 ```
 
-## Import
+This is `examples/basic-click.ts`; it runs against `examples/fixture/` with
+`examples/playwright.config.ts`. The module lives at
+`/home/pwuser/node_modules/check-cep-vision/`; no install step is needed.
+
+## Core concepts
+
+### Templates
+
+A template is a tight PNG crop of the target, stored in the test's `assets/`.
+Include the label with the control: a bare input field looks like every
+other input and gives `ambiguous`. Leave out anything that changes
+(timestamps, counters, animations).
+
+Capture templates under the same render baseline the test runs with:
+viewport 1280×720, device scale factor 1, animations disabled, caret hidden
+(`examples/playwright.config.ts`, `examples/capture-templates.mjs`,
+`docs/template-guide.md`). A different viewport or scale is the most common
+cause of `not-found`.
+
+### Regions
+
+A region is the biggest reliability lever: it removes look-alikes and saves
+time. Give one on every call.
+
+| Preset | Area (1280×720 viewport) |
+|---|---|
+| `'header'` | top 18% |
+| `'main'` | center: 10% in from the sides, from 14% down, 72% high |
+| `'footer'` | bottom 20% |
+| `'topLeft'` / `'topRight'` | left / right half, top 35% |
+| `'left'` / `'right'` | left / right half, full height |
 
 ```typescript
-import { vision } from 'check-cep-vision';
-```
-
-The module is pre-installed in the check_cep container at `/home/pwuser/node_modules/check-cep-vision/`. No npm install needed inside the container.
-
-## Core Concepts
-
-### Template Images — Your Visual Selectors
-
-A template is a tightly cropped PNG screenshot of the target element. Templates are committed alongside the test in an `assets/` directory.
-
-**Good template**: Include the label + control together so the template is visually unique.
-
-```
-Good (label + input):              Bad (bare input):
-┌─────────────────────────────┐    ┌────────────────────┐
-│  Name    [________________] │    │ [________________]  │
-└─────────────────────────────┘    └────────────────────┘
-Unique — "Name" text is part       Generic — matches any
-of the pixel pattern               text input on the page
-```
-
-**Render baseline**: Templates MUST be captured under the standard baseline:
-- Viewport: **1280 x 720**
-- Device scale factor: **1** (no HiDPI)
-- Animations: **disabled**
-- Caret: **hidden**
-
-See [examples/playwright.config.ts](examples/playwright.config.ts) for the standard configuration.
-
-### Regions — Tell the System Where to Look
-
-Region narrowing is the single biggest reliability lever. Always provide a region.
-
-**Named presets** (based on 1280x720 viewport):
-
-| Preset | Area |
-|--------|------|
-| `'header'` | Top 18% of viewport |
-| `'main'` | Center inset (10% from sides, 14% from top, 72% height) |
-| `'footer'` | Bottom 20% of viewport |
-| `'topLeft'` | Left half, top 35% |
-| `'topRight'` | Right half, top 35% |
-| `'left'` | Left half, full height |
-| `'right'` | Right half, full height |
-
-**Custom rectangle** for precise control:
-
-```typescript
-const FIRST_ROW = { x: 740, y: 230, width: 530, height: 65 };
+const FIRST_ROW = { x: 740, y: 230, width: 530, height: 65 }; // measured at 1280×720
 await vision.clickByImage(page, 'assets/delete-btn.png', { region: FIRST_ROW });
 ```
 
-**Default behavior** (no region specified): Uses a `main`-like center inset, NOT the full page. Use `{ fullPage: true }` for explicit full-page search.
+Without `region` the search uses a `main`-like inset, not the whole page.
+`{ fullPage: true }` searches everything; it cannot be combined with
+`region` (result reason `invalid-options`). If a small target is hard to
+find, locate a larger anchor first and derive the region from its match
+(`examples/staged-anchor.ts`).
 
-**WARNING**: `region` and `fullPage` cannot be combined — the library rejects this as `invalid-options`.
+### Click offset
 
-### Click Offsets — When the Click Target Differs from the Match Center
-
-For label+input templates, the match center lands on the label. Use `clickOffset` to shift the click into the input:
+By default the click lands on the center of the match. For a label+input
+template, set `clickOffset`, measured from the template's top-left corner:
 
 ```typescript
 await vision.typeByImage(page, 'assets/name-row.png', 'Alice', {
   region: 'main',
-  clickOffset: { x: 300, y: 21 },  // Shift right into the input field
+  clickOffset: { x: 300, y: 21 }, // inside the input field
 });
 ```
 
-### Hybrid Fallback — Vision First, DOM Backup
-
-When you want vision verification but need DOM resilience:
+### Image first, DOM fallback
 
 ```typescript
-await vision.typeByImageOr(
-  page,
-  'assets/name-row.png',
-  'Alice',
-  ['#name-input', 'input[name="name"]'],  // DOM fallback selectors
-  { region: 'main', clickOffset: { x: 300, y: 21 } },
-);
+await vision.typeByImageOr(page, 'assets/name-row.png', 'Alice',
+  ['#name-input', 'input[name="name"]'],
+  { region: 'main', clickOffset: { x: 300, y: 21 } });
 ```
 
-If the image match fails, it falls back to the first visible DOM selector.
+If the image is not found, the first visible selector is used. The result's
+`strategy` says which path ran.
 
-### Highlighting — Visual Feedback for Debugging and Demos
+### Highlighting
 
-All click/type/fill operations automatically highlight the found element before interaction (Sakuli-style visual feedback). Configure via:
+Image clicks and types and the `*FirstVisible` helpers highlight the target
+before acting; the `*BestEffort` helpers only when `highlightMs` or
+`CEP_VISION_HIGHLIGHT_MS` is set. For a DOM locator use
+`vision.highlightLocator(locator)`.
 
-- `highlightMs` option (per-call)
-- `CEP_VISION_HIGHLIGHT_MS` environment variable (global default, in milliseconds)
-- Default: 700ms
-
-For DOM elements, use `vision.highlightLocator(locator)`.
-
-## Decision Tree: Which Function to Use
+## Decision tree
 
 ```
-Need to interact with the element?
-├── Yes, click it
-│   ├── Vision only → clickByImage(page, template, options)
-│   └── Vision + DOM fallback → clickByImageOr(page, template, candidates, options)
-├── Yes, type into it
-│   ├── Vision only → typeByImage(page, template, text, options)
-│   └── Vision + DOM fallback → typeByImageOr(page, template, text, selectors, options)
-├── No, just check if it exists
-│   ├── Boolean check → existsByImage(page, template, options)
-│   ├── Wait for appearance → waitForImage(page, template, options)
-│   └── Single locate → locateByImage(page, template, options)
-└── No, just highlight it
-    ├── By image → highlightByImage(page, template, options)
-    └── By DOM locator → highlightLocator(locator, options)
+Act on the element?
+├── click → clickByImage      | with DOM fallback → clickByImageOr
+├── type  → typeByImage       | with DOM fallback → typeByImageOr
+├── check → existsByImage (boolean), waitForImage (wait), locateByImage (once)
+└── show  → highlightByImage  | DOM locator → highlightLocator
+DOM element that moves or re-renders → clickBestEffort / fillBestEffort / typeBestEffort
 ```
 
-## Anti-Patterns
+## Anti-patterns
 
-**DO NOT** lower the confidence threshold to make a weak template match. Fix the template or narrow the region instead.
-
-**DO NOT** use `fullPage: true` as the default. It increases ambiguity and CPU cost. Always prefer a named region preset or custom rectangle.
-
-**DO NOT** capture templates at a different viewport size or DPR than the test runtime. This is the #1 cause of `not-found` failures.
-
-**DO NOT** create templates of bare input fields without their labels. They all look identical and will produce `ambiguous` results.
-
-**DO NOT** include dynamic content (timestamps, counters, animations) in templates. They change on every page load.
+- Lowering `confidence` to accept a weak match. Fix the template or narrow
+  the region; a lower threshold matches the wrong element sooner or later.
+- `fullPage: true` as a habit. It costs time and invites look-alikes.
+- Templates captured at another viewport or scale than the test runs with.
+- Templates of bare inputs, or with dynamic content inside.
 
 ## Environment
 
-| Variable | Default | Purpose |
-|----------|---------|---------|
-| `CEP_VISION_HIGHLIGHT_MS` | `700` | Global highlight duration (ms). Set to `0` to disable. |
-| `BROWSER` | `chromium` | When `lightpanda`, vision functions throw or fall back to DOM |
+| Variable | Default | Effect |
+|---|---|---|
+| `CEP_VISION_HIGHLIGHT_MS` | `700` | highlight duration in ms; `0` disables it |
+| `BROWSER` | `chromium` | with `lightpanda` (no screenshots) image calls throw or use their DOM fallback |
 
-Debug artifacts are enabled per-call by setting `debugDir` and `debugLabel` in the options object — there is no global env var for this.
+Debug images are written per call: set `debugDir` (and optionally
+`debugLabel`) in the options.
 
-## Companion Library: check-cep-helpers
+Vision calls emit no perfdata. Which values a test emits is decided by the
+perfdata rule of the cep-test-authoring skill.
 
-Tests commonly import logging helpers alongside vision:
+## Where to look
 
-```typescript
-import { cepLog, cepLogLocated, cepLogPress, cepLogType, cepLogWait, cepLogUrl, cepDebug } from 'check-cep-helpers';
-```
-
-| Function | Output |
-|----------|--------|
-| `cepLog(message)` | `[CEP+123ms] message` |
-| `cepLogLocated(target)` | `[CEP+123ms] located element: target` |
-| `cepLogType(target, value)` | `[CEP+123ms] typing string into target: value` |
-| `cepLogPress(target)` | `[CEP+123ms] pressing button/link/option: target` |
-| `cepLogWait(durationMs, reason)` | `[CEP+123ms] waiting 2000ms reason` |
-| `cepLogUrl(page)` | `[CEP+123ms] current page url is https://...` |
-| `cepDebug(message)` | `[CEPDBG] message` |
-
-## References
-
-- [API Reference](docs/api-reference.md) — Complete function signatures, options, return types, and constants
-- [Template Guide](docs/template-guide.md) — How to capture, crop, and maintain template images
-- [Vision Explainer](docs/vision-explainer.md) — How the two-stage matching pipeline works internally
-- [Troubleshooting](docs/troubleshooting.md) — Diagnosing not-found, ambiguous, and baseline mismatch failures
-- [Basic Click Example](examples/basic-click.ts) — Minimal clickByImage with region
-- [Hybrid Fallback Example](examples/hybrid-fallback.ts) — typeByImageOr with DOM fallback
-- [Region-Scoped Example](examples/region-scoped.ts) — Ambiguity resolution via region narrowing
-- [Staged Anchor Example](examples/staged-anchor.ts) — Multi-stage anchor-then-target pattern
-- [Capture Templates Script](examples/capture-templates.mjs) — Template capture script skeleton
-- [Playwright Config](examples/playwright.config.ts) — Standard render baseline config
-
-## Related Skills
-
-- [playwright-skill](../playwright-skill/SKILL.md) — General Playwright test authoring (DOM selectors, assertions, page interactions)
-- [sakuli-migration](../sakuli-migration/SKILL.md) — Migrating Sakuli tests to Playwright (uses check-cep-vision for image steps)
+| Question | File |
+|---|---|
+| Every function: signature, options, defaults, return value, example; `check-cep-helpers` logging | `docs/api-reference.md` |
+| Capturing and maintaining templates | `docs/template-guide.md` |
+| `not-found`, `ambiguous`, baseline mismatch | `docs/troubleshooting.md` |
+| How the two-stage matching works | `docs/vision-explainer.md` |
+| Runnable examples (with `examples/fixture/`) | `examples/basic-click.ts`, `hybrid-fallback.ts`, `region-scoped.ts`, `staged-anchor.ts` |

@@ -62,6 +62,14 @@ requires_ai_image = pytest.mark.skipif(
     reason=f"AI image {CEP_AI_IMAGE!r} not present — build it with `make image-ai`",
 )
 
+# Skills benchmark (spec 033): a second, narrower opt-in on top of CEP_AI_EVAL.
+# A run id names the result folder (tests/authoring-eval/results/<run-id>/), so
+# an accidental `CEP_AI_EVAL=1 pytest` never starts an 18-hour benchmark.
+requires_skills_bench = pytest.mark.skipif(
+    os.environ.get("CEP_AI_EVAL") != "1" or not os.environ.get("CEP_BENCH_RUN"),
+    reason="skills benchmark needs CEP_AI_EVAL=1 and CEP_BENCH_RUN=<run-id>",
+)
+
 
 def pytest_configure(config):
     """Register the authoring_eval marker (selection only, not the gate)."""
@@ -70,6 +78,12 @@ def pytest_configure(config):
         "authoring_eval: gated behavioural eval of the AI test-authoring "
         "workflow (spec 021/022). Gated on CEP_AI_EVAL=1 (explicit opt-in); "
         "use -m 'not authoring_eval' to exclude.",
+    )
+    config.addinivalue_line(
+        "markers",
+        "skills_bench: gated before/after benchmark of the project skills "
+        "(spec 033). Needs CEP_AI_EVAL=1 and CEP_BENCH_RUN; "
+        "use -m 'not skills_bench' to exclude.",
     )
 
 # Spectate mode: run browsers headed so a human can watch the tests.

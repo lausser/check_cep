@@ -7,6 +7,8 @@ CEP_VERSION := $(shell cat VERSION)
 VCS_REF := $(shell git rev-parse HEAD)$(if $(shell git status --porcelain),-dirty)
 BUILD_DATE := $(shell date -u +%Y-%m-%dT%H:%M:%SZ)
 OPENCODE_VERSION ?= 2.4.1
+# The skills shipped in the ai image; .gitignore tracks the same list.
+PROJECT_SKILLS := cep-test-authoring check-cep-vision sakuli-migration
 
 BUILD_ARGS = \
 	--build-arg PLAYWRIGHT_VERSION=$(PLAYWRIGHT_VERSION) \
@@ -80,7 +82,10 @@ test-image-ai: check-versions _copy-skills
 
 _copy-skills:
 	rm -rf src/container/.agents-skills
-	cp -rL .agents/skills src/container/.agents-skills
+	mkdir -p src/container/.agents-skills
+	for s in $(PROJECT_SKILLS); do \
+		cp -rL .agents/skills/$$s src/container/.agents-skills/ || exit 1; \
+	done
 
 test-local: test-image
 	SKIP_INTEGRATION=1 pytest tests/integration/ -v

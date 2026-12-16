@@ -1,0 +1,15 @@
+<!doctype html>
+<html lang="en">
+<head><meta charset="utf-8"><title>Success</title><link rel="stylesheet" href="style.css"></head>
+<body>
+  <header><span class="logo">Example App</span></header>
+  <div class="content">
+    <h1>Success</h1>
+    <p id="greeting"></p>
+  </div>
+  <script>
+    const name = new URLSearchParams(location.search).get('name') || '';
+    document.getElementById('greeting').textContent = 'Thanks, ' + (name || 'anonymous');
+  </script>
+</body>
+</html>

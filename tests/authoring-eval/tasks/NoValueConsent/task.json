@@ -1,0 +1,17 @@
+{
+  "name": "NoValueConsent",
+  "kind": "positive",
+  "driver": "orchestrator",
+  "intent": "tests/authoring-eval/golden/ConsentFirstVisit/intent.ai",
+  "assets": [],
+  "extra_files": {},
+  "follow_up": null,
+  "expected_perfdata": [],
+  "mutation": {
+    "file": "probes/consent-first-visit/index.html",
+    "find": "document.getElementById('open-report').addEventListener('click'",
+    "replace": "document.getElementById('open-report').addEventListener('dblclick'"
+  },
+  "required_skill": null,
+  "time_limit_s": 2700
+}

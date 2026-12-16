@@ -1,0 +1,20 @@
+<!doctype html>
+<html lang="en">
+<head><meta charset="utf-8"><title>Wizard</title><link rel="stylesheet" href="style.css"></head>
+<body>
+  <header><span class="logo">Example App</span></header>
+  <div class="content">
+    <section id="step-1"><h1>Step 1</h1><p><button class="primary next-step" type="button">Next</button></p></section>
+    <section id="step-2" hidden>
+      <h1>Step 2</h1>
+      <div class="row" id="row-email"><label for="email">Email</label><input id="email" name="email" type="email"></div>
+    </section>
+  </div>
+  <script>
+    document.querySelector('.next-step').onclick = () => {
+      document.getElementById('step-1').hidden = true;
+      document.getElementById('step-2').hidden = false;
+    };
+  </script>
+</body>
+</html>

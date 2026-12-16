@@ -377,32 +377,62 @@ check_cep … --authoring \
 # your own or a third-party provider, described in a file
 check_cep … --authoring \
     --opencode-config ~/.config/opencode/cep-providers.json \
-    --environ OPENCODE_MODEL=consol-litellm/lassi \
-    --environ CONSOL_LITELLM_API_KEY
+    --environ OPENCODE_MODEL=myllm/my-model \
+    --environ MYLLM_API_KEY
 ```
 
-The file given to `--opencode-config` is an `opencode.json` fragment, typically
-just `provider`. opencode merges it over the configuration in the image, so do
-not copy the other sections.
+The file given to `--opencode-config` is an opencode configuration fragment,
+typically just the providers. opencode merges it over the configuration in the
+image, so do not copy the other sections. An OpenAI-compatible endpoint:
 
 ```json
 {
-  "$schema": "https://opencode.ai/config.json",
-  "provider": {
-    "consol-litellm": {
-      "npm": "@ai-sdk/openai-compatible",
-      "name": "ConSol LiteLLM",
-      "options": {
-        "baseURL": "https://litellm.example/v1",
-        "apiKey": "{env:CONSOL_LITELLM_API_KEY}"
+  "providers": {
+    "myllm": {
+      "name": "My LLM gateway",
+      "package": "aisdk:@ai-sdk/openai-compatible",
+      "settings": {
+        "baseURL": "https://llm.example.com/v1",
+        "apiKey": "{env:MYLLM_API_KEY}"
       },
       "models": {
-        "lassi": { "name": "lassi", "tools": true }
+        "my-model": {
+          "name": "my-model",
+          "settings": { "reasoningEffort": "high" },
+          "variants": [
+            { "id": "fast", "settings": { "reasoningEffort": "low" } }
+          ]
+        }
       }
     }
   }
 }
 ```
+
+The older form with `provider`, `npm` and `options` still works; opencode
+converts it.
+
+`OPENCODE_MODEL` is `<provider>/<model>`, where `<provider>` is the key under
+`providers` (here `myllm`) and `<model>` the key under `models`. Append
+`#<variant>` to pick a variant, e.g. `myllm/my-model#fast`. The model must
+resolve in the session's configuration:
+
+- In an interactive `--authoring` session it becomes opencode's default model:
+  start `opencode` in the shell and it is already selected. A model that does
+  not resolve gives a warning, and the shell starts anyway with opencode's own
+  default:
+
+  ```
+  cep_model: warning: model 'myllm/nosuch' does not resolve; available providers: myllm, opencode
+  ```
+
+- An unattended `cep_authoring` run stops in PREFLIGHT with exit code 2 and
+  the same message without `warning:`. It never falls back to another model.
+  The resolved reasoning effort is recorded as `effort` in
+  `<service>-metrics.json`.
+
+`cep_model check` in the authoring shell shows what the session resolves, e.g.
+`model=myllm/my-model effort=high`.
 
 ### Migrating from the host-level layout (check_cep before 0.30.0)
 

@@ -20,8 +20,10 @@ await page.goto('https://example.com/page');
 // Sakuli
 _wait(2000);
 
-// Playwright
-await page.waitForTimeout(2000);
+// Playwright — wait for what the pause was for
+await expect(page.getByText('Saved')).toBeVisible();
+// A fixed sleep only when nothing observable marks the end (say why):
+// await page.waitForTimeout(2000);
 ```
 
 ### `_pageIsStable(ms)`
@@ -29,11 +31,15 @@ await page.waitForTimeout(2000);
 // Sakuli
 _pageIsStable(2000);
 
-// Playwright — wait for network to settle
-await page.waitForLoadState('networkidle');
-// or wait for a specific element that indicates stability
-await page.waitForLoadState('domcontentloaded');
+// Playwright — wait for the element that shows the page is ready
+await expect(page.getByRole('heading', { name: 'Contact' })).toBeVisible();
+// or for the load event
+await page.waitForLoadState('load');
 ```
+
+Playwright discourages `waitForLoadState('networkidle')`: pages with polling or
+analytics never become idle, and an idle network does not mean the element
+is there.
 
 ## Image-Based Steps
 
@@ -76,10 +82,11 @@ await vision.typeByImage(page, 'assets/name-row.png', 'Alice', {
 // Sakuli — wait before clicking
 await screen.find("slow-btn.png").sleepMs(500).click();
 
-// Playwright — explicit wait, then click by image
-await page.waitForTimeout(500);
+// Playwright — clickByImage already polls until the image appears;
+// give it more time instead of sleeping
 await vision.clickByImage(page, 'assets/slow-btn.png', {
   region: 'main',
+  timeoutMs: 3000,
 });
 ```
 
@@ -88,13 +95,14 @@ await vision.clickByImage(page, 'assets/slow-btn.png', {
 // Sakuli — lower match threshold globally
 env.setSimilarity(0.7);
 
-// Playwright — set confidence per-call (prefer region narrowing instead)
+// Playwright — do not carry the number over: SikuliX similarity and the
+// vision confidence (0.45 * gray + 0.55 * color, default 0.9) are different
+// scores. Re-capture the template at the baseline and narrow the region.
 await vision.clickByImage(page, 'assets/weak-template.png', {
-  confidence: 0.7,  // Only lower if you cannot improve the template
   region: 'main',
 });
-// WARNING: Lowering confidence is usually the wrong fix.
-// Better: re-capture template, narrow region, or use clickOffset.
+// Lower `confidence` only for one call, only after that failed, with a
+// comment that says why.
 ```
 
 ## DOM-Based Steps (Sahi API)
@@ -333,6 +341,21 @@ test('Login Test', async ({ page }) => {
   // No try/catch needed — Playwright handles failures and reporting
 });
 ```
+
+### `testCase.endOfStep(name, warn, crit)` — Step Timing
+```typescript
+// Sakuli — measure the actions since the previous step
+await _click(_submit("Sign in"));
+await testCase.endOfStep("Sign in", 10, 20);
+
+// Playwright — a snake_case step; check_cep reports its duration as 'sign_in'
+await test.step('sign_in', async () => {
+  await page.getByRole('button', { name: 'Sign in' }).click();
+});
+// The thresholds go on the check, not into the test:
+//   --warningx sign_in=10000 --criticalx sign_in=20000
+```
+No other value is added as perfdata unless the original recorded it or the operator asks (see migration-rules.md, Rule 9).
 
 ### `new Environment()`
 ```typescript

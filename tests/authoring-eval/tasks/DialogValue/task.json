@@ -1,0 +1,19 @@
+{
+  "name": "DialogValue",
+  "kind": "positive",
+  "driver": "dialog",
+  "intent": "tests/authoring-eval/tasks/DialogValue/intent.ai",
+  "assets": [],
+  "extra_files": {},
+  "follow_up": "message2.txt",
+  "expected_perfdata": [
+    "the_custom_metric"
+  ],
+  "mutation": {
+    "file": "journey/dashboard.html",
+    "find": "€&nbsp;4,250.00",
+    "replace": ""
+  },
+  "required_skill": null,
+  "time_limit_s": 2700
+}

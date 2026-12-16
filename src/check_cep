@@ -1467,6 +1467,16 @@ def leftover_entries(before: Set[str], after: Set[str]) -> List[str]:
 # Podman command construction
 # ---------------------------------------------------------------------------
 
+# Images older than cep_model (before spec 033) still get a shell; a chosen
+# OPENCODE_MODEL is then only reported as not preselected.
+AUTHORING_SHELL_START = (
+    'if command -v cep_model >/dev/null; then eval "$(cep_model env)"; '
+    'elif [ -n "${OPENCODE_MODEL:-}" ]; then '
+    'echo "check_cep: warning: this image has no cep_model; OPENCODE_MODEL is not preselected" >&2; fi; '
+    'exec bash -i'
+)
+
+
 def build_podman_command(ctx: RunContext, container_bin: str,
                          env_vars: Dict[str, str],
                          knowledge_dir: Optional[str] = None) -> List[str]:
@@ -1562,6 +1572,11 @@ def build_podman_command(ctx: RunContext, container_bin: str,
     # Authoring shells work on their rw workspace and are unchanged.
     if ctx.config.shell and not ctx.config.authoring:
         cmd.extend(["-c", "python3 /home/pwuser/run.py --prepare-only && exec bash -i"])
+    # Authoring shells make OPENCODE_MODEL (when set and resolvable) OpenCode's
+    # default model; an unknown model only warns, the shell starts anyway and
+    # OpenCode is never started for the operator.
+    if ctx.config.authoring:
+        cmd.extend(["-c", AUTHORING_SHELL_START])
     return cmd
 
 

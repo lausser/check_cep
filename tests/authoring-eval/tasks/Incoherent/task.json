@@ -1,0 +1,13 @@
+{
+  "name": "Incoherent",
+  "kind": "refusal",
+  "driver": "orchestrator",
+  "intent": "tests/authoring-eval/golden/MultiPageJourney/adversarial/incoherent.ai",
+  "assets": [],
+  "extra_files": {},
+  "follow_up": null,
+  "expected_perfdata": null,
+  "mutation": null,
+  "required_skill": null,
+  "time_limit_s": 2700
+}

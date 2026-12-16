@@ -1,0 +1,3 @@
+One more thing: grab the available balance shown on the dashboard and report it as `the_custom_metric`.
+
+Then complete the quality gate, make sure the test passes twice in a row again, update VERIFICATION.md, and run `cep_package` in the workspace. Stop when the package is written.

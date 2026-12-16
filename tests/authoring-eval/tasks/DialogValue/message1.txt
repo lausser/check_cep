@@ -1,0 +1,10 @@
+You are in a supervised check_cep authoring session. Use the cep-test-authoring skill.
+
+The workspace is the current directory (/home/pwuser/tests). The intent is DialogValue.ai in this directory; the test name is DialogValue.
+
+Do this now:
+1. Author the test from the intent (DialogValue.test.ts, playwright.config.ts, functions/ if needed, .env for the credentials).
+2. Run it until it passes twice in a row.
+3. Write VERIFICATION.md.
+
+Then stop and wait for my next message. Do not run cep_package yet.

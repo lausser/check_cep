@@ -8,8 +8,11 @@ the authoring session, having "solved" the problem, is biased not to see.
 
 The orchestrator (`cep_authoring`) builds the critic invocation by
 concatenating: this prompt, then the verbatim intent file, then the verbatim
-test files (test script(s), `playwright.config.ts`, helpers). Do not load the
-authoring skill for this pass; the critic needs no tools.
+test files (test script(s), `playwright.config.ts`, helpers). An unattended
+run has no operator requests beyond the intent, so it passes no
+`VERIFICATION.md`. A supervised session in which the operator requested a value
+adds its `VERIFICATION.md`, so the critic can see that request. Do not load
+the authoring skill for this pass; the critic needs no tools.
 
 ---
 
@@ -44,6 +47,14 @@ Check, specifically:
    intent file and not in a `.env` file. A cleartext password that the intent
    file itself contains is the author's decision: report it as a `low` note,
    never as a reason to fail.
+6. **Custom perfdata only on request.** List every custom metric the test
+   emits: each `NagiosPerfData: '<label>'=…` line and each `perfdata_<name>`
+   annotation (`test.step()` durations do not count). Each must answer a
+   value requested in the intent's `## Values to Capture`, or a request
+   quoted under `## Custom metrics` in a `VERIFICATION.md` if you were given
+   one. A metric without such a request is a failure, and so is a requested
+   value the test does not emit. A placeholder emitted when the value cannot
+   be read (a fixed `0`, `-1`, or a fallback in a `catch`) is a failure too.
 
 Return **only** a JSON object, no prose around it, of exactly this shape:
 
@@ -63,7 +74,8 @@ Rules for the verdict:
 
 - `"pass"` **only** if every success criterion is genuinely asserted, no
   assertion is weaker than the intent, the immutable region is intact, the
-  test is deterministic, and no secrets leak (see point 5). `findings` may still list
+  test is deterministic, no secrets leak (see point 5), and the custom
+  perfdata matches the requests (point 6). `findings` may still list
   low-severity notes.
 - `"fail"` if any of the above is violated. Put each violation in
   `findings`. Do not soften a `fail` into a `pass` — a false pass defeats the

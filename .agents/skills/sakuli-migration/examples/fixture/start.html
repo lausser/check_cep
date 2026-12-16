@@ -1,0 +1,21 @@
+<!doctype html>
+<html lang="en">
+<head><meta charset="utf-8"><title>Start</title><link rel="stylesheet" href="style.css"></head>
+<body>
+  <header><span class="logo">Example App</span></header>
+  <div class="content">
+    <h1>Welcome</h1>
+    <p><a href="contact.html">Contact Us</a></p>
+  </div>
+  <div id="cookie-banner" class="cookie-banner">
+    <span>We use cookies.</span>
+    <button class="accept" data-testid="cookie-accept" type="button">Accept All</button>
+    <button class="settings" type="button">Settings</button>
+  </div>
+  <script>
+    document.querySelector('#cookie-banner .accept').onclick = () => {
+      document.getElementById('cookie-banner').remove();
+    };
+  </script>
+</body>
+</html>

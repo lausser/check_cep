@@ -1,0 +1,19 @@
+{
+  "name": "SakuliLogin",
+  "kind": "positive",
+  "driver": "orchestrator",
+  "intent": "tests/authoring-eval/tasks/SakuliLogin/intent.ai",
+  "assets": [],
+  "extra_files": {
+    "tests/authoring-eval/tasks/SakuliLogin/sakuli/testcase.js": "sakuli/testcase.js"
+  },
+  "follow_up": null,
+  "expected_perfdata": [],
+  "mutation": {
+    "file": "journey/dashboard.html",
+    "find": "Demo Checking Account",
+    "replace": "Closed Account"
+  },
+  "required_skill": "sakuli-migration",
+  "time_limit_s": 2700
+}

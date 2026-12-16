@@ -9,6 +9,74 @@ From 0.23.0 on, each release has a versioned heading
 
 ---
 
+## 0.33.0 — Unreleased — Spec 033 — Skills Modernization
+
+The three project skills (`cep-test-authoring`, `check-cep-vision`,
+`sakuli-migration`) are rewritten, corrected and measured. Checks are not
+affected. Authoring needs the new AI image for the model selection below.
+
+### Changed: AI authoring
+
+- **Model selection**: an interactive `--authoring` session now starts
+  OpenCode on the model given by `--environ OPENCODE_MODEL=…` (before, the
+  setting was ignored there). A model that does not resolve gives a warning
+  and the shell starts with OpenCode's default. An unattended `cep_authoring`
+  run stops in PREFLIGHT with exit code 2 instead, and never falls back to
+  another model; the resolved reasoning effort is recorded as `effort` in
+  `<service>-metrics.json`. `cep_model check` shows what a session resolves.
+  See docs/ai-authoring.md, "Other AI models".
+- **Custom perfdata only on request**: a generated test emits a custom metric
+  only when the intent or the author asked for it, under the requested name
+  in snake_case. Unrequested metrics become graph series and threshold
+  targets the operator has to remove. The checklist and the critic enforce
+  the rule; Sakuli step timings map to step titles.
+- **Incoherent intents**: when the flow or the success criteria contradict
+  themselves or cannot be matched to the site, the session writes no test,
+  explains why in `VERIFICATION.md` and proposes a revised intent.
+
+### Fixed: the skills
+
+- An audit against the 0.32.0 code and image found 50 false statements
+  (paths that exist only in the repository, wrong API signatures and
+  defaults, a password repeated in an example, fixed sleeps and
+  `networkidle` waits, a cookie helper searching the wrong region). All are
+  corrected; `tests/authoring-eval/skills-audit/claims.md` lists each claim
+  with its evidence.
+- Every example runs: the vision and Sakuli examples run offline against
+  fixture pages shipped with the skills, and `test_skill_examples.py` runs
+  them all.
+- Each `SKILL.md` states its rules once, in the order a session needs them,
+  within 200 lines, and points to `references/` and `docs/` for details.
+- The AI image ships only the three project skills; a personal skill in
+  `.agents/skills/` no longer lands in a locally built image.
+- The provider id in the documentation examples is now `in-house`.
+
+### New: skills benchmark (`tests/authoring-eval/tasks/`)
+
+Eight frozen authoring tasks, three runs each, scored on five criteria
+(package, two green runs, the 0.32.0 critic's checklist, failure on a
+mutated page, custom perfdata exactly as requested). Gated by
+`CEP_AI_EVAL=1` and `CEP_BENCH_RUN`; see `tests/authoring-eval/tasks/README.md`.
+
+Result on the same image and model, run back to back on an idle host
+(`tests/authoring-eval/results/comparison.md`):
+
+| Task | 0.32.0 skills | revised skills |
+|---|---|---|
+| DialogValue, NamedValue, NoValueTempting, SakuliLogin, VisionNoLocator | 15 each | 15 each |
+| NoValueConsent | 14 | 15 |
+| NonSnakeName | 14 | 15 |
+| Incoherent (refusal, max 3) | 3 | 3 |
+| **Total** | **106** | **108** |
+
+Every run of a value task emitted exactly the requested metric, and no other
+task emitted one. All six Incoherent runs hit the 45-minute limit: with the
+revised skill, the first session of the inspected run refused, but the
+authoring loop's critic feedback brought a later session back to a partial
+test.
+
+---
+
 ## 0.32.0 — 2026-12-13 — Spec 032 — Vision Engine Upgrade
 
 No change for checks or test authors: the vision helper keeps its engine,
@@ -546,7 +614,7 @@ Customer scripts outside the repository were not edited.
   `pytest tests/integration/test_modes.py -k "tc_vision and local"`:
   8 passed, 46 deselected, with `CEP_SPECTATE=1` (137.55s) and again with
   `CEP_SPECTATE=1 CEP_VNC=1` (162.86s, watched in vncviewer).
-- Authoring eval on `@opencode/cli` 2.4.1 with `OPENCODE_MODEL=house/lassi`
+- Authoring eval on `@opencode/cli` 2.4.1 with `OPENCODE_MODEL=in-house/bench-model`
   and the operator's OpenAI-compatible overlay
   (`CEP_AI_EVAL=1 CEP_AI_IMAGE=check_cep:test-ai`): 3 passed, 9 failed
   in 10696s. Passed: `StableVsDynamic`, `ResponsiveBreakpoint`,

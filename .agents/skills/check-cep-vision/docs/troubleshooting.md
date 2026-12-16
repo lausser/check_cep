@@ -117,7 +117,7 @@ Key fields:
 
 3. **Use the staged anchor pattern** — find a unique nearby element first, then derive a region
 
-4. **DO NOT lower `ambiguityGap`** — this masks real ambiguity and leads to wrong clicks
+4. **Keep `ambiguityGap` as it is**: lowering it masks real ambiguity and leads to wrong clicks
 
 ## Failure Mode: `invalid-template`
 
@@ -134,7 +134,7 @@ Key fields:
 
 ### Fix
 - Check the file path — is it relative to the test's working directory?
-- Inside the container, templates are at `/home/pwuser/tests/<test-name>/assets/`
+- Inside the container the test folder is `/home/pwuser/tests`, so templates are at `/home/pwuser/tests/assets/`
 - Verify the file exists and is a valid PNG
 
 ## Failure Mode: `invalid-region`

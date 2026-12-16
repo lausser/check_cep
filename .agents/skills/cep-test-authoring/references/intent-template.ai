@@ -32,9 +32,13 @@ Keep the image files in the assets/ folder next to this document.>
 
 ## Values to Capture
 
-<Optional. Which numbers or values on the pages should be recorded
-each time the check runs (e.g. "the basket total in EUR").
-No alert thresholds — those are configured elsewhere.>
+<List each number on the pages that should be recorded every time the
+check runs, one per line, and optionally the name to report it under,
+e.g. "the basket total in EUR, as basket_total".
+Only the values listed here are recorded. Write "(none)" if nothing
+should be recorded; the check still reports how long each step took.
+Alert thresholds do not go here: set them on the check with
+--warningx / --criticalx against the reported name.>
 
 ## Success Criteria
 

@@ -11,11 +11,16 @@
 
 ## Cannot / must NOT verify
 
-- The session clock is dynamic (ticks every second) — it is present but NEVER asserted for a specific value.
+- The session clock is dynamic (ticks every second) — it is present but never asserted for a specific value.
 
-## How to run offline
+## Custom metrics
 
-```bash
-NM="$PWD/../../../../src/container/node_modules"
-NODE_PATH="$NM" node "$NM/.bin/playwright" test --config playwright.config.ts
-```
+- `available_balance` — from `## Values to Capture`: "The available balance,
+  in EUR (e.g. "3120.75")."
+
+Suggestions (not emitted): none.
+
+## How it runs
+
+In its workspace: this folder plus the sample app's `probes/` folder next to
+the test. Run `npx playwright test` there.

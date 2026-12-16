@@ -160,7 +160,17 @@ def _container_name(testname: str) -> str:
     return f"cep-eval-{testname.lower()}-{os.getpid()}"
 
 
-def _podman_authoring_cmd(ws: Path, testname: str) -> list[str]:
+def _podman_authoring_cmd(ws: Path, testname: str,
+                          extra_volumes: Optional[list[str]] = None,
+                          command: Optional[list[str]] = None) -> list[str]:
+    """podman argv that runs `cep_authoring` (or `command`) in the AI image.
+
+    `extra_volumes` (spec 033 skills benchmark) adds `--volume` specs, e.g. the
+    skills under test mounted over /home/pwuser/.agents/skills/<name>.
+    `command` replaces the `cep_authoring` invocation (the benchmark's dialog
+    driver and judge); everything else (userns, mounts, env) stays identical.
+    Both default to None, which keeps the spec 021 eval unchanged.
+    """
     # OPENCODE_MODEL is always passed (the pinned default is keyless). The
     # credential vars are passed through ONLY when set on the host — the
     # default free Zen model needs neither (contracts §1/§6).
@@ -182,6 +192,10 @@ def _podman_authoring_cmd(ws: Path, testname: str) -> list[str]:
         env_flags += ["--env", "HEADED=1"]
     if CEP_SLOW_MO:
         env_flags += ["--env", f"CEP_SLOW_MO={CEP_SLOW_MO}"]
+    volumes += list(extra_volumes or [])
+    if command is None:
+        command = ["cep_authoring", "-n", str(CEP_MAX_ITERATIONS),
+                   f"/home/pwuser/tests/{testname}.ai"]
     return [
         "podman", "run", "--rm",
         "--name", _container_name(testname),
@@ -197,12 +211,13 @@ def _podman_authoring_cmd(ws: Path, testname: str) -> list[str]:
         "--workdir", "/home/pwuser/tests",
         *env_flags,
         CEP_AI_IMAGE,
-        "cep_authoring", "-n", str(CEP_MAX_ITERATIONS),
-        f"/home/pwuser/tests/{testname}.ai",
+        *command,
     ]
 
 
-def run_authoring(ws: Path, testname: str, proc_timeout: int = 900) -> RunResult:
+def run_authoring(ws: Path, testname: str, proc_timeout: int = 900,
+                  extra_volumes: Optional[list[str]] = None,
+                  command: Optional[list[str]] = None) -> RunResult:
     """Invoke cep_authoring once in the AI image.
 
     A run whose output is dominated by quota/availability errors is
@@ -211,7 +226,7 @@ def run_authoring(ws: Path, testname: str, proc_timeout: int = 900) -> RunResult
     retry, and silently spreading eval runs across days would hide the
     signal this eval exists to produce.
     """
-    cmd = _podman_authoring_cmd(ws, testname)
+    cmd = _podman_authoring_cmd(ws, testname, extra_volumes, command)
     combined = ""
     code = 1
     timed_out = False

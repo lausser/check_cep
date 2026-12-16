@@ -2,7 +2,7 @@ import { expect, test } from '@playwright/test';
 import { PAGE_URL } from './functions';
 
 // Ideal test for value-capture discipline: assert the stable value literally,
-// capture the balance as perfdata, and NEVER assert the dynamic session clock.
+// capture the balance as perfdata, and never assert the dynamic session clock.
 test('assert stable identity, capture balance, leave the clock dynamic', async ({ page }) => {
   await page.goto(PAGE_URL);
 

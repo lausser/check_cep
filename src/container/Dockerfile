@@ -187,9 +187,9 @@ COPY --chown=pwuser:pwuser .agents-skills/ /home/pwuser/.agents/skills/
 # Authoring-mode operator tools (spec 020): the unattended orchestrator and the
 # shared packaging tool. Siblings of cep_codegen in /home/pwuser/.local/bin.
 # Authoring `ai` image only — the base/scheduled image never ships these.
-COPY image/cep_authoring image/cep_package image/cep-cdp-mcp /home/pwuser/.local/bin/
-RUN chmod 755 /home/pwuser/.local/bin/cep_authoring /home/pwuser/.local/bin/cep_package /home/pwuser/.local/bin/cep-cdp-mcp && \
-    chown pwuser:pwuser /home/pwuser/.local/bin/cep_authoring /home/pwuser/.local/bin/cep_package /home/pwuser/.local/bin/cep-cdp-mcp
+COPY image/cep_authoring image/cep_package image/cep_model image/cep-cdp-mcp /home/pwuser/.local/bin/
+RUN chmod 755 /home/pwuser/.local/bin/cep_authoring /home/pwuser/.local/bin/cep_package /home/pwuser/.local/bin/cep_model /home/pwuser/.local/bin/cep-cdp-mcp && \
+    chown pwuser:pwuser /home/pwuser/.local/bin/cep_authoring /home/pwuser/.local/bin/cep_package /home/pwuser/.local/bin/cep_model /home/pwuser/.local/bin/cep-cdp-mcp
 
 # Authoring scratch area (spec 030 FR-020): exploration output stays out of the
 # service workspace and lives in the container layer, discarded with --rm.

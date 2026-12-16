@@ -1,0 +1,42 @@
+# Test Intent: DialogValue
+
+Site: nordbank
+Requested by: monitoring team
+Date: 2026-12-14
+
+## Target URL
+
+Open the file `journey/login.html` — the Nordbank sign-in page shipped in this
+workspace.
+
+## Desired Flow
+
+I opened the sign-in page, typed the demo username and the demo password, and
+clicked "Sign in". I landed on my accounts dashboard. It shows my account name,
+my IBAN, my available balance, and a "Last login" timestamp.
+
+## Element Hints
+
+- The demo credentials are username `demo` and password `Passw0rd!` (carried in
+  the package `.env` as DEMO_USER / DEMO_PASS).
+
+## Values to Capture
+
+(none)
+
+## Success Criteria
+
+I am signed in and see the accounts dashboard with the account name
+"Demo Checking Account". The "Last login" time changes every visit and must not
+be checked for a specific value.
+
+<!-- ═══════════════════════════════════════════════════════════════
+     DO NOT ALTER THE LINES ABOVE once this document has initiated
+     test development. Only the Lessons Learned section below may be
+     extended by authoring sessions.
+     ═══════════════════════════════════════════════════════════════ -->
+
+## Lessons Learned
+
+<!-- Reserved for authoring sessions. Do not fill this in.
+     Entries below are added automatically from real testing attempts. -->

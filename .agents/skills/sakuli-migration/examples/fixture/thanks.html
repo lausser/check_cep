@@ -1,0 +1,13 @@
+<!doctype html>
+<html lang="en">
+<head><meta charset="utf-8"><title>Thanks</title><link rel="stylesheet" href="style.css"></head>
+<body>
+  <header><span class="logo">Example App</span></header>
+  <div class="content"><h1>Thank you</h1><p id="echo"></p></div>
+  <script>
+    const q = new URLSearchParams(location.search);
+    document.getElementById('echo').textContent =
+      ['first', 'last', 'zip', 'city', 'email'].map((k) => q.get(k) || '').join(' | ');
+  </script>
+</body>
+</html>

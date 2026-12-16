@@ -10,7 +10,7 @@ maintenance.
 
 ## The Render Baseline
 
-Templates MUST be captured under identical conditions to the test runtime:
+Capture templates under the same conditions as the test runtime:
 
 | Parameter            | Required Value                         |
 |----------------------|----------------------------------------|

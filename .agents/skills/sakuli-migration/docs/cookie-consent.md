@@ -131,7 +131,7 @@ await acceptCookies(page);  // May or may not find a banner
 // Popups may have their own consent
 const [popup] = await Promise.all([
   page.context().waitForEvent('page'),
-  page.click('a[target="_blank"]'),
+  page.locator('a[target="_blank"]').click(),
 ]);
 await popup.waitForLoadState();
 await acceptCookies(popup);  // Pass the popup page object

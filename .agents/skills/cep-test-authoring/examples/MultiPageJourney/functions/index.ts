@@ -1,19 +1,26 @@
+import { existsSync } from 'node:fs';
 import * as path from 'node:path';
 import { pathToFileURL } from 'node:url';
 
-// The golden test verifies against the shared sample app (single source of
-// truth). In a real deployed package the journey pages travel alongside the
-// test; here we resolve them relative to this file to avoid duplication/drift.
-const SAMPLE_APP = path.resolve(__dirname, '../../../sample-app');
+// The workspace is this test's folder: the journey pages sit next to the
+// test (journey/), exactly as the intent's Target URL says.
+const WORKSPACE = path.resolve(__dirname, '..');
 
 export const journeyUrl = (page: string) =>
-  pathToFileURL(path.join(SAMPLE_APP, 'journey', page)).href;
+  pathToFileURL(path.join(WORKSPACE, 'journey', page)).href;
 
 export const LANDING_URL = journeyUrl('index.html');
 
-// Demo credentials — mirror the journey .env.example (DEMO_USER / DEMO_PASS).
-export const DEMO_USER = 'demo';
-export const DEMO_PASS = 'Passw0rd!';
+// Credentials come from the environment (check_cep --environ DEMO_USER ...)
+// or from the workspace .env; there is no hardcoded fallback.
+const ENV_FILE = path.join(WORKSPACE, '.env');
+if (existsSync(ENV_FILE)) process.loadEnvFile(ENV_FILE);
+
+export function credential(name: string): string {
+  const value = process.env[name];
+  if (!value) throw new Error(`${name} is not set: pass --environ ${name} or put it into .env`);
+  return value;
+}
 
 /** Strip a formatted currency string ("€ 4,250.00") to a bare number ("4250.00"). */
 export const toNumber = (formatted: string): string =>

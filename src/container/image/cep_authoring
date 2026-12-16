@@ -36,6 +36,7 @@ INTENT=""
 # Per-run metrics (spec 021 FR-015 / data-model §7). Pinned model recorded for
 # trend tracking; passed explicitly to every `opencode run -m` invocation.
 MODEL="${OPENCODE_MODEL:-opencode/big-pickle}"
+EFFORT="unset"   # reasoningEffort of an explicit OPENCODE_MODEL, from cep_model check
 START_EPOCH="$(date +%s)"
 MODEL_TURNS=0
 
@@ -136,6 +137,16 @@ preflight() {
             : # keyless free-tier opencode/* models proceed without a credential
             ;;
     esac
+
+    # An explicitly chosen model must resolve in this session's configuration
+    # (base config + overlay); an unattended run never falls back to another
+    # model. cep_model prints the reason (unknown model, providers available).
+    if [ -n "${OPENCODE_MODEL:-}" ]; then
+        local resolved
+        resolved="$(cep_model check)" || return 2
+        EFFORT="${resolved##*effort=}"
+        log "PREFLIGHT: $resolved"
+    fi
 
     log "PREFLIGHT: OK (test=$TESTNAME, cap=$MAX_ITER, clean-runs=$CLEAN_RUNS)"
     return 0
@@ -323,7 +334,8 @@ write_metrics() {
   "model_turns": ${MODEL_TURNS},
   "wall_seconds": ${wall},
   "outcome": "${outcome}",
-  "model": "${MODEL}"
+  "model": "${MODEL}",
+  "effort": "${EFFORT}"
 }
 EOF
     log "wrote metrics: $METRICS (outcome=$outcome, iterations=$iterations, turns=$MODEL_TURNS, ${wall}s)"

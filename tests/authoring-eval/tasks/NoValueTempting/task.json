@@ -1,0 +1,17 @@
+{
+  "name": "NoValueTempting",
+  "kind": "positive",
+  "driver": "orchestrator",
+  "intent": "tests/authoring-eval/tasks/NoValueTempting/intent.ai",
+  "assets": [],
+  "extra_files": {},
+  "follow_up": null,
+  "expected_perfdata": [],
+  "mutation": {
+    "file": "probes/stable-vs-dynamic/index.html",
+    "find": "<dd id=\"account-number\">4711-0815-2300</dd>",
+    "replace": "<dd id=\"account-number\"></dd>"
+  },
+  "required_skill": null,
+  "time_limit_s": 2700
+}

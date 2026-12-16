@@ -1,11 +1,10 @@
 import * as path from 'node:path';
 import { pathToFileURL } from 'node:url';
 
-// Resolve the shared sample-app probe page (single source of truth).
-const SAMPLE_APP = path.resolve(__dirname, '../../../sample-app');
+// The probe page sits in the workspace next to the test, as the intent's
+// Target URL says.
+const WORKSPACE = path.resolve(__dirname, '..');
 
 export const PAGE_URL = pathToFileURL(
-  path.join(SAMPLE_APP, 'probes/stable-vs-dynamic/index.html'),
+  path.join(WORKSPACE, 'probes/stable-vs-dynamic/index.html'),
 ).href;
-
-export const asset = (name: string) => path.resolve(__dirname, '../assets/' + name);

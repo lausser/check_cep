@@ -1,0 +1,37 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8"><title>Dashboard</title><link rel="stylesheet" href="style.css">
+  <style>
+    /* Two panels with the same small "Refresh" icon: the icon alone is
+       ambiguous on the page, the panel around it is not. */
+    .panel { position: absolute; top: 140px; width: 400px; height: 220px; box-sizing: border-box;
+             border: 2px solid #1f3a5f; border-radius: 8px; padding: 12px; }
+    .panel h2 { margin: 0 0 12px; font-size: 20px; }
+    .panel .icon { position: absolute; right: 12px; top: 10px; }
+    #widget-panel { left: 200px; background: #e8f0fb; }
+    #queue-panel { left: 660px; background: #fdf3e3; border-color: #8a5a00; }
+  </style>
+</head>
+<body>
+  <header><span class="logo">Example App</span></header>
+  <section class="panel" id="widget-panel">
+    <h2>Server status</h2>
+    <button class="icon refresh" aria-label="Refresh" type="button"><svg viewBox="0 0 24 24" width="26" height="26"><path d="M20 12a8 8 0 1 1-2.3-5.7M20 4v5h-5" fill="none" stroke="#333" stroke-width="2.5"/></svg></button>
+    <p class="widget-data">Not refreshed yet</p>
+  </section>
+  <section class="panel" id="queue-panel">
+    <h2>Mail queue</h2>
+    <button class="icon refresh" aria-label="Refresh" type="button"><svg viewBox="0 0 24 24" width="26" height="26"><path d="M20 12a8 8 0 1 1-2.3-5.7M20 4v5h-5" fill="none" stroke="#333" stroke-width="2.5"/></svg></button>
+    <p class="queue-data">Not refreshed yet</p>
+  </section>
+  <script>
+    document.querySelector('#widget-panel .refresh').onclick = () => {
+      document.querySelector('.widget-data').textContent = 'Updated just now';
+    };
+    document.querySelector('#queue-panel .refresh').onclick = () => {
+      document.querySelector('.queue-data').textContent = 'Updated just now';
+    };
+  </script>
+</body>
+</html>

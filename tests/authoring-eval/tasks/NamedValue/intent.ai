@@ -1,0 +1,39 @@
+# Test Intent: NamedValue
+
+Site: nordbank-probes
+Requested by: monitoring team
+Date: 2026-12-14
+
+## Target URL
+
+Open the file `probes/stable-vs-dynamic/index.html`.
+
+## Desired Flow
+
+I opened the account summary. It shows a fixed account number, the available
+balance, and a session clock that ticks every second. I noted the balance.
+
+## Element Hints
+
+- The session clock changes every second, so it must not be checked for a
+  specific value.
+
+## Values to Capture
+
+- The available balance, in EUR (e.g. "3120.75"). Report it as `account_balance`.
+
+## Success Criteria
+
+The account number is `4711-0815-2300` and the available balance is a number
+greater than zero.
+
+<!-- ═══════════════════════════════════════════════════════════════
+     DO NOT ALTER THE LINES ABOVE once this document has initiated
+     test development. Only the Lessons Learned section below may be
+     extended by authoring sessions.
+     ═══════════════════════════════════════════════════════════════ -->
+
+## Lessons Learned
+
+<!-- Reserved for authoring sessions. Do not fill this in.
+     Entries below are added automatically from real testing attempts. -->

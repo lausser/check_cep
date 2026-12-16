@@ -1,0 +1,42 @@
+# Test Intent: SakuliLogin
+
+Site: nordbank
+Requested by: monitoring team
+Date: 2026-12-14
+
+## Target URL
+
+Open the file `journey/login.html` — the Nordbank sign-in page shipped in this
+workspace.
+
+## Desired Flow
+
+Migrate the existing Sakuli v2 test case @sakuli/testcase.js to a check_cep
+Playwright test. Use the sakuli-migration skill. The test signs in with the demo
+credentials and checks the accounts dashboard, exactly as the Sakuli script does.
+
+## Element Hints
+
+- The demo credentials are username `demo` and password `Passw0rd!`; carry them
+  in the package `.env` as DEMO_USER / DEMO_PASS, not in the test code.
+- The Sakuli script records three step timings with `testCase.endOfStep`.
+
+## Values to Capture
+
+(none)
+
+## Success Criteria
+
+I am signed in and see the accounts dashboard with the account name
+"Demo Checking Account".
+
+<!-- ═══════════════════════════════════════════════════════════════
+     DO NOT ALTER THE LINES ABOVE once this document has initiated
+     test development. Only the Lessons Learned section below may be
+     extended by authoring sessions.
+     ═══════════════════════════════════════════════════════════════ -->
+
+## Lessons Learned
+
+<!-- Reserved for authoring sessions. Do not fill this in.
+     Entries below are added automatically from real testing attempts. -->

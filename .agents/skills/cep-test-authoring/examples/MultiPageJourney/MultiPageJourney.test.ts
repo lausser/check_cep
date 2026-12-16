@@ -1,5 +1,5 @@
 import { expect, test } from '@playwright/test';
-import { DEMO_PASS, DEMO_USER, LANDING_URL, toNumber } from './functions';
+import { LANDING_URL, credential, toNumber } from './functions';
 
 // Ideal deterministic test for the flagship multi-page distraction journey:
 // landing → onlinebanking → login → dashboard. Steps are named after business
@@ -27,8 +27,8 @@ test('sign in through the multi-page journey and read the dashboard balance', as
   });
 
   await test.step('sign_in', async () => {
-    await page.locator('#username').fill(DEMO_USER);
-    await page.locator('#password').fill(DEMO_PASS);
+    await page.locator('#username').fill(credential('DEMO_USER'));
+    await page.locator('#password').fill(credential('DEMO_PASS'));
     await page.locator('#login-submit').click();
     await expect(page).toHaveURL(/dashboard\.html$/);
   });

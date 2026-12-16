@@ -1,0 +1,16 @@
+/* Shared look of the fixture pages: fixed positions so the pixel regions in
+   the examples stay true at the 1280x720 baseline. */
+body { margin: 0; font: 16px/1.4 "DejaVu Sans", sans-serif; color: #222; background: #fff; }
+header { height: 70px; background: #1f3a5f; color: #fff; display: flex; align-items: center; padding: 0 20px; }
+.logo { font-weight: bold; font-size: 22px; }
+.content { position: absolute; left: 200px; top: 140px; }
+.row { display: flex; align-items: center; gap: 20px; width: 520px; padding: 8px 0; }
+.row label { width: 260px; }
+input { width: 220px; padding: 6px; font: inherit; }
+button { font: inherit; cursor: pointer; }
+.primary { padding: 10px 24px; background: #2a7d2e; color: #fff; border: 0; border-radius: 4px; }
+.icon { width: 36px; height: 36px; padding: 4px; border: 1px solid #999; border-radius: 6px; background: #f4f4f4; }
+#cookie-banner { position: fixed; left: 0; right: 0; bottom: 0; height: 120px; background: #222; color: #fff;
+                 display: flex; align-items: center; justify-content: center; gap: 24px; }
+#cookie-banner .accept { padding: 10px 24px; background: #f28c00; color: #000; border: 0; border-radius: 4px; font-weight: bold; }
+#cookie-banner .settings { padding: 10px 24px; background: #555; color: #fff; border: 0; border-radius: 4px; }

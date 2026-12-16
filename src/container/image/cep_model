@@ -1,0 +1,101 @@
+#!/bin/bash
+# cep_model check|env — resolve OPENCODE_MODEL against the session's OpenCode
+# configuration (base config plus --opencode-config overlay).
+#
+#   check  For unattended runs (cep_authoring PREFLIGHT). Prints
+#          "model=<id> effort=<value|unset>"; an unknown model, an undefined
+#          #variant or a failing opencode -> message on stderr, exit 2.
+#   env    For the interactive --authoring shell:  eval "$(cep_model env)"
+#          Prints the export line that makes the model OpenCode's default.
+#          Never fails the shell: on a problem it warns on stderr, prints
+#          nothing and exits 0, so OpenCode keeps its own default model.
+#
+# OPENCODE_MODEL unset or empty: prints nothing, exit 0.
+# A model resolves when "provider/model" (without #variant) is an exact line
+# of `opencode models`. The effort is the reasoningEffort of the last config
+# source that defines the model, overridden by the named variant's settings.
+# Nothing else from the provider settings is ever printed.
+# `opencode` is taken from PATH.
+set -uo pipefail
+
+mode="${1:-}"
+case "$mode" in
+    check|env) ;;
+    *) echo "usage: cep_model check|env" >&2; exit 2 ;;
+esac
+
+fail() {
+    if [ "$mode" = env ]; then
+        echo "cep_model: warning: $1" >&2
+        exit 0
+    fi
+    echo "cep_model: $1" >&2
+    exit 2
+}
+
+model_id="${OPENCODE_MODEL:-}"
+[ -n "$model_id" ] || exit 0
+
+# The env output is eval'd by the shell and embedded in JSON: allow no quotes,
+# backslashes or whitespace in the id.
+if ! [[ "$model_id" =~ ^[A-Za-z0-9._-]+/[^#\'\"\\[:space:]]+(#[A-Za-z0-9._-]+)?$ ]]; then
+    fail "model '$model_id' is not of the form provider/model[#variant]"
+fi
+
+errfile=$(mktemp)
+trap 'rm -f "$errfile"' EXIT
+
+if ! models=$(opencode models --standalone 2>"$errfile"); then
+    fail "cannot list models: $(head -n 1 "$errfile")"
+fi
+if ! config=$(opencode debug config --standalone 2>"$errfile"); then
+    fail "cannot read the configuration: $(head -n 1 "$errfile")"
+fi
+
+# Prints "ok <effort>" or "error <message>".
+verdict=$(CEP_MODELS="$models" CEP_CONFIG="$config" CEP_MODEL_ID="$model_id" python3 -c '
+import json, os, re
+
+model_id = os.environ["CEP_MODEL_ID"]
+base, _, variant = model_id.partition("#")
+provider, _, model = base.partition("/")
+lines = [l.strip() for l in os.environ["CEP_MODELS"].splitlines()
+         if re.fullmatch(r"[A-Za-z0-9._-]+/\S+", l.strip())]
+if base not in lines:
+    providers = ", ".join(sorted({l.split("/", 1)[0] for l in lines}))
+    print(f"error model {model_id!r} does not resolve; available providers: {providers}")
+    raise SystemExit
+try:
+    sources = json.loads(os.environ["CEP_CONFIG"])
+except ValueError:
+    sources = []
+effort, variant_found = None, False
+for source in sources if isinstance(sources, list) else []:
+    info = source.get("info") if isinstance(source, dict) else None
+    if not isinstance(info, dict):
+        continue
+    entry = (((info.get("providers") or {}).get(provider) or {}).get("models") or {}).get(model)
+    if not isinstance(entry, dict):
+        continue
+    effort = (entry.get("settings") or {}).get("reasoningEffort")
+    for v in entry.get("variants") or []:
+        if variant and isinstance(v, dict) and v.get("id") == variant:
+            variant_found = True
+            effort = (v.get("settings") or {}).get("reasoningEffort", effort)
+if variant and not variant_found:
+    print(f"error model {model_id!r} has no variant {variant!r}")
+else:
+    print("ok", effort or "unset")
+' 2>"$errfile") || fail "cannot evaluate the configuration: $(head -n 1 "$errfile")"
+
+case "$verdict" in
+    "ok "*) effort="${verdict#ok }" ;;
+    "error "*) fail "${verdict#error }" ;;
+    *) fail "cannot evaluate the configuration" ;;
+esac
+
+if [ "$mode" = check ]; then
+    echo "model=$model_id effort=$effort"
+else
+    printf "export OPENCODE_CONFIG_CONTENT='{\"model\":\"%s\"}'\n" "$model_id"
+fi

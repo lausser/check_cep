@@ -66,7 +66,7 @@ windows on the free tier (a quota/rate-limit hit is classified
 On `@opencode/cli` 2.4.1 the free `opencode/big-pickle` model finished
 9 passed and 3 failed: `ConsentFirstVisit` and `Iframe` hit the 900s
 harness limit, and `MovingElement` stopped on the free-tier quota.
-The same image with `OPENCODE_MODEL=house/lassi` and
+The same image with `OPENCODE_MODEL=in-house/bench-model` and
 `CEP_OPENCODE_CONFIG` pointing at an OpenAI-compatible overlay finished
 3 passed and 9 failed in 10696s. Those nine were killed at 900s before
 packaging. Both runs are in the 0.25.0 chapter of `CHANGES.md`. The pin
@@ -115,6 +115,29 @@ A quota/rate-limit hit **fails** the eval immediately with a distinct
 `quota_error` classification — there is no retry or skip/spread mode
 (user decision 2026-07-20). The fix is more budget (another free model or a
 Zen key via `OPENCODE_MODEL`), then a fresh run.
+
+## D. Skills benchmark (spec 033)
+
+A second gated suite measures whether a revision of the project skills
+(`cep-test-authoring`, `check-cep-vision`, `sakuli-migration`) made them
+better: eight frozen authoring tasks, three runs each, on the old and on the
+revised skills, in the same image with the same model. Only the skills
+differ; the runner mounts them over the image's copies.
+
+- Tasks, scoring, mutation probes and the run commands:
+  [`tasks/README.md`](tasks/README.md).
+- Run it (gated by `CEP_AI_EVAL=1` **and** `CEP_BENCH_RUN=<run-id>`):
+  `pytest -m skills_bench tests/integration/test_skills_bench.py -v`, then
+  `python3 tests/authoring-eval/bench_compare.py <before> <after>`.
+- Records and the comparison: `results/<run-id>/`, `results/comparison.md`.
+- Before revising a skill again, check its statements against
+  [`skills-audit/claims.md`](skills-audit/claims.md), the audit of every claim
+  with its evidence.
+
+Unlike the eval above, the benchmark reruns a run that ended on a provider
+quota or availability error (`quota_error` becomes `infra_error`), but only
+when the session never recovered from it. The eval keeps its rule that a
+quota error is never retried.
 
 See `specs/022-opencode-authoring/` for the backend-migration spec, contracts,
 and research (`specs/021-ai-test-hardening/` for the original hardening spec).
