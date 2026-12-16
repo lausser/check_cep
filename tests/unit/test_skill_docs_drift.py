@@ -21,10 +21,12 @@ from pathlib import Path
 import pytest
 
 REPO = Path(__file__).resolve().parents[2]
-NODE_MODULES = REPO / "src" / "container" / "node_modules"
-VISION_DTS = (NODE_MODULES / "check-cep-vision" / "index.d.ts").read_text()
-VISION_JS = (NODE_MODULES / "check-cep-vision" / "index.js").read_text()
-HELPERS_DTS = (NODE_MODULES / "check-cep-helpers" / "index.d.ts").read_text()
+# The tracked library sources the Dockerfile copies into the image; not
+# node_modules/, which exists only after a local npm install (not in CI).
+CONTAINER = REPO / "src" / "container"
+VISION_DTS = (CONTAINER / "check-cep-vision" / "index.d.ts").read_text()
+VISION_JS = (CONTAINER / "check-cep-vision" / "index.js").read_text()
+HELPERS_DTS = (CONTAINER / "check-cep-helpers" / "index.d.ts").read_text()
 IMAGE_BIN = REPO / "src" / "container" / "image"
 SKILLS = REPO / ".agents" / "skills"
 API_REFERENCE = SKILLS / "check-cep-vision" / "docs" / "api-reference.md"
