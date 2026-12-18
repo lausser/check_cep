@@ -460,8 +460,10 @@ def test_test_meta_versions_from_env(tmp_path, monkeypatch):
     monkeypatch.setenv("CEP_PLUGIN_VERSION", "0.24.0")
     monkeypatch.setenv("CEP_IMAGE_VERSION", "0.23.0")
     monkeypatch.setenv("PLAYWRIGHT_VERSION", "1.60.0")
+    monkeypatch.setattr(run, "CHROME_VERSION_FILE", str(tmp_path / "absent"))
     meta = _meta(tmp_path)
-    assert meta["versions"] == {"plugin": "0.24.0", "image": "0.23.0", "playwright": "1.60.0"}
+    assert meta["versions"] == {"plugin": "0.24.0", "image": "0.23.0", "playwright": "1.60.0",
+                                "chrome": "unknown"}
     on_disk = json.loads((tmp_path / "test-meta.json").read_text())
     assert on_disk["versions"] == meta["versions"]
     for key in ("started", "finished", "hostname", "servicedescription", "exitcode",
@@ -482,6 +484,27 @@ def test_test_meta_versions_unknown(tmp_path, monkeypatch, missing, how):
     for key in _VERSION_ENV:
         assert versions[key] == ("unknown" if key == missing else f"v-{key}")
 
+
+
+# spec 034 FR-026: Chrome's version from the file the image build writes
+def test_test_meta_chrome_version_from_file(tmp_path, monkeypatch):
+    version_file = tmp_path / ".chrome-version"
+    version_file.write_text("143.0.7499.40\n")
+    monkeypatch.setattr(run, "CHROME_VERSION_FILE", str(version_file))
+    assert _meta(tmp_path)["versions"]["chrome"] == "143.0.7499.40"
+
+
+@pytest.mark.parametrize("content", [None, "", "\n"])
+def test_test_meta_chrome_version_unknown(tmp_path, monkeypatch, content):
+    version_file = tmp_path / ".chrome-version"
+    if content is not None:
+        version_file.write_text(content)
+    monkeypatch.setattr(run, "CHROME_VERSION_FILE", str(version_file))
+    assert _meta(tmp_path)["versions"]["chrome"] == "unknown"
+
+
+def test_chrome_version_file_is_the_build_path():
+    assert run.CHROME_VERSION_FILE == "/home/pwuser/.chrome-version"
 
 # ---------------------------------------------------------------------------
 # Spec 031: time budget, phase lines, live output
@@ -532,3 +555,18 @@ def test_main_budget_used_up_before_test(tmp_path, monkeypatch, capsys):
     out = capsys.readouterr().out
     assert "CEPUNKNOWN [[[timed out before the test started]]]" in out
     assert "CEPPHASE" not in out
+
+
+# spec 034 FR-027: the VNC screen is 1920x1080 so the whole page fits below the toolbar
+def test_virtual_display_is_1920x1080(monkeypatch):
+    calls = []
+    monkeypatch.setattr(run.subprocess, "Popen", lambda argv, **kw: calls.append(argv))
+    monkeypatch.setattr(run.time, "sleep", lambda s: None)
+    environ = {}
+    monkeypatch.setattr(run.os, "environ", environ)
+    run.start_virtual_display()
+    argv = calls[0]
+    assert argv[0] == "Xtigervnc"
+    assert argv[argv.index("-geometry") + 1] == "1920x1080"
+    assert argv[argv.index("-depth") + 1] == "24"
+    assert environ["DISPLAY"] == ":1"

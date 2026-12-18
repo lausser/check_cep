@@ -295,7 +295,13 @@ cat /tmp/my-check-results/test-meta.json
     "status": "OK",
     "layers": [
         {"position": 1, "path": "/tmp/my-check", "type": "directory"}
-    ]
+    ],
+    "versions": {
+        "plugin": "0.34.0",
+        "image": "0.34.0",
+        "playwright": "1.65.2",
+        "chrome": "159.0.8154.107"
+    }
 }
 ```
 
@@ -303,6 +309,9 @@ cat /tmp/my-check-results/test-meta.json
 `s3:/<bucket>/<key>`). Both `started` and `finished` are Unix epoch integer strings. `started` reflects
 the host-side `check_cep` process start time; `finished` is when the container
 wrote the file. The directory name matches `started` when `%t` is used.
+`versions` names the plugin, the image, its Playwright and the image's Google
+Chrome (used only by tests with `channel: 'chrome'`); a value that cannot be
+determined is `"unknown"`.
 
 ### Inspect steps.json
 
@@ -406,7 +415,8 @@ own values win. `OPENCODE_CONFIG` is allowed; with `--authoring
 `--environ OPENCODE_MODEL=<provider>/<model>[#<variant>]` makes that model
 opencode's default in the shell; a model that does not resolve only warns
 there, while an unattended `cep_authoring` run stops with exit code 2. See
-[Other AI models](ai-authoring.md#other-ai-models).
+[Other AI models](ai-authoring.md#other-ai-models) and the
+[exit codes of an unattended run](ai-authoring.md#exit-codes-of-an-unattended-run).
 
 ### Container environment and proxies
 

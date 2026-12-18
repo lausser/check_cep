@@ -3,13 +3,18 @@
 # (spec 020, contracts/authoring-cli.md §2). Runs INSIDE the authoring `ai`
 # image. Loop per iteration:
 #
-#   PREFLIGHT → AUTHOR → RUN(×N clean) → CRITIC → GATE ─ pass → PACKAGE → done
-#                                                    └ fail → next iteration
+#   PREFLIGHT → AUTHOR ─ refusal line → REFUSED (report) → exit 3
+#                 └→ RUN(×N clean) → CRITIC → GATE ─ pass → PACKAGE → done
+#                                                  └ fail → next iteration
 #                                          (until the iteration cap → REPORT)
 #
-# Always terminates: package on success, progress report at the cap, or a
-# PREFLIGHT failure. Interruptible (SIGINT/SIGTERM) — stops promptly and
-# leaves the workspace inspectable.
+# Always terminates: package on success, progress report at the cap or on a
+# refusal, or a PREFLIGHT failure. Interruptible (SIGINT/SIGTERM) — stops
+# promptly and leaves the workspace inspectable.
+#
+# Refusal (spec 034, contracts/refusal.md): a session that exits 0 with the
+# line "CEP-AUTHORING: REFUSED" in VERIFICATION.md ends the run at once. A
+# refusal line left from an earlier attempt is removed before each session.
 #
 # Layout (spec 030, contracts/authoring-tools.md): the intent file's folder is
 # the service workspace and the test folder at once. Site knowledge lives in
@@ -18,10 +23,13 @@
 #
 # Exit codes (orchestrator/shell codes, NOT Nagios status codes — this tool is
 # never on the monitoring output path):
-#   0  package produced
-#   1  terminated without a package (cap reached / gate never passed)
-#   2  PREFLIGHT or usage error
-#   130 interrupted
+#   0  package produced                                  (outcome packaged)
+#   1  terminated without a package (cap / gate never passed)  (cap_reached)
+#   2  PREFLIGHT, usage error, workspace not writable
+#                                  (preflight_fail, workspace_unwritable)
+#   3  refused: the author session found no faithful test possible; fix the
+#      intent as the HINT says and run again                      (refused)
+#   3  interrupted (no metrics; formerly 130)
 #
 # `opencode` and `npx` are resolved from PATH so the loop can be driven by
 # stubs in tests.
@@ -84,7 +92,7 @@ log() { echo "$*"; }        # one line per phase transition, on stdout
 # --- interruption handling --------------------------------------------------
 on_interrupt() {
     echo "cep_authoring: interrupted — stopping; workspace left inspectable at $TESTDIR" >&2
-    exit 130
+    exit 3
 }
 trap on_interrupt INT TERM
 
@@ -154,9 +162,13 @@ preflight() {
 
 # --- AUTHOR -----------------------------------------------------------------
 # Headless opencode writes/edits the test folder, loading the authoring skill.
-# $1 = extra guidance (critic findings from the previous iteration, or empty).
+# $1 = iteration, $2/$3 = heading and text of the previous iteration's
+# feedback (both empty in iteration 1). Returns 3 only when
+# the workspace is not writable (opencode not started); otherwise the code of
+# `opencode run` (kept in AUTHOR_RC), with its 3 mapped to 1.
 phase_author() {
-    local iter="$1" feedback="$2"
+    local iter="$1" heading="$2" feedback="$3"
+    AUTHOR_RC=""
     log "[iter $iter/$MAX_ITER] AUTHOR"
     # Fail loudly if the workspace is not writable. A silent mkdir failure (rw
     # mount owned by a different UID than the container user — see check_cep's
@@ -168,6 +180,12 @@ phase_author() {
              "mounted read-write and owned by uid $(id -u)? (podman:" \
              "--userns=keep-id:uid=\$CONTAINER_UID,gid=\$CONTAINER_GID)" >&2
         return 3    # unrecoverable environment problem — caller aborts (not retryable)
+    fi
+    # A refusal line from an earlier attempt must not end this one: after this,
+    # a refusal line in VERIFICATION.md can only come from this session.
+    if has_refusal_line; then
+        sed -i -E "/$REFUSAL_LINE/d" "$TESTDIR/VERIFICATION.md"
+        log "NOTE: removed the refusal line of an earlier attempt from $TESTDIR/VERIFICATION.md"
     fi
     # Paths given to the model MUST be absolute: opencode inherits this process's
     # cwd, which is NOT the workspace when the orchestrator is launched from
@@ -185,7 +203,9 @@ intent file only in its Lessons Learned section, and never create another \
 *.ai file. Consult the site knowledge @$KNOWLEDGE first and add your findings \
 to that file; never create a KNOWLEDGE.md in the workspace. Probe scripts, \
 trial screenshots and notes go ONLY to $SCRATCH/, never into the workspace. \
-Explore with chrome-devtools-mcp to discover \
+Explore with playwright-cli only (snapshot, screenshot, eval, console, \
+requests): it runs the browser the check runs on, so never pass --browser and \
+never set PLAYWRIGHT_MCP_BROWSER. Discover \
 elements and confirm stable Playwright locators, reuse the sanctioned \
 robustness patterns, emit every requested value as perfdata, and write \
 $TESTDIR/VERIFICATION.md. Credentials: if the intent names an environment \
@@ -201,13 +221,57 @@ automatically once the quality gate passes. Do NOT run cep_package yourself, \
 and do not try to read, locate, or execute anything outside $WORKSPACE, \
 $KNOWLEDGE and $SCRATCH/ — other paths are intentionally unreachable from \
 this session, so stop once \
-VERIFICATION.md is written rather than retrying denied actions."
+VERIFICATION.md is written rather than retrying denied actions.
+
+Only if your assessment (ASSESS in the skill) finds that no faithful \
+deterministic test is possible: write no test, start $TESTDIR/VERIFICATION.md \
+with exactly this line, without any formatting:
+CEP-AUTHORING: REFUSED
+followed by the sections '## Reason' and '## Revised intent', and stop."
     [ -n "$feedback" ] && prompt="$prompt
 
-The independent critic rejected the previous attempt. Address these findings \
-without weakening any assertion or editing the immutable intent region:
+$heading
 $feedback"
     ( cd "$WORKSPACE" && opencode run -m "$MODEL" "$prompt" )
+    AUTHOR_RC=$?
+    log "[iter $iter/$MAX_ITER] AUTHOR: opencode exited $AUTHOR_RC"
+    if [ "$AUTHOR_RC" -eq 3 ]; then
+        log "NOTE: opencode exited 3; treated as 1"
+        return 1
+    fi
+    return "$AUTHOR_RC"
+}
+
+# --- refusal (spec 034, contracts/refusal.md §3–§4) --------------------------
+# The refusal line: exactly "CEP-AUTHORING: REFUSED", surrounding whitespace
+# (incl. a trailing CR) ignored. No `\r?`: GNU grep reads `\r` in an ERE as
+# the letter r.
+REFUSAL_LINE='^[[:space:]]*CEP-AUTHORING: REFUSED[[:space:]]*$'
+has_refusal_line() {
+    grep -qE "$REFUSAL_LINE" "$TESTDIR/VERIFICATION.md" 2>/dev/null
+}
+
+# The refused outcome: report, metrics, exit 3. Deletes and edits nothing.
+refuse() {
+    local iter="$1" verification="$TESTDIR/VERIFICATION.md" missing="" hint
+    log "[iter $iter/$MAX_ITER] REFUSED — see $verification"
+    grep -qE '^##[[:space:]]+Reason[[:space:]]*$' "$verification" || missing="Reason"
+    if ! grep -qE '^##[[:space:]]+Revised intent[[:space:]]*$' "$verification"; then
+        missing="${missing:+$missing, }Revised intent"
+        hint="HINT: make the Desired Flow and Success Criteria of $INTENT consistent with each other and with the site (reason in $verification), then run cep_authoring again."
+    else
+        hint="HINT: copy the \"Revised intent\" from $verification into $INTENT (Desired Flow / Success Criteria), then run cep_authoring again."
+    fi
+    [ -z "$missing" ] || log "WARNING: refusal incomplete — missing: $missing"
+    if [ -f "$TESTDIR/$TESTNAME.test.ts" ]; then
+        log "NOTE: ignoring test file $TESTDIR/$TESTNAME.test.ts (refused; not run, not packaged)"
+    fi
+    log "$hint"
+    write_progress_report "REFUSED (iteration $iter)" "$iter" \
+        "Reason and revised intent: $verification
+$hint"
+    write_metrics "refused" "$iter"
+    exit 3
 }
 
 # --- RUN --------------------------------------------------------------------
@@ -341,21 +405,24 @@ EOF
     log "wrote metrics: $METRICS (outcome=$outcome, iterations=$iterations, turns=$MODEL_TURNS, ${wall}s)"
 }
 
-# --- progress report at cap exhaustion -------------------------------------
+# --- progress report at cap exhaustion or refusal ---------------------------
+# $1 = outcome line, $2 = iterations run, $3 = closing text (default: how to
+# continue after the cap).
 write_progress_report() {
-    local reason="$1"
+    local outcome="$1" iterations="$2"
+    local closing="${3:-Refine the intent file ($INTENT) and re-run, or finish the test
+in a supervised session (opencode + the cep-test-authoring skill).}"
     mkdir -p "$RESULTS"
     {
         echo "# cep_authoring progress report — $TESTNAME"
         echo
         echo "- Date: $(date -u +%Y-%m-%dT%H:%M:%SZ)"
-        echo "- Outcome: NO PACKAGE ($reason)"
-        echo "- Iterations run: $MAX_ITER / $MAX_ITER"
+        echo "- Outcome: $outcome"
+        echo "- Iterations run: $iterations / $MAX_ITER"
         echo "- Clean runs required: $CLEAN_RUNS"
         echo
         echo "The workspace is left inspectable at: $TESTDIR"
-        echo "Refine the intent file ($INTENT) and re-run, or finish the test"
-        echo "in a supervised session (opencode + the cep-test-authoring skill)."
+        echo "$closing"
     } > "$PROGRESS"
     log "wrote progress report: $PROGRESS"
 }
@@ -373,21 +440,36 @@ if [ "$DRY_RUN" -eq 1 ]; then
     exit 0
 fi
 
+# Feedback headings, verbatim from contracts/refusal.md §5 (FR-013).
+RUN_HEADING="The RUN phase of the previous attempt failed: the test did not \
+achieve $CLEAN_RUNS consecutive clean runs, or no test was found."
+CRITIC_HEADING="The independent critic rejected the previous attempt. Address \
+these findings without weakening any assertion or editing the immutable intent region:"
+PACKAGE_HEADING="Packaging was refused (see cep_package output above); fix and retry."
+
+heading=""
 feedback=""
 iter=1
 while [ "$iter" -le "$MAX_ITER" ]; do
     MODEL_TURNS=$((MODEL_TURNS + 1))       # AUTHOR opencode call
-    phase_author "$iter" "$feedback"
-    # Exit 3 = workspace not writable: retrying cannot help, so stop immediately
+    phase_author "$iter" "$heading" "$feedback"; author_result=$?
+    # 3 = workspace not writable: retrying cannot help, so stop immediately
     # rather than burning the whole iteration budget on a mislabelled failure.
-    if [ $? -eq 3 ]; then
+    if [ "$author_result" -eq 3 ]; then
         write_metrics "workspace_unwritable" "$iter"
         log "STOP: workspace not writable — see the error above"
         exit 2
     fi
+    # A deliberate refusal counts only from a session that exited 0; anything
+    # else goes to RUN as before.
+    if [ "$author_result" -eq 0 ] && has_refusal_line; then
+        refuse "$iter"
+    fi
 
     if ! phase_run "$iter"; then
-        feedback="The test did not achieve $CLEAN_RUNS consecutive clean runs."
+        heading="$RUN_HEADING"
+        feedback="Write or fix the test so it passes $CLEAN_RUNS times in a row, \
+without weakening any assertion."
         iter=$((iter + 1)); continue
     fi
 
@@ -396,7 +478,8 @@ while [ "$iter" -le "$MAX_ITER" ]; do
     verdict="$(phase_critic "$iter")"
     if phase_gate "$iter" "$verdict"; then
         log "[iter $iter/$MAX_ITER] PACKAGE"
-        if cep_package "$WORKSPACE"; then
+        if package_output="$(cep_package "$WORKSPACE" 2>&1)"; then
+            printf '%s\n' "$package_output"
             if grep -q 'WARNING: CLEARTEXT PASSWORD' "$TESTDIR/VERIFICATION.md" 2>/dev/null; then
                 log "!!! WARNING: CLEARTEXT PASSWORD in the authored test — see VERIFICATION.md !!!"
             fi
@@ -405,15 +488,18 @@ while [ "$iter" -le "$MAX_ITER" ]; do
             exit 0
         fi
         # cep_package failed (e.g. a required file is missing) — a gate fail.
-        feedback="Packaging was refused (see cep_package output above); fix and retry."
+        printf '%s\n' "$package_output"
+        heading="$PACKAGE_HEADING"
+        feedback="${package_output:-cep_package gave no output}"
     else
+        heading="$CRITIC_HEADING"
         feedback="Critic verdict was '${verdict:-unparseable}'. Resolve every \
 finding it raised; do not weaken assertions."
     fi
     iter=$((iter + 1))
 done
 
-write_progress_report "iteration cap reached without a passing gate"
+write_progress_report "NO PACKAGE (iteration cap reached without a passing gate)" "$MAX_ITER"
 write_metrics "cap_reached" "$MAX_ITER"
 log "STOP: cap of $MAX_ITER iterations reached, no package produced"
 exit 1

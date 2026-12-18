@@ -2,6 +2,10 @@
 """Compare two runs of the spec-033 skills benchmark (contracts/benchmark.md).
 
     python3 tests/authoring-eval/bench_compare.py before after > tests/authoring-eval/results/comparison.md
+    python3 tests/authoring-eval/bench_compare.py --allow-differ image after-2 after-034
+
+`--allow-differ image` compares runs whose image differs by design (a new
+release); every other condition must still agree.
 
 Prints the comparison as markdown (data-model.md "Comparison").
 Exit codes: 0 after total >= before total and no task went down;
@@ -19,6 +23,7 @@ from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
 COMPARABLE_KEYS = ("image", "model", "effort", "reps", "time_limit_s")
+ALLOW_DIFFER = ("image",)
 SCORE_KEYS = ("S1", "S2", "S3", "S4", "S5")
 
 
@@ -66,10 +71,13 @@ def _median(values):
     return round(statistics.median(values), 1) if values else None
 
 
-def compare(results: Path, tasks_dir: Path, before_id: str, after_id: str) -> tuple[str, int]:
+def compare(results: Path, tasks_dir: Path, before_id: str, after_id: str,
+            allow_differ: tuple = ()) -> tuple[str, int]:
     before_c, before_r = load_run(results, before_id)
     after_c, after_r = load_run(results, after_id)
-    differing = [k for k in COMPARABLE_KEYS if before_c.get(k) != after_c.get(k)]
+    differing = [k for k in COMPARABLE_KEYS
+                 if before_c.get(k) != after_c.get(k) and k not in allow_differ]
+    allowed = [k for k in allow_differ if before_c.get(k) != after_c.get(k)]
     if differing:
         return f"runs are not comparable: {', '.join(differing)} differ\n", 2
 
@@ -84,6 +92,8 @@ def compare(results: Path, tasks_dir: Path, before_id: str, after_id: str) -> tu
     for key in ("date", "image", "opencode_version", "model", "effort", "skills_source",
                 "runner_commit", "reps", "time_limit_s"):
         out.append(f"| {key} | {before_c.get(key)} | {after_c.get(key)} |")
+    for key in allowed:
+        out += ["", f"{key} differs by design (--allow-differ {key})"]
 
     out += ["", "## Scores per task", "",
             "| Task | max/rep | before (per rep) | after (per rep) | before Σ | after Σ | Δ "
@@ -140,9 +150,12 @@ def main(argv=None) -> int:
     parser.add_argument("after")
     parser.add_argument("--results-dir", type=Path, default=HERE / "results")
     parser.add_argument("--tasks-dir", type=Path, default=HERE / "tasks")
+    parser.add_argument("--allow-differ", action="append", choices=ALLOW_DIFFER, default=[],
+                        help="a condition that may differ between the runs (only: image)")
     args = parser.parse_args(argv)
     try:
-        text, code = compare(args.results_dir, args.tasks_dir, args.before, args.after)
+        text, code = compare(args.results_dir, args.tasks_dir, args.before, args.after,
+                             tuple(args.allow_differ))
     except (OSError, ValueError, KeyError) as exc:
         print(f"bench_compare: cannot read runs: {exc}", file=sys.stderr)
         return 2

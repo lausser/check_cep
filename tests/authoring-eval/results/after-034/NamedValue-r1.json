@@ -1,0 +1,30 @@
+{
+  "task": "NamedValue",
+  "rep": 1,
+  "model": "sha256:3680a13c7eb7",
+  "effort": "high",
+  "status": "scored",
+  "scores": {
+    "S1": true,
+    "S2": true,
+    "S3": true,
+    "S4": true,
+    "S5": true
+  },
+  "score": 5,
+  "custom_perfdata": [
+    "account_balance"
+  ],
+  "wall_s": 340.9,
+  "outcome": "packaged",
+  "outcome_note": null,
+  "refusal_marker": null,
+  "refusal_marker_note": null,
+  "notes": [],
+  "skills_loaded": null,
+  "skills_digest": {
+    "cep-test-authoring": "997ba60883f7f190ba24ea1e96de0500a05439279c8fb8321d2195aba5e381d8",
+    "check-cep-vision": "1d990f4c44605cfb794be287459f5a34291b1f31094de9f81491ae9176d8ae58",
+    "sakuli-migration": "3a969492e8bafb72f105c0abd36d4a94ba71deee4c254fa9f61eb14bcc9fe48f"
+  }
+}

@@ -2,10 +2,10 @@
   "name": "check-cep-container",
   "private": true,
   "dependencies": {
-    "@playwright/test": "1.65.1",
+    "@playwright/test": "1.65.2",
     "check-cep-helpers": "file:./check-cep-helpers",
     "check-cep-vision": "file:./check-cep-vision",
-    "opencv-wasm": "^4.3.0-10",
-    "pngjs": "^7.0.0"
+    "opencv-wasm": "4.3.0-10",
+    "pngjs": "7.0.0"
   }
 }

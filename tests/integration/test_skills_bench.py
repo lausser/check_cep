@@ -116,8 +116,10 @@ def test_skills_bench(task, rep, bench, tmp_path):
     wall_s = round(time.monotonic() - started, 1)
     status = sb.classify(result)
 
+    outcome, outcome_note = sb.run_outcome(task, ws)
     record = {"model": bench["model"], "effort": bench["effort"], "status": status,
-              "wall_s": wall_s, "skills_digest": bench["digests"],
+              "wall_s": wall_s, "outcome": outcome, "outcome_note": outcome_note,
+              "skills_digest": bench["digests"],
               "skills_loaded": sb.skills_loaded(ws) if task.required_skill else None}
     if status == "infra_error":
         record["notes"] = ["infra_error: provider quota/availability; rerun this record"]
@@ -127,6 +129,9 @@ def test_skills_bench(task, rep, bench, tmp_path):
     scored = sb.score_task_run(task, ws, result, bench["mounts"])
     record.update(scores={k: scored[k] for k in ("S1", "S2", "S3", "S4", "S5")},
                   custom_perfdata=scored["custom_perfdata"], notes=scored["notes"])
+    # Read inside the test: tmp_path (the workspace) is gone afterwards.
+    record["refusal_marker"], record["refusal_marker_note"] = sb.refusal_marker(
+        task, ws, record["scores"])
     path = sb.write_task_run(run_dir, task, rep, record)
     print(f"\n{task.name} r{rep}: {status} {record['scores']} -> {path.name}")
 

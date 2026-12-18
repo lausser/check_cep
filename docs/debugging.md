@@ -178,7 +178,9 @@ socket, the container starts an internal Xtigervnc server (X11 + VNC in one
 process) and Chromium connects to it. Because Chromium uses the X11 rendering
 path, CDP screenshots match the headless reference images and vision tests pass.
 The container publishes the VNC server on `127.0.0.1:5900`; connect to it with
-a VNC viewer on the host to watch the browser.
+a VNC viewer on the host to watch the browser. The VNC screen is 1920x1080, so
+the browser window with its toolbar and the whole 1280x720 page fit on it; the
+page viewport stays the one the test sets.
 
 ```bash
 # 1. Start the test with --vnc  (the hint appears on stderr)
@@ -201,6 +203,15 @@ vncviewer SecurityTypes=None 127.0.0.1::5900
 `check_cep` prints `VNC: connect with: vncviewer SecurityTypes=None 127.0.0.1::5900`
 to stderr before the container starts, so you know when to connect. Xtigervnc
 takes about 4 seconds to start; the VNC viewer may need to reconnect once.
+
+The same works for `--authoring --vnc` and `--shell --vnc`: the session starts
+the VNC server before the prompt, so the agent's exploration browser and
+`npx playwright test --headed` appear on it.
+
+If the browser looks stretched or squeezed, the viewer window is smaller than
+the 1920x1080 screen and the viewer scales it without keeping the aspect ratio.
+Switch the viewer to full screen (TigerVNC: F8 → Full screen) or turn its
+scaling off (F8 → Options → Screen).
 
 **When to use `--headed` vs `--headed --vnc`:**
 

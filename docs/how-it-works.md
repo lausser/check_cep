@@ -272,11 +272,11 @@ The operator-facing steps live under
 > still incomplete, so it only works for really simple web pages today.
 > If it doesn't work for your test, use Chromium (the default).
 >
-> The container ships Lightpanda **1.0.5** (native binary, pinned in
+> The container ships Lightpanda **1.0.7** (native binary, pinned in
 > `src/container/Dockerfile`). The capability notes below were verified on
-> 0.3.4; on 1.0.2 and again on 1.0.5 the integration lane (navigation/DOM
-> queries, failure, timeout and syntax verdicts) passes unchanged.
-> `tc_pass` is still an expected failure on 1.0.5.
+> 0.3.4; on 1.0.2, 1.0.5 and again on 1.0.7 the integration lane
+> (navigation/DOM queries, failure, timeout and syntax verdicts) passes
+> unchanged. `tc_pass` is still an expected failure on 1.0.7.
 
 ### What Works
 

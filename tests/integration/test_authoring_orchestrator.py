@@ -22,10 +22,15 @@ The default free model (`opencode/big-pickle`) is keyless, so no credential
 env var is needed to pass PREFLIGHT.
 """
 
+import json
 import os
+import signal
 import subprocess
 import tarfile
+import time
 from pathlib import Path
+
+import pytest
 
 IMAGE_DIR = Path(__file__).parent.parent.parent / "src" / "container" / "image"
 CEP_AUTHORING = IMAGE_DIR / "cep_authoring"
@@ -61,15 +66,55 @@ def _workspace(tmp_path, name="Portfolio"):
     return intent
 
 
-def _fakebin(tmp_path, npx_exit=1, critic_output=None, author_writes=False):
+_OPENCODE_STUB = r'''#!/usr/bin/env python3
+# Fake `opencode` (spec 034 R13). Critic calls (`--agent`) are counted in
+# <tmp>/critic-calls and print the configured output. AUTHOR call n stores
+# its prompt in <tmp>/author-prompts/<n>.txt and follows plan entry n (the
+# last entry repeats): "writes_test", "verification" (VERIFICATION.md text,
+# written byte-exact), "append" (added to an existing VERIFICATION.md),
+# "sleep" (s), "exit".
+import glob, json, os, sys, time
+TMP = %(tmp)r
+cfg = json.load(open(os.path.join(TMP, "stub.json")))
+args = sys.argv[1:]
+if "--agent" in args:
+    with open(os.path.join(TMP, "critic-calls"), "a") as f:
+        f.write("1\n")
+    if cfg.get("critic_output") is not None:
+        print(cfg["critic_output"])
+    sys.exit(0)
+prompt = args[-1] if args else ""
+prompts = os.path.join(TMP, "author-prompts")
+os.makedirs(prompts, exist_ok=True)
+n = len(os.listdir(prompts)) + 1
+with open(os.path.join(prompts, "%%d.txt" %% n), "w") as f:
+    f.write(prompt)
+plans = cfg.get("author") or [{}]
+plan = plans[min(n, len(plans)) - 1]
+if plan.get("writes_test"):
+    name = glob.glob("*.ai")[0][:-3]
+    open(name + ".test.ts", "w").write("// test\n")
+    open("playwright.config.ts", "w").write("export default {};\n")
+if plan.get("verification") is not None:
+    with open("VERIFICATION.md", "w", newline="") as f:
+        f.write(plan["verification"])
+if plan.get("append") is not None:
+    with open("VERIFICATION.md", "a", newline="") as f:
+        f.write(plan["append"])
+time.sleep(plan.get("sleep", 0))
+sys.exit(plan.get("exit", 0))
+'''
+
+
+def _fakebin(tmp_path, npx_exit=1, critic_output=None, author_writes=False,
+             author_plan=None):
     """Create fake `opencode` and `npx` on a bin dir (outside the workspace);
     return the dir path to prepend to PATH. The real `cep_package` is linked
     next to them.
 
-    `opencode` no-ops (exit 0) for AUTHOR calls; with `author_writes` it
-    writes `<Name>.test.ts` and `playwright.config.ts` into its cwd (the
-    workspace). When invoked with `--agent critic` it prints `critic_output`
-    verbatim to stdout, if given.
+    `opencode` (see _OPENCODE_STUB) follows `author_plan`, a list of per-call
+    dicts; `author_writes=True` is short for `[{"writes_test": True}]`. When
+    invoked with `--agent critic` it prints `critic_output`, if given.
 
     `npx` appends its arguments to `<tmp>/npx-args` and exits `npx_exit`; on
     a simulated clean run (npx_exit=0) it also touches VERIFICATION.md in its
@@ -78,28 +123,11 @@ def _fakebin(tmp_path, npx_exit=1, critic_output=None, author_writes=False):
     """
     bin_dir = tmp_path / "fakebin"
     bin_dir.mkdir(exist_ok=True)
-    critic_block = ""
-    if critic_output is not None:
-        critic_block = f"""
-is_critic=0
-for a in "$@"; do
-  [ "$a" = "--agent" ] && is_critic=1
-done
-if [ "$is_critic" = "1" ]; then
-  cat <<'CRITIC_OUTPUT_EOF'
-{critic_output}
-CRITIC_OUTPUT_EOF
-  exit 0
-fi
-"""
-    author_block = ""
-    if author_writes:
-        author_block = (
-            'for f in *.ai; do n="${f%.ai}"; done\n'
-            'echo "// test" > "$n.test.ts"\n'
-            'echo "export default {};" > playwright.config.ts\n'
-        )
-    (bin_dir / "opencode").write_text(f"#!/bin/sh\n{critic_block}{author_block}exit 0\n")
+    if author_plan is None:
+        author_plan = [{"writes_test": True}] if author_writes else [{}]
+    (tmp_path / "stub.json").write_text(json.dumps(
+        {"author": author_plan, "critic_output": critic_output}))
+    (bin_dir / "opencode").write_text(_OPENCODE_STUB % {"tmp": str(tmp_path)})
     npx_block = "touch VERIFICATION.md\n" if npx_exit == 0 else ""
     (bin_dir / "npx").write_text(
         "#!/bin/sh\n# stubbed `npx playwright test`\n"
@@ -123,7 +151,7 @@ def _layout_env(root, knowledge_text=None):
 
 
 def _run(intent_path, args=None, env_extra=None, tmp_path=None, npx_exit=1,
-         critic_output=None, author_writes=False):
+         critic_output=None, author_writes=False, author_plan=None):
     env = dict(os.environ)
     # Never leak host AI credentials into the deterministic offline tests.
     for key in ("GEMINI_API_KEY", "OPENCODE_API_KEY", "OPENCODE_MODEL"):
@@ -133,7 +161,7 @@ def _run(intent_path, args=None, env_extra=None, tmp_path=None, npx_exit=1,
     if tmp_path is not None:
         env["PATH"] = (
             _fakebin(tmp_path, npx_exit=npx_exit, critic_output=critic_output,
-                     author_writes=author_writes)
+                     author_writes=author_writes, author_plan=author_plan)
             + os.pathsep
             + env["PATH"]
         )
@@ -476,3 +504,312 @@ def test_preflight_without_model_records_effort_unset(tmp_path):
     assert code == 1, out
     record = (tmp_path / "results" / "Portfolio-metrics.json").read_text()
     assert '"model": "opencode/big-pickle"' in record and '"effort": "unset"' in record
+
+
+# ---------------------------------------------------------------------------
+# Spec 034: deliberate refusal (contracts/refusal.md), SC-003 one-to-one
+# ---------------------------------------------------------------------------
+
+REFUSAL = ("CEP-AUTHORING: REFUSED\n\n## Reason\nThe flow contradicts the criteria.\n\n"
+           "## Revised intent\nOpen the page and check the heading.\n")
+RUN_HEADING = ("The RUN phase of the previous attempt failed: the test did not achieve "
+               "N consecutive clean runs, or no test was found.")
+CRITIC_HEADING = ("The independent critic rejected the previous attempt. Address these findings "
+                  "without weakening any assertion or editing the immutable intent region:")
+PACKAGE_HEADING = "Packaging was refused (see cep_package output above); fix and retry."
+
+
+def _metrics(tmp_path):
+    path = tmp_path / "results" / "Portfolio-metrics.json"
+    return json.loads(path.read_text()) if path.exists() else None
+
+
+def _calls(tmp_path, name):
+    path = tmp_path / name
+    return path.read_text().splitlines() if path.exists() else []
+
+
+def _prompts(tmp_path):
+    folder = tmp_path / "author-prompts"
+    if not folder.exists():
+        return []
+    return [(folder / f"{i}.txt").read_text() for i in range(1, len(list(folder.iterdir())) + 1)]
+
+
+def _assert_refused(out, code, tmp_path, iteration, cap):
+    assert code == 3, out
+    metrics = _metrics(tmp_path)
+    assert metrics["outcome"] == "refused" and metrics["iterations_used"] == iteration
+    progress = (tmp_path / "results" / "Portfolio-progress.md").read_text()
+    assert f"- Outcome: REFUSED (iteration {iteration})" in progress
+    assert f"- Iterations run: {iteration} / {cap}" in progress
+    assert not list((tmp_path / "results").glob("Portfolio-*.tar.gz"))
+
+
+def _assert_not_refused(out, code, tmp_path):
+    assert code != 3, out
+    assert "REFUSED — see" not in out
+    assert (_metrics(tmp_path) or {}).get("outcome") != "refused"
+
+
+def test_refusal_own_marker_exit_0(tmp_path):
+    intent = _workspace(tmp_path)
+    out, code = _run(intent, args=["-n", "3", "-r", "1"], tmp_path=tmp_path, npx_exit=0,
+                     critic_output='{"verdict": "pass"}',
+                     author_plan=[{"verification": REFUSAL}])
+    _assert_refused(out, code, tmp_path, 1, 3)
+    assert _calls(tmp_path, "npx-args") == [] and _calls(tmp_path, "critic-calls") == []
+    assert (intent.parent / "VERIFICATION.md").read_bytes() == REFUSAL.encode()
+    assert f"[iter 1/3] REFUSED — see {intent.parent}/VERIFICATION.md" in out
+
+
+def test_marker_with_exit_1_and_no_test_is_a_failed_iteration(tmp_path):
+    intent = _workspace(tmp_path)
+    out, code = _run(intent, args=["-n", "2", "-r", "1"], tmp_path=tmp_path,
+                     author_plan=[{"verification": REFUSAL, "exit": 1}])
+    _assert_not_refused(out, code, tmp_path)
+    assert code == 1 and _metrics(tmp_path)["outcome"] == "cap_reached"
+    assert len(_prompts(tmp_path)) == 2
+
+
+def test_marker_with_exit_1_and_a_test_runs_the_test(tmp_path):
+    intent = _workspace(tmp_path)
+    out, code = _run(intent, args=["-n", "1", "-r", "1"], tmp_path=tmp_path,
+                     author_plan=[{"verification": REFUSAL, "exit": 1, "writes_test": True}])
+    _assert_not_refused(out, code, tmp_path)
+    assert len(_calls(tmp_path, "npx-args")) == 1
+
+
+def test_exit_0_without_marker_and_test_is_a_failed_iteration(tmp_path):
+    intent = _workspace(tmp_path)
+    out, code = _run(intent, args=["-n", "1", "-r", "1"], tmp_path=tmp_path)
+    _assert_not_refused(out, code, tmp_path)
+    assert code == 1 and len(_calls(tmp_path, "npx-args")) == 1
+
+
+def test_earlier_iteration_marker_is_not_a_refusal(tmp_path):
+    """Iteration 1 writes the refusal line but exits 1; the line is removed
+    before iteration 2, which exits 0 without writing one."""
+    intent = _workspace(tmp_path)
+    out, code = _run(intent, args=["-n", "2", "-r", "1"], tmp_path=tmp_path,
+                     author_plan=[{"verification": REFUSAL, "exit": 1}, {}])
+    _assert_not_refused(out, code, tmp_path)
+    assert len(_calls(tmp_path, "npx-args")) == 2
+
+
+def test_earlier_run_marker_with_test_beside_it_runs_the_test(tmp_path):
+    for plan in ({}, {"append": "\nmore notes\n"}):      # unchanged file, edited file
+        case = tmp_path / ("edited" if plan else "unchanged")
+        case.mkdir()
+        intent = _workspace(case)
+        (intent.parent / "VERIFICATION.md").write_text(REFUSAL)
+        (intent.parent / "Portfolio.test.ts").write_text("// test\n")
+        out, code = _run(intent, args=["-n", "1", "-r", "1"], tmp_path=case, author_plan=[plan])
+        _assert_not_refused(out, code, case)
+        assert len(_calls(case, "npx-args")) == 1
+        assert ("NOTE: removed the refusal line of an earlier attempt from "
+                f"{intent.parent}/VERIFICATION.md") in out
+        kept = (intent.parent / "VERIFICATION.md").read_text()
+        assert "CEP-AUTHORING: REFUSED" not in kept and "## Revised intent" in kept
+
+
+def test_new_refusal_after_an_earlier_one_is_recognised(tmp_path):
+    """The user revised the intent; the new session refuses again."""
+    intent = _workspace(tmp_path)
+    (intent.parent / "VERIFICATION.md").write_text(REFUSAL)
+    out, code = _run(intent, args=["-n", "2", "-r", "1"], tmp_path=tmp_path,
+                     author_plan=[{"verification": REFUSAL}])
+    _assert_refused(out, code, tmp_path, 1, 2)
+
+
+@pytest.mark.parametrize("text", [
+    "I refused this intent: it cannot be tested.\n",                                # prose
+    "The marker CEP-AUTHORING: REFUSED would apply here.\n",                        # in a sentence
+    "CEP-AUTHORING: REFUSED because the flow is incoherent\n",                      # longer line
+    "`CEP-AUTHORING: REFUSED`\n",                                                   # backticks
+    "**CEP-AUTHORING: REFUSED**\n",                                                 # bold
+    "- CEP-AUTHORING: REFUSED\n",                                                   # bullet
+    "CEP-AUTHORING: REFUSEDr\n",                                                    # trailing r
+], ids=["prose", "sentence", "longer-line", "backticks", "bold", "bullet", "trailing-r"])
+def test_marker_variants_that_are_not_a_refusal(tmp_path, text):
+    intent = _workspace(tmp_path)
+    out, code = _run(intent, args=["-n", "1", "-r", "1"], tmp_path=tmp_path,
+                     author_plan=[{"verification": text}])
+    _assert_not_refused(out, code, tmp_path)
+    assert len(_calls(tmp_path, "npx-args")) == 1
+
+
+def test_verification_missing_is_not_a_refusal(tmp_path):
+    intent = _workspace(tmp_path)
+    out, code = _run(intent, args=["-n", "1", "-r", "1"], tmp_path=tmp_path)
+    _assert_not_refused(out, code, tmp_path)
+    assert not (intent.parent / "VERIFICATION.md").exists()
+
+
+def test_marker_with_surrounding_whitespace_and_cr_is_a_refusal(tmp_path):
+    intent = _workspace(tmp_path)
+    text = "  CEP-AUTHORING: REFUSED  \r\n\r\n## Reason\r\nr\r\n\r\n## Revised intent\r\ni\r\n"
+    out, code = _run(intent, args=["-n", "2", "-r", "1"], tmp_path=tmp_path,
+                     author_plan=[{"verification": text}])
+    _assert_refused(out, code, tmp_path, 1, 2)
+    assert "WARNING: refusal incomplete" not in out
+
+
+def test_unwritable_workspace_never_starts_the_session(tmp_path):
+    intent = _workspace(tmp_path)
+    intent.parent.chmod(0o555)
+    try:
+        out, code = _run(intent, args=["-n", "2", "-r", "1"], tmp_path=tmp_path,
+                         author_plan=[{"verification": REFUSAL}])
+    finally:
+        intent.parent.chmod(0o755)
+    assert code == 2, out
+    assert _metrics(tmp_path)["outcome"] == "workspace_unwritable"
+    assert _prompts(tmp_path) == []
+
+
+def test_opencode_exit_3_with_marker_and_no_test_is_treated_as_1(tmp_path):
+    intent = _workspace(tmp_path)
+    out, code = _run(intent, args=["-n", "1", "-r", "1"], tmp_path=tmp_path,
+                     author_plan=[{"verification": REFUSAL, "exit": 3}])
+    _assert_not_refused(out, code, tmp_path)
+    assert code == 1 and "NOTE: opencode exited 3; treated as 1" in out
+    assert _metrics(tmp_path)["outcome"] == "cap_reached"
+
+
+def test_opencode_exit_3_with_marker_and_a_test_runs_the_test(tmp_path):
+    intent = _workspace(tmp_path)
+    out, code = _run(intent, args=["-n", "1", "-r", "1"], tmp_path=tmp_path,
+                     author_plan=[{"verification": REFUSAL, "exit": 3, "writes_test": True}])
+    _assert_not_refused(out, code, tmp_path)
+    assert len(_calls(tmp_path, "npx-args")) == 1
+
+
+def test_refusal_in_iteration_2_after_critic_feedback(tmp_path):
+    intent = _workspace(tmp_path)
+    out, code = _run(intent, args=["-n", "3", "-r", "1"], tmp_path=tmp_path, npx_exit=0,
+                     critic_output='{"verdict": "fail"}',
+                     author_plan=[{"writes_test": True}, {"verification": REFUSAL}])
+    _assert_refused(out, code, tmp_path, 2, 3)
+    assert len(_calls(tmp_path, "critic-calls")) == 1
+
+
+def test_refusal_recognised_again_in_a_new_run(tmp_path):
+    """Same workspace, same reason text, second run: recognised again."""
+    intent = _workspace(tmp_path)
+    for _ in range(2):
+        out, code = _run(intent, args=["-n", "2", "-r", "1"], tmp_path=tmp_path,
+                         author_plan=[{"verification": REFUSAL}])
+        _assert_refused(out, code, tmp_path, 1, 2)
+
+
+def test_interrupt_during_author_exits_3_without_metrics(tmp_path):
+    intent = _workspace(tmp_path)
+    env = dict(os.environ)
+    for key in ("GEMINI_API_KEY", "OPENCODE_API_KEY", "OPENCODE_MODEL"):
+        env.pop(key, None)
+    env.update(_layout_env(tmp_path))
+    env["PATH"] = _fakebin(tmp_path, author_plan=[{"sleep": 30}]) + os.pathsep + env["PATH"]
+    proc = subprocess.Popen(["bash", str(CEP_AUTHORING), "-n", "2", str(intent)], env=env,
+                            stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True,
+                            start_new_session=True)
+    deadline = time.monotonic() + 20
+    while not (tmp_path / "author-prompts" / "1.txt").exists():
+        assert time.monotonic() < deadline, "AUTHOR never started"
+        time.sleep(0.1)
+    os.killpg(proc.pid, signal.SIGINT)
+    out, err = proc.communicate(timeout=20)
+    assert proc.returncode == 3, out + err
+    assert "cep_authoring: interrupted" in err
+    assert _metrics(tmp_path) is None
+
+
+# --- refused path side effects (contracts/refusal.md §4) ----------------------
+
+def test_refusal_ignores_a_test_file_and_keeps_everything(tmp_path):
+    intent = _workspace(tmp_path)
+    results = tmp_path / "results"
+    results.mkdir()
+    old_pkg = results / "Portfolio-20261201-120000.tar.gz"
+    old_pkg.write_bytes(b"earlier package")
+    out, code = _run(intent, args=["-n", "2", "-r", "1"], tmp_path=tmp_path,
+                     author_plan=[{"verification": REFUSAL, "writes_test": True}])
+    assert code == 3, out
+    test_file = intent.parent / "Portfolio.test.ts"
+    assert f"NOTE: ignoring test file {test_file} (refused; not run, not packaged)" in out
+    assert test_file.exists() and _calls(tmp_path, "npx-args") == []
+    assert old_pkg.read_bytes() == b"earlier package"
+    assert sorted(p.name for p in results.glob("*.tar.gz")) == [old_pkg.name]
+    hint = f'HINT: copy the "Revised intent" from {intent.parent}/VERIFICATION.md into'
+    assert hint in out
+    progress = (results / "Portfolio-progress.md").read_text()
+    assert hint in progress and f"{intent.parent}/VERIFICATION.md" in progress
+
+
+@pytest.mark.parametrize("drop,missing", [
+    ("reason", "Reason"), ("revised", "Revised intent"), ("both", "Reason, Revised intent")])
+def test_incomplete_refusal_warns_and_still_refuses(tmp_path, drop, missing):
+    intent = _workspace(tmp_path)
+    text = "CEP-AUTHORING: REFUSED\n"
+    if drop != "reason" and drop != "both":
+        text += "\n## Reason\nr\n"
+    if drop != "revised" and drop != "both":
+        text += "\n## Revised intent\ni\n"
+    out, code = _run(intent, args=["-n", "2", "-r", "1"], tmp_path=tmp_path,
+                     author_plan=[{"verification": text}])
+    _assert_refused(out, code, tmp_path, 1, 2)
+    assert f"WARNING: refusal incomplete — missing: {missing}" in out
+    progress = (tmp_path / "results" / "Portfolio-progress.md").read_text()
+    if "Revised intent" in missing:
+        assert "HINT: make the Desired Flow and Success Criteria of" in out
+        assert "HINT: make the Desired Flow and Success Criteria of" in progress
+    else:
+        assert 'HINT: copy the "Revised intent"' in out
+
+
+
+
+
+
+# --- feedback headings (contracts/refusal.md §5, FR-013) ----------------------
+
+def _second_prompt(tmp_path, **kw):
+    intent = _workspace(tmp_path)
+    _run(intent, args=["-n", "2", "-r", "1"], tmp_path=tmp_path, **kw)
+    prompts = _prompts(tmp_path)
+    assert len(prompts) == 2
+    return prompts
+
+
+def test_first_prompt_has_no_feedback_heading(tmp_path):
+    first = _second_prompt(tmp_path)[0]
+    assert "with exactly this line, without any formatting:\nCEP-AUTHORING: REFUSED\n" in first
+    for heading in ("The RUN phase", "The independent critic", "Packaging was refused"):
+        assert heading not in first
+
+
+def test_run_failure_feedback_is_not_a_critic_rejection(tmp_path):
+    second = _second_prompt(tmp_path)[1]
+    assert RUN_HEADING.replace(" N ", " 1 ") in second
+    assert "The independent critic rejected" not in second
+
+
+def test_critic_failure_feedback_keeps_the_critic_heading(tmp_path):
+    second = _second_prompt(tmp_path, npx_exit=0, critic_output='{"verdict": "fail"}')[1]
+    assert CRITIC_HEADING in second
+
+
+def test_packaging_failure_feedback_heading(tmp_path):
+    # RUN and critic pass, but no test file exists, so cep_package refuses.
+    second = _second_prompt(tmp_path, npx_exit=0, critic_output='{"verdict": "pass"}')[1]
+    assert PACKAGE_HEADING in second
+    assert "The independent critic rejected" not in second
+
+
+# --- exploration tool (spec 034 FR-022, FR-023) --------------------------------
+
+def test_prompt_explores_with_playwright_cli_only(tmp_path):
+    first = _second_prompt(tmp_path)[0]
+    assert "playwright-cli" in first
+    assert "chrome-devtools" not in first.lower()
+    assert "--browser" in first and "PLAYWRIGHT_MCP_BROWSER" in first

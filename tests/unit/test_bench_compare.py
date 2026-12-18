@@ -90,3 +90,28 @@ def test_main_exit_codes(tmp_path, capsys):
     results, tasks = _setup(tmp_path, {}, {})
     assert bc.main(["before", "after", "--results-dir", str(results), "--tasks-dir", str(tasks)]) == 0
     assert bc.main(["before", "missing", "--results-dir", str(results), "--tasks-dir", str(tasks)]) == 2
+
+
+def test_differing_image_needs_allow_differ(tmp_path, capsys):
+    """Spec 034 FR-020: the after-034 run uses a new image by design."""
+    results, tasks = _setup(tmp_path, {}, {}, after_cond={**COND, "image": "localhost/check_cep:ai-0.34.0@def"})
+    base = ["before", "after", "--results-dir", str(results), "--tasks-dir", str(tasks)]
+    assert bc.main(base) == 2
+    capsys.readouterr()
+    assert bc.main(base + ["--allow-differ", "image"]) == 0
+    assert "image differs by design (--allow-differ image)" in capsys.readouterr().out
+
+
+def test_allow_differ_only_accepts_image(tmp_path):
+    results, tasks = _setup(tmp_path, {}, {})
+    with pytest.raises(SystemExit) as exc:
+        bc.main(["before", "after", "--results-dir", str(results), "--tasks-dir", str(tasks),
+                 "--allow-differ", "model"])
+    assert exc.value.code == 2
+
+
+def test_allow_differ_image_still_scores(tmp_path):
+    results, tasks = _setup(tmp_path, {"Pos": 5}, {"Pos": 3},
+                            after_cond={**COND, "image": "localhost/check_cep:ai-0.34.0@def"})
+    text, code = bc.compare(results, tasks, "before", "after", allow_differ=("image",))
+    assert code == 1 and "**Pos** scored lower" in text

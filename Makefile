@@ -6,7 +6,7 @@ include src/container/versions.env
 CEP_VERSION := $(shell cat VERSION)
 VCS_REF := $(shell git rev-parse HEAD)$(if $(shell git status --porcelain),-dirty)
 BUILD_DATE := $(shell date -u +%Y-%m-%dT%H:%M:%SZ)
-OPENCODE_VERSION ?= 2.4.1
+OPENCODE_VERSION ?= 2.5.1
 # The skills shipped in the ai image; .gitignore tracks the same list.
 PROJECT_SKILLS := cep-test-authoring check-cep-vision sakuli-migration
 
@@ -42,7 +42,7 @@ help:
 	@echo "  vision-gate                       Evaluate every candidate report; write gate/decision.md + decision.json"
 	@echo ""
 	@echo "Release $(CEP_VERSION), Playwright $(PLAYWRIGHT_VERSION) (src/container/versions.env; upgrade procedure in docs/releasing.md)"
-	@echo "Override opencode CLI version: make image-ai OPENCODE_VERSION=2.4.1"
+	@echo "Override opencode CLI version: make image-ai OPENCODE_VERSION=2.5.1"
 
 check-versions:
 	python3 scripts/check-versions.py
@@ -63,7 +63,8 @@ test-image: check-versions
 		-t check_cep:test \
 		src/container/
 
-image-ai: check-versions _copy-skills
+image-ai: check-versions
+	$(MAKE) --no-print-directory _copy-skills
 	podman build \
 		$(BUILD_ARGS) \
 		--build-arg OPENCODE_VERSION=$(OPENCODE_VERSION) \
@@ -72,7 +73,8 @@ image-ai: check-versions _copy-skills
 		src/container/; \
 	ret=$$?; rm -rf src/container/.agents-skills; exit $$ret
 
-test-image-ai: check-versions _copy-skills
+test-image-ai: check-versions
+	$(MAKE) --no-print-directory _copy-skills
 	podman build \
 		$(BUILD_ARGS) \
 		--build-arg OPENCODE_VERSION=$(OPENCODE_VERSION) \
@@ -80,6 +82,8 @@ test-image-ai: check-versions _copy-skills
 		src/container/; \
 	ret=$$?; rm -rf src/container/.agents-skills; exit $$ret
 
+# Called from each AI recipe, not as a prerequisite: make would run it once per
+# invocation, and the first AI build removes the copy the second one needs.
 _copy-skills:
 	rm -rf src/container/.agents-skills
 	mkdir -p src/container/.agents-skills

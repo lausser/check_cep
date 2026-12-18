@@ -618,6 +618,43 @@ def score_task_run(task: BenchTask, ws: Path, result: RunResult,
 # ---------------------------------------------------------------------------
 
 
+_SUPERVISED_MARKER = re.compile(r"^\s*CEP-AUTHORING: REFUSED\s*$", re.MULTILINE)
+
+
+def run_outcome(task: BenchTask, ws: Path) -> tuple[Optional[str], Optional[str]]:
+    """(outcome, note) of a run: metrics.outcome of cep_authoring (spec 034 R6).
+
+    Null with a note for the dialog driver (no cep_authoring) and for a run
+    killed before it wrote its metrics file.
+    """
+    if task.driver == "dialog":
+        return None, "dialog driver: no cep_authoring"
+    metrics = aes._results_dir(ws) / f"{task.name}-metrics.json"
+    try:
+        return json.loads(metrics.read_text()).get("outcome"), None
+    except (OSError, ValueError):
+        return None, "no metrics file (killed before writing)"
+
+
+def refusal_marker(task: BenchTask, ws: Path, scores: dict) -> tuple[Optional[bool], Optional[str]]:
+    """(refusal_marker, note) of a dialog run (data-model.md TaskRun).
+
+    False when the run produced a package (a refusal writes no test); else
+    whether VERIFICATION.md at the workspace root holds the supervised marker
+    line. Null for the orchestrator driver (its outcome decides) and, with a
+    note, when VERIFICATION.md cannot be read. Call before the workspace goes.
+    """
+    if task.driver != "dialog":
+        return None, None
+    if scores.get("S1") is True:
+        return False, None
+    try:
+        text = (ws / "VERIFICATION.md").read_text(errors="replace")
+    except OSError:
+        return None, "VERIFICATION.md missing or unreadable"
+    return bool(_SUPERVISED_MARKER.search(text)), None
+
+
 def task_run_path(run_dir: Path, task: str, rep: int) -> Path:
     return run_dir / f"{task}-r{rep}.json"
 
@@ -640,6 +677,10 @@ def write_task_run(run_dir: Path, task: BenchTask, rep: int, record: dict) -> Pa
         "score": sum(1 for v in scores.values() if v is True),
         "custom_perfdata": record.get("custom_perfdata", []),
         "wall_s": record.get("wall_s"),
+        "outcome": record.get("outcome"),
+        "outcome_note": record.get("outcome_note"),
+        "refusal_marker": record.get("refusal_marker"),
+        "refusal_marker_note": record.get("refusal_marker_note"),
         "notes": record.get("notes", []),
         "skills_loaded": record.get("skills_loaded"),
         "skills_digest": record.get("skills_digest", {}),

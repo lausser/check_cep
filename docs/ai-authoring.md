@@ -6,6 +6,7 @@ a schedule, **no AI is involved**.
 
 | You want to … | Read |
 |---|---|
+| understand which files to write, review, and run | [The files behind a check_cep test](authoring-files.md) |
 | build a check for your own website | [1. Your first own check](#1-your-first-own-check) |
 | only describe what should be checked (no coding) | [2. Writing a good intent file](#2-writing-a-good-intent-file) |
 | use it on a production monitoring system | [3. Running it for real](#3-running-it-for-real) |
@@ -294,6 +295,27 @@ finds what looks like a cleartext password.
 | `crun: make '…/overlay/…/merged' private: Permission denied` | See [this fix](troubleshooting.md#permission-denied-making-overlay-merged-private) |
 | Long silence, no output | The free model has a daily limit and may stall instead of failing. Retry later, or use [another model](#other-ai-models) |
 | The agent will not call the test done | It found a real difference between your description and the website. Change the intent file, not the test |
+| `REFUSED — see …/VERIFICATION.md` and a `HINT:` line, exit code 3 | The AI found no faithful test for the intent. Its reason and a revised intent are in `VERIFICATION.md`; change the intent file as the HINT says and run again |
+
+### Exit codes of an unattended run
+
+`cep_authoring` (the unattended loop) ends with one of these codes. They are
+shell codes, not monitoring states.
+
+| Code | Outcome (`<service>-metrics.json`) | What to do |
+|---|---|---|
+| 0 | `packaged` | Review and deploy the package |
+| 1 | `cap_reached` | Read the progress report; refine the intent or finish the test in a session |
+| 2 | `preflight_fail`, `workspace_unwritable`, or a usage error | Fix what the message names |
+| 3 | `refused` | The AI found no faithful test for the intent. Fix the intent as the log's `HINT:` says (reason and revised intent in `VERIFICATION.md`) and run again |
+| 3 | interrupted (no metrics; formerly 130) | Run again |
+
+`check_cep --authoring` passes 0 to 3 through. It maps a container exit 130
+(Ctrl-C) to 3 with `authoring session interrupted (exit 130)`, and every other
+code above 3 to 3 with `authoring session ended with exit code N`. It also
+returns 3 when the session's site knowledge could be saved nowhere. The output
+tells these cases apart: a refusal has the `REFUSED — see` line and
+outcome `refused`, a failed knowledge sync its own message.
 
 ### Coming from check_cep before 0.30.0
 
@@ -333,9 +355,19 @@ compares the paths of a scheduled check and an authoring session.
 At the end, `check_cep` warns about every new file in the service folder that is
 not part of the layout above. It deletes nothing.
 
-The `ai` image adds the agent `opencode`, `playwright-cli`,
-`chrome-devtools-mcp` (the agent's view into the browser) and the
-`cep-test-authoring` skill with the agent's instructions.
+The `ai` image adds the agent `opencode`, `playwright-cli` (the agent's view
+into the browser: snapshot, eval, console, network requests, screenshots) and
+the `cep-test-authoring` skill with the agent's instructions.
+
+`playwright-cli` is the CLI of the image's own Playwright and explores on the
+browser a check runs on: Playwright's Chromium at 1280×720, the headless shell
+headless and full Chromium with `--headed`/`--vnc`
+(`/home/pwuser/.playwright/cli.config.json`). The skill forbids `--browser`
+and `PLAYWRIGHT_MCP_BROWSER`, which would switch to another browser. Tests for
+Lightpanda or with `channel: 'chrome'` ([Google Chrome as an
+opt-in](writing-tests.md#google-chrome-instead-of-chromium)) are explored in
+Chromium as well; the RUN phase then checks them on their own browser. The
+image has no Microsoft Edge.
 
 ### Site knowledge
 

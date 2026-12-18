@@ -28,7 +28,8 @@ Exit codes (shell codes, not monitoring states):
 | 0 | package produced |
 | 1 | no package: the iteration cap was reached |
 | 2 | PREFLIGHT or usage error, or the workspace is not writable |
-| 130 | interrupted |
+| 3 | refused: an author session wrote the line `CEP-AUTHORING: REFUSED` into `VERIFICATION.md` and exited 0; no RUN, critic or package follows. A refusal line from an earlier attempt is removed before each session |
+| 3 | interrupted (formerly 130) |
 
 PREFLIGHT fails (exit 2) when the intent lacks one of `# Test Intent:`,
 `## Target URL`, `## Desired Flow`, `## Success Criteria`,
@@ -44,8 +45,8 @@ Files it writes, `<TestName>` being the intent's file name without `.ai`:
 
 | File | Content |
 |---|---|
-| `$CEP_RESULTS_DIR/<TestName>-metrics.json` | `iterations_used`, `model_turns`, `wall_seconds`, `outcome` (`packaged`, `cap_reached`, `preflight_fail`, `workspace_unwritable`), `model`, `effort` |
-| `$CEP_RESULTS_DIR/<TestName>-progress.md` | progress report when the cap is reached |
+| `$CEP_RESULTS_DIR/<TestName>-metrics.json` | `iterations_used`, `model_turns`, `wall_seconds`, `outcome` (`packaged`, `cap_reached`, `preflight_fail`, `workspace_unwritable`, `refused`), `model`, `effort` |
+| `$CEP_RESULTS_DIR/<TestName>-progress.md` | progress report when the cap is reached or a session refused |
 | `$CEP_RESULTS_DIR/<TestName>-<YYYYMMDD>.tar.gz` | the package (via `cep_package`) |
 
 `CEP_RESULTS_DIR` defaults to `/home/pwuser/results`. Playwright output goes to

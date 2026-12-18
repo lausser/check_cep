@@ -65,7 +65,7 @@ WORKDIR /home/pwuser
 # - We also point LIGHTPANDA_EXECUTABLE_PATH at the final stable install path
 #   before `npm ci` so the package postinstall does not download a moving
 #   nightly binary into ~/.cache and accidentally override the pin.
-ARG LIGHTPANDA_BROWSER_VERSION=1.0.5
+ARG LIGHTPANDA_BROWSER_VERSION=1.0.7
 ENV LIGHTPANDA_DISABLE_TELEMETRY=true \
     LIGHTPANDA_EXECUTABLE_PATH=/usr/local/bin/lightpanda
 
@@ -110,7 +110,13 @@ RUN ARCH=$(uname -m) && \
     /usr/local/bin/lightpanda version | grep -F "${LIGHTPANDA_BROWSER_VERSION}"
 
 # 3. Playwright Browser Engines
-RUN npx playwright install --with-deps msedge chrome && \
+# Google Chrome is a per-test opt-in (`channel: 'chrome'`): the vendor's stable
+# release at build time, not pinned. Its version goes to a file that run.py
+# copies into test-meta.json `versions.chrome` (spec 034 FR-025, FR-026).
+# Microsoft Edge is not shipped.
+RUN npx playwright install --with-deps chrome && \
+    /opt/google/chrome/chrome --version | grep -oE '[0-9]+(\.[0-9]+){3}' > /home/pwuser/.chrome-version && \
+    test -s /home/pwuser/.chrome-version && \
     npm config set update-notifier false && \
     npm config set color false && \
     npm cache clean --force
@@ -146,38 +152,40 @@ FROM base AS ai
 
 # OpenCode CLI version pin. 2.x is the @opencode/cli package
 # (GitHub anomalyco/opencode). opencode-ai on npm stays on the 1.x line.
-ARG OPENCODE_VERSION=2.4.1
+ARG OPENCODE_VERSION=2.5.1
 
-# chrome-devtools-mcp: live-browser inspection/remote-control tool for the
-# authoring agent (spec 020, research R13). Pinned; authoring image only.
-ARG CHROME_DEVTOOLS_MCP_VERSION=1.5.0
-
-# AI npm packages (opencode CLI + playwright-cli + chrome-devtools-mcp),
-# installed additively into the same node_modules as the base image. Because
-# the base stage keeps its package.json, @playwright/test and the
-# `playwright` bin the authoring RUN phase needs survive this install.
-# chrome-devtools-mcp is registered below as an opencode local MCP server: it
-# spawns the Playwright-installed Chrome (the GPU-disable wrapper) headless
-# and isolated so it runs as pwuser in rootless Podman without an unsandboxed
-# or second browser. Exploration is two-tool (chrome-devtools-mcp discovers,
-# @playwright/cli confirms).
-ARG AI_NODE_PACKAGES="@opencode/cli@${OPENCODE_VERSION} @playwright/cli chrome-devtools-mcp@${CHROME_DEVTOOLS_MCP_VERSION}"
+# AI npm packages (the opencode CLI), each pinned to an exact version
+# (scripts/check-versions.py enforces it), installed additively into the same
+# node_modules as the base image. Because the base stage keeps its
+# package.json, @playwright/test and the `playwright` bin the authoring RUN
+# phase needs survive this install. No @playwright/cli package (it would nest a
+# second, alpha Playwright) and no chrome-devtools-mcp: exploration has one
+# tool, the image's own `playwright cli` (spec 034 FR-022), configured below.
+ARG AI_NODE_PACKAGES="@opencode/cli@${OPENCODE_VERSION}"
 RUN mkdir -p /home/pwuser/.config/opencode && \
     echo "--- Installing AI Addons ---" && \
     npm install $AI_NODE_PACKAGES && \
-    node -e 'const fs=require("fs");const {chromium}=require("playwright");const chrome=chromium.executablePath();const config={"$schema":"https://opencode.ai/config.json",model:"opencode/big-pickle",permission:{edit:"allow",bash:"allow"},mcp:{"chrome-devtools":{type:"local",command:["cep-cdp-mcp","--isolated=true","--viewport=1280x720","--executablePath="+chrome,"--chromeArg=--no-sandbox","--chromeArg=--disable-dev-shm-usage"],enabled:true}},agent:{critic:{description:"Read-only reviewer for authored CEP tests",permission:{edit:"deny",bash:"deny"}}}};fs.writeFileSync("/home/pwuser/.config/opencode/opencode.json",JSON.stringify(config,null,2)+"\n");'
+    node -e 'const fs=require("fs");const config={"$schema":"https://opencode.ai/config.json",model:"opencode/big-pickle",permission:{edit:"allow",bash:"allow"},agent:{critic:{description:"Read-only reviewer for authored CEP tests",permission:{edit:"deny",bash:"deny"}}}};fs.writeFileSync("/home/pwuser/.config/opencode/opencode.json",JSON.stringify(config,null,2)+"\n");'
 
-# Install git temporarily; clone playwright-cli skills AND playwright-skill in one layer
+# playwright-cli: a shim for the CLI built into the image's Playwright
+# (`playwright cli`), so CLI, its skill and the test runner are one release.
+# The skill calls `playwright-cli` and allows only Bash(playwright-cli:*), hence
+# the name. Absolute path on purpose: no npx lookup. The skill comes from the
+# same Playwright (`install --skills=agents -g` -> ~/.agents/skills/playwright-cli);
+# nothing is cloned from git.
+# Exploration runs on the browser the check runs on (spec 034 FR-023): without
+# a config playwright-cli prefers Google Chrome; this one pins Playwright's
+# Chromium (headless shell headless, chromium-<rev> headed via chrome-wrapper)
+# and the check's 1280x720 viewport. No channel, no PLAYWRIGHT_MCP_BROWSER.
+RUN printf '#!/bin/sh\nexec /home/pwuser/node_modules/.bin/playwright cli "$@"\n' > /home/pwuser/.local/bin/playwright-cli && \
+    chmod 755 /home/pwuser/.local/bin/playwright-cli && \
+    playwright-cli install --skills=agents -g && \
+    test -f /home/pwuser/.agents/skills/playwright-cli/SKILL.md && \
+    mkdir -p /home/pwuser/.playwright && \
+    printf '%s\n' '{"browser": {"browserName": "chromium", "launchOptions": {}, "contextOptions": {"viewport": {"width": 1280, "height": 720}}}}' > /home/pwuser/.playwright/cli.config.json
+
+# Root for the copies, chmod/chown and mkdir below; back to pwuser at the end.
 USER root
-RUN apt-get update && apt-get install -y git && \
-    git clone --depth 1 https://github.com/microsoft/playwright-cli.git /tmp/pw-cli && \
-    git clone --depth 1 https://github.com/lackeyjb/playwright-skill.git /tmp/pw-skill && \
-    mkdir -p /home/pwuser/.agents/skills && \
-    cp -r /tmp/pw-cli/skills/* /home/pwuser/.agents/skills/ && \
-    cp -r /tmp/pw-skill/skills/playwright-skill /home/pwuser/.agents/skills/ && \
-    chown -R pwuser:pwuser /home/pwuser/.agents && \
-    rm -rf /tmp/pw-cli /tmp/pw-skill && \
-    apt-get purge -y git && apt-get autoremove -y && rm -rf /var/lib/apt/lists/*
 
 # Copy local agent skills (check-cep-vision + sakuli-migration + cep-test-authoring).
 # opencode natively discovers skills at ~/.agents/skills/<name>/SKILL.md — no
@@ -187,9 +195,9 @@ COPY --chown=pwuser:pwuser .agents-skills/ /home/pwuser/.agents/skills/
 # Authoring-mode operator tools (spec 020): the unattended orchestrator and the
 # shared packaging tool. Siblings of cep_codegen in /home/pwuser/.local/bin.
 # Authoring `ai` image only — the base/scheduled image never ships these.
-COPY image/cep_authoring image/cep_package image/cep_model image/cep-cdp-mcp /home/pwuser/.local/bin/
-RUN chmod 755 /home/pwuser/.local/bin/cep_authoring /home/pwuser/.local/bin/cep_package /home/pwuser/.local/bin/cep_model /home/pwuser/.local/bin/cep-cdp-mcp && \
-    chown pwuser:pwuser /home/pwuser/.local/bin/cep_authoring /home/pwuser/.local/bin/cep_package /home/pwuser/.local/bin/cep_model /home/pwuser/.local/bin/cep-cdp-mcp
+COPY image/cep_authoring image/cep_package image/cep_model /home/pwuser/.local/bin/
+RUN chmod 755 /home/pwuser/.local/bin/cep_authoring /home/pwuser/.local/bin/cep_package /home/pwuser/.local/bin/cep_model && \
+    chown pwuser:pwuser /home/pwuser/.local/bin/cep_authoring /home/pwuser/.local/bin/cep_package /home/pwuser/.local/bin/cep_model
 
 # Authoring scratch area (spec 030 FR-020): exploration output stays out of the
 # service workspace and lives in the container layer, discarded with --rm.

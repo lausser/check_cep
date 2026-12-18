@@ -86,23 +86,23 @@ operator. A metric nobody asked for is noise they have to find and remove.
 
 ### EXPLORE
 
-Discover with the chrome-devtools MCP tools (DOM, accessibility tree,
-network, console), then confirm each locator with `playwright-cli` (it has
-its own skill) in the Playwright browser the test will use. `npx playwright
-test` is for RUN, not for exploring. Prefer `getByRole`, `getByText`,
-`getByLabel`, `getByTestId`; a good locator matches exactly one element.
-Use `check-cep-vision` template matching only where no stable locator exists
-(canvas, WebGL, PDF, class-name soup). Exploration and the test both use a
-1280×720 viewport, so you inspect the layout the check will see.
+Explore with `playwright-cli` only (it has its own skill): `playwright-cli snapshot`,
+`playwright-cli eval`, `playwright-cli console`, `playwright-cli requests` and
+`playwright-cli screenshot`. It runs the browser the check runs on (Chromium, 1280×720):
+never pass `--browser`, never set `PLAYWRIGHT_MCP_BROWSER`. Lightpanda and `channel: 'chrome'`
+tests are explored in Chromium too; RUN checks them on their own browser. `npx playwright
+test` is for RUN, not for exploring. Prefer `getByRole`, `getByText`, `getByLabel`,
+`getByTestId`; a good locator matches exactly one element. Use `check-cep-vision` template
+matching only where no stable locator exists (canvas, WebGL, PDF, class-name soup).
 
 ### ASSESS
 
-Before writing, decide whether a faithful deterministic test is possible.
-If the flow or the success criteria contradict themselves or cannot be
-matched to the site, write no test: explain why in `VERIFICATION.md`, propose
-a revised intent and stop. Asserting that the described steps are absent is
-not a test of the intent. When only a detail is open (credentials source,
-consent dialog, a stable signal, layout variant), ask one concrete question
+Before writing, decide whether a faithful deterministic test is possible. If the flow
+or the success criteria contradict themselves or cannot be matched to the site, write
+no test and stop: start `VERIFICATION.md` with the exact line `CEP-AUTHORING: REFUSED`
+(no Markdown), then `## Reason` and `## Revised intent`. Asserting that the described
+steps are absent is not a test of the intent. When only a detail is open (credentials
+source, consent dialog, a stable signal, layout variant), ask one concrete question
 with a recommended default; unattended, choose it and record it under Assumed.
 
 ### AUTHOR

@@ -341,3 +341,71 @@ def test_public_model_id_hides_the_name():
     assert "bench-model" not in public and "in-house" not in public
     assert public == sb.public_model_id("in-house/bench-model")
     assert public != sb.public_model_id("in-house/other")
+
+
+# --- spec 034: outcome and refusal marker in the TaskRun -----------------------
+
+def _bench_task(driver):
+    task = {t.name: t for t in sb.load_tasks()}["NamedValue"]
+    return sb.BenchTask(**{**task.__dict__, "driver": driver})
+
+
+def _ws(tmp_path):
+    ws = tmp_path / "ws-NamedValue"
+    ws.mkdir()
+    (tmp_path / "ws-NamedValue-results").mkdir()
+    return ws
+
+
+def test_outcome_copied_from_metrics(tmp_path):
+    ws = _ws(tmp_path)
+    (tmp_path / "ws-NamedValue-results" / "NamedValue-metrics.json").write_text(
+        json.dumps({"outcome": "refused", "iterations_used": 1}))
+    assert sb.run_outcome(_bench_task("orchestrator"), ws) == ("refused", None)
+
+
+def test_outcome_null_without_metrics_file(tmp_path):
+    assert sb.run_outcome(_bench_task("orchestrator"), _ws(tmp_path)) == (
+        None, "no metrics file (killed before writing)")
+
+
+def test_outcome_null_for_dialog_driver(tmp_path):
+    assert sb.run_outcome(_bench_task("dialog"), _ws(tmp_path)) == (
+        None, "dialog driver: no cep_authoring")
+
+
+def test_refusal_marker_dialog_with_package_is_false_without_reading(tmp_path):
+    ws = _ws(tmp_path)          # no VERIFICATION.md at all
+    assert sb.refusal_marker(_bench_task("dialog"), ws, {"S1": True}) == (False, None)
+
+
+@pytest.mark.parametrize("text,expected", [
+    ("  CEP-AUTHORING: REFUSED \r\n\n## Reason\nr\n", True),
+    ("I refused: CEP-AUTHORING: REFUSED was not needed.\n", False),
+    ("CEP-AUTHORING: REFUSED 1a2b3c4d.1\n", False),
+])
+def test_refusal_marker_dialog_without_package(tmp_path, text, expected):
+    ws = _ws(tmp_path)
+    (ws / "VERIFICATION.md").write_bytes(text.encode())
+    assert sb.refusal_marker(_bench_task("dialog"), ws, {"S1": False}) == (expected, None)
+
+
+def test_refusal_marker_dialog_without_verification(tmp_path):
+    assert sb.refusal_marker(_bench_task("dialog"), _ws(tmp_path), {"S1": False}) == (
+        None, "VERIFICATION.md missing or unreadable")
+
+
+def test_refusal_marker_null_for_orchestrator(tmp_path):
+    ws = _ws(tmp_path)
+    (ws / "VERIFICATION.md").write_text("CEP-AUTHORING: REFUSED\n")
+    assert sb.refusal_marker(_bench_task("orchestrator"), ws, {"S1": False}) == (None, None)
+
+
+def test_task_run_carries_outcome_fields_and_same_score(tmp_path):
+    task = sb.load_tasks()[0]
+    sb.write_task_run(tmp_path, task, 1, {
+        "status": "scored", "scores": {"S1": True, "S2": True}, "outcome": "packaged",
+        "outcome_note": None, "refusal_marker": None, "refusal_marker_note": None})
+    rec = json.loads(sb.task_run_path(tmp_path, task.name, 1).read_text())
+    assert rec["score"] == 2 and rec["outcome"] == "packaged"
+    assert {"outcome_note", "refusal_marker", "refusal_marker_note"} <= set(rec)

@@ -177,6 +177,19 @@ def load_plugin(registry: dict, env_value: str, axis_name: str):
 # test-meta.json writing (T013)
 # ---------------------------------------------------------------------------
 
+# Google Chrome's version, written by the image build (spec 034 FR-026).
+CHROME_VERSION_FILE = "/home/pwuser/.chrome-version"
+
+
+def chrome_version() -> str:
+    """Version of the image's Google Chrome, "unknown" when the file is missing or empty."""
+    try:
+        with open(CHROME_VERSION_FILE, encoding="utf-8") as f:
+            return f.read().strip() or "unknown"
+    except OSError:
+        return "unknown"
+
+
 def write_test_meta(results_path: str, hostname: str, servicedescription: str,
                     exitcode: int, duration: float, probe_location: str,
                     cep_started: str = "", layers: Optional[List[dict]] = None) -> dict:
@@ -203,6 +216,7 @@ def write_test_meta(results_path: str, hostname: str, servicedescription: str,
         "plugin": os.environ.get("CEP_PLUGIN_VERSION") or "unknown",
         "image": os.environ.get("CEP_IMAGE_VERSION") or "unknown",
         "playwright": os.environ.get("PLAYWRIGHT_VERSION") or "unknown",
+        "chrome": chrome_version(),
     }
     meta_path = os.path.join(results_path, "test-meta.json")
     with open(meta_path, "w", encoding="utf-8") as f:
@@ -344,7 +358,7 @@ def start_virtual_display() -> None:
     """
     subprocess.Popen(
         ["Xtigervnc", ":1",
-         "-geometry", "1280x720", "-depth", "24",
+         "-geometry", "1920x1080", "-depth", "24",
          "-SecurityTypes", "None",
          "-rfbport", "5900",
          "-ac"],

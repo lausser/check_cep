@@ -1,5 +1,18 @@
 <!--
-Sync Impact Report (2026-12-11, spec 031)
+Sync Impact Report (2026-12-17, spec 034)
+- Version change: 2.7.0 → 2.8.0 (MINOR: a new test-meta.json output key)
+- Amended principles:
+  - IV. Container I/O Contract — "Output files": test-meta.json
+    `versions` gains `chrome` (Google Chrome's version, read from
+    `/home/pwuser/.chrome-version` written by the image build;
+    `"unknown"` when the file is missing)
+- Added sections: none
+- Removed sections: none
+- Templates requiring updates: none
+- Approval: Gerhard Lausser (maintainer), 2026-12-17, spec 034 gate T033b
+- Follow-up TODOs: none
+
+Previous report (2026-12-11, spec 031)
 - Version change: 2.6.0 → 2.7.0 (MINOR: the time budget of Principle IV
   becomes a hard limit for the whole run)
 - Amended principles:
@@ -357,7 +370,9 @@ the runtime is CRITICAL if `CEPPHASE [[[test]]]` was seen, else UNKNOWN.
   (position, host path, type — never contents or injected values),
   and `versions` (`plugin` from `CEP_PLUGIN_VERSION`, `image` from
   the image's `CEP_IMAGE_VERSION`, `playwright` from the image's
-  `PLAYWRIGHT_VERSION`; each `"unknown"` when not determinable).
+  `PLAYWRIGHT_VERSION`, `chrome` from the version file the image
+  build writes, `/home/pwuser/.chrome-version`; each `"unknown"` when
+  not determinable).
 - `playwright-report/` — HTML report directory.
 - `screenshots/` — failure screenshots.
 
@@ -515,4 +530,4 @@ proposals MUST verify compliance with the principles above.
 note confirming which principles were considered and how compliance
 was ensured.
 
-**Version**: 2.7.0 | **Ratified**: 2026-03-02 | **Last Amended**: 2026-12-11
+**Version**: 2.8.0 | **Ratified**: 2026-03-02 | **Last Amended**: 2026-12-17

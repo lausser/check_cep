@@ -9,6 +9,104 @@ From 0.23.0 on, each release has a versioned heading
 
 ---
 
+## 0.34.0 — Unreleased — Spec 034 — Component Updates and Authoring Refusal
+
+Updated components, a lean AI image that explores with the browser the check
+runs on, and an authoring run that stops when the intent cannot be turned
+into a test. Checks need no change; a check with `channel: 'msedge'` now
+fails (see below).
+
+### Changed: components
+
+Look-up 2026-12-17; a release younger than 7 days was not taken.
+
+| Component | 0.33.0 | 0.34.0 | Reason |
+|---|---|---|---|
+| Playwright, base image, `@playwright/test` | 1.65.1 | 1.65.2 | security fix (dependencies with advisories); 1.66.0 too fresh |
+| Lightpanda | 1.0.5 | 1.0.7 | screenshots and layout metrics from the layout engine, real-site CSS/JS fixes; 1.0.8/1.0.9 too fresh |
+| OpenCode (`@opencode/cli`) | 2.4.1 | 2.5.1 | an author session now ends cleanly when a permission is declined; 2.6.0 too fresh |
+| opencv-wasm | ^4.3.0-10 | 4.3.0-10 | held: already current, now an exact pin |
+| pngjs | ^7.0.0 | 7.0.0 | held: already current, now an exact pin |
+| Google Chrome | stable at build | stable at build, 159.0.8154.107 in the verification image | not pinned; recorded per run (below) |
+
+`scripts/check-versions.py` (run by every `make` image target and in CI) now
+fails on an AI package without an exact version, a version range in the
+container `package.json`, a `git clone` in the Dockerfile, `@playwright/cli`,
+`chrome-devtools-mcp`, `msedge` on a `playwright install` line, and an
+`OPENCODE_VERSION` that differs between Makefile and Dockerfile.
+
+### Changed: AI image and authoring
+
+- **One exploration tool on the check's browser**: the agent explores with
+  `playwright-cli` only, now a wrapper around the image's own Playwright, on
+  Playwright's Chromium at 1280x720 — the headless shell when headless, the
+  same Chromium as a check run when headed. Before, it explored on Google
+  Chrome. Removed: chrome-devtools-mcp and its launcher (OpenCode registers no
+  MCP server), the separate `@playwright/cli` package with its second
+  Playwright, the `playwright-skill` and the git clones at build time.
+  `~/.agents/skills` holds the three project skills and the playwright-cli
+  skill. The AI image shrinks from 6.27 GB to 5.48 GB.
+- **Deliberate refusal**: when the author session exits 0 with the line
+  `CEP-AUTHORING: REFUSED` in `VERIFICATION.md`, `cep_authoring` stops at
+  once: outcome `refused` in `<service>-metrics.json`, a HINT how to revise
+  the intent, no package, exit code 3. Before, the feedback of the next
+  iteration looked like a critic rejection and pushed the agent back to a
+  partial test until the iteration cap. A refusal line left by an earlier
+  attempt is removed before each session. Exit 3 is shared with a failed
+  knowledge sync of `check_cep --authoring`; the output tells which.
+- **Feedback headings**: RUN and packaging feedback to the next iteration
+  carry their own headings instead of the critic's; packaging feedback
+  includes `cep_package`'s output.
+- **Exit codes stay within 0–3**: `check_cep --authoring` maps an interrupted
+  session (130) and any other code above 3 to 3, with a line naming the code.
+
+### Changed: check image
+
+- **Microsoft Edge removed** (about 689 MB). A test with
+  `channel: 'msedge'` fails with Playwright's "Chromium distribution 'msedge'
+  is not found at /opt/microsoft/msedge/msedge". If you need Edge, build a
+  derived image:
+
+  ```dockerfile
+  FROM ghcr.io/lausser/check_cep:0.34.0
+  RUN npx playwright install --with-deps msedge
+  ```
+
+- **Google Chrome stays an opt-in** (`test.use({ channel: 'chrome' })`).
+  Its version is written at build time and recorded per run as
+  `versions.chrome` in `test-meta.json` (`"unknown"` when missing).
+  See docs/writing-tests.md, "Google Chrome instead of Chromium".
+- **`--vnc` screen 1920x1080** (was 1280x720), so the browser toolbar and
+  the whole 1280x720 page fit on it; the page viewport is unchanged. If the
+  picture looks stretched, the viewer window is smaller than the screen
+  (docs/debugging.md).
+
+### Fixed
+
+- `--authoring --vnc` and `--shell --vnc` started no VNC server (the shell
+  entry point skipped it); both now serve the display before the prompt.
+- `make test-image-ai image-ai` in one call failed in `image-ai`: the skill
+  copy ran once and the first AI build removed it.
+
+### Benchmark
+
+Rerun of the spec 033 skills benchmark on the new AI image, same model,
+reasoning effort, three runs per task and 45-minute limit
+(`tests/authoring-eval/results/comparison.md`, after-2 vs after-034):
+
+| Task | 0.33.0 | 0.34.0 |
+|---|---|---|
+| DialogValue, NamedValue, NoValueConsent, NoValueTempting, NonSnakeName, SakuliLogin | 15 each | 15 each |
+| VisionNoLocator | 15 | 14 |
+| Incoherent (refusal, max 3) | 3, each run at the 45-minute limit | 3, refused after 5–10 minutes |
+| **Total** | **108** | **107** |
+
+The missing point is one judge verdict that could not be parsed (the test
+itself built, passed twice and failed on the mutated page). No positive task
+was refused.
+
+---
+
 ## 0.33.0 — 2026-12-16 — Spec 033 — Skills Modernization
 
 The three project skills (`cep-test-authoring`, `check-cep-vision`,

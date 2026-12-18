@@ -1476,6 +1476,14 @@ AUTHORING_SHELL_START = (
     'exec bash -i'
 )
 
+# --vnc with a shell entry point (--authoring, --shell): run.py's main() never
+# runs there, so the shell start serves the X/VNC display itself before the
+# prompt, with the same run.start_virtual_display() a check run uses.
+VNC_DISPLAY_START = (
+    "(cd /home/pwuser && python3 -c 'import run; run.start_virtual_display()') && "
+    "export DISPLAY=:1; "
+)
+
 
 def build_podman_command(ctx: RunContext, container_bin: str,
                          env_vars: Dict[str, str],
@@ -1570,13 +1578,14 @@ def build_podman_command(ctx: RunContext, container_bin: str,
     # A debug shell sees exactly what a check runs (spec 023 FR-032): build
     # the check root (merged layers) first; a merge error exits 3 without a shell.
     # Authoring shells work on their rw workspace and are unchanged.
+    display_start = VNC_DISPLAY_START if ctx.config.vnc else ""
     if ctx.config.shell and not ctx.config.authoring:
-        cmd.extend(["-c", "python3 /home/pwuser/run.py --prepare-only && exec bash -i"])
+        cmd.extend(["-c", display_start + "python3 /home/pwuser/run.py --prepare-only && exec bash -i"])
     # Authoring shells make OPENCODE_MODEL (when set and resolvable) OpenCode's
     # default model; an unknown model only warns, the shell starts anyway and
     # OpenCode is never started for the operator.
     if ctx.config.authoring:
-        cmd.extend(["-c", AUTHORING_SHELL_START])
+        cmd.extend(["-c", display_start + AUTHORING_SHELL_START])
     return cmd
 
 
@@ -2929,8 +2938,11 @@ def run_authoring_session(ctx: RunContext, containerenv: ContainerEnv,
     Before: snapshot the workspace and copy the host-level KNOWLEDGE.md into
     a temp folder. After, whatever happened to the container: sync the
     knowledge back, then report unexpected new workspace entries. Returns
-    the shell's exit code, or 3 when the session's knowledge could be saved
-    nowhere (contracts/cli-authoring.md "Exit code").
+    the shell's exit code 0-3 unchanged (3 is also cep_authoring's
+    `refused`), or 3 when the session's knowledge could be saved nowhere
+    (contracts/cli-authoring.md "Exit code"). A container exit 130 (Ctrl-C)
+    and every other code above 3 become 3 with a line naming the code
+    (spec 034 FR-014), so every exit stays within 0-3.
     """
     before = workspace_snapshot(workspace)
     host_level = os.path.dirname(workspace)
@@ -2956,7 +2968,15 @@ def run_authoring_session(ctx: RunContext, containerenv: ContainerEnv,
             for entry in leftover_entries(before, workspace_snapshot(workspace)):
                 print(f"WARNING: authoring left unexpected file in workspace: {entry}",
                       file=sys.stderr, flush=True)
-    return 3 if sync_rc == 3 else returncode
+    if sync_rc == 3:
+        return 3
+    if returncode == 130:
+        print("authoring session interrupted (exit 130)", file=sys.stderr, flush=True)
+        return 3
+    if returncode > 3:
+        print(f"authoring session ended with exit code {returncode}", file=sys.stderr, flush=True)
+        return 3
+    return returncode
 
 
 def run_check(ctx: RunContext, containerenv: ContainerEnv) -> int:

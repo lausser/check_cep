@@ -243,7 +243,7 @@ def _session_writes(ws, knowledge=None, leftover="probe.js"):
 
 def test_session_syncs_knowledge_and_reports(session, capsys):
     rc = session(_session_writes(session.ws, knowledge="- new\n"))
-    assert rc == 7
+    assert rc == 3  # the container's 7 is above 3 (spec 034 FR-014)
     assert (session.host / "KNOWLEDGE.md").read_text() == "- old\n- new\n"
     assert not (session.ws / "KNOWLEDGE.md").exists()
     err = capsys.readouterr().err
@@ -279,6 +279,43 @@ def test_session_syncs_when_container_raises(session, capsys, exc):
         session(execute)
     assert "- before crash" in (session.host / "KNOWLEDGE.md").read_text()
     assert "unexpected file in workspace: probe.js" in capsys.readouterr().err
+
+
+def _session_exits(code):
+    def execute(cmd, shell_mode=False, env=None):
+        return b"", b"", code
+    return execute
+
+
+@pytest.mark.parametrize("code", [0, 1, 2, 3])
+def test_session_passes_0_to_3_unchanged(session, capsys, code):
+    """Exit 3 is also cep_authoring's `refused` (spec 034 FR-014)."""
+    assert session(_session_exits(code)) == code
+    captured = capsys.readouterr()
+    assert "authoring session" not in captured.out + captured.err
+
+
+def test_session_exit_3_with_failed_sync_names_the_sync(session, capsys, monkeypatch):
+    def failed_sync(*a):
+        print("UNKNOWN - knowledge could be saved nowhere", file=sys.stderr)
+        return 3
+
+    monkeypatch.setattr(cep, "knowledge_sync_back", failed_sync)
+    assert session(_session_exits(3)) == 3
+    assert "knowledge could be saved nowhere" in capsys.readouterr().err
+
+
+def test_session_interrupted_130_becomes_3(session, capsys):
+    assert session(_session_exits(130)) == 3
+    captured = capsys.readouterr()
+    assert "authoring session interrupted (exit 130)" in captured.out + captured.err
+
+
+@pytest.mark.parametrize("code", [4, 125, 127])
+def test_session_code_above_3_becomes_3(session, capsys, code):
+    assert session(_session_exits(code)) == 3
+    captured = capsys.readouterr()
+    assert f"authoring session ended with exit code {code}" in captured.out + captured.err
 
 
 def test_session_prepare_failure_is_unknown(session, capsys, monkeypatch):

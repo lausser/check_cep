@@ -336,6 +336,32 @@ export default defineConfig({
 
 No `launchOptions.args` needed — the container handles it.
 
+### Google Chrome instead of Chromium
+
+Checks run on Playwright's Chromium (the headless shell when headless). A test
+that needs Google Chrome itself, for example for a feature Chromium lacks,
+opts in per test:
+
+```typescript
+test.use({ channel: 'chrome' });
+```
+
+- Chrome needs about twice the memory and browser processes of the headless
+  shell, so keep it to the checks that need it.
+- The image carries Chrome's stable release from the day the image was built;
+  it is not pinned. The version of each run is in `test-meta.json`
+  (`versions.chrome`, see [Inspect test-meta.json](reference.md#inspect-test-metajson)).
+- Microsoft Edge is not in the image: `channel: 'msedge'` fails with
+  Playwright's "not found" error. If you need it, build a derived image:
+
+  ```dockerfile
+  FROM ghcr.io/lausser/check_cep:<version>
+  RUN npx playwright install --with-deps msedge
+  ```
+
+AI test authoring explores such tests in Chromium; the authoring session's
+RUN phase then runs them on Chrome.
+
 ### Viewport Size for Headed Mode
 
 When running tests in headed mode (visible browser on your desktop),
