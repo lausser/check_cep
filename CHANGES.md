@@ -9,7 +9,7 @@ From 0.23.0 on, each release has a versioned heading
 
 ---
 
-## 0.34.0 — Unreleased — Spec 034 — Component Updates and Authoring Refusal
+## 0.34.0 — 2026-12-18 — Spec 034 — Component Updates and Authoring Refusal
 
 Updated components, a lean AI image that explores with the browser the check
 runs on, and an authoring run that stops when the intent cannot be turned
