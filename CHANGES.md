@@ -9,6 +9,12 @@ From 0.23.0 on, each release has a versioned heading
 
 ---
 
+## 0.34.1 — Unreleased — AI image tagged with the release
+
+- `make image-ai` also tags `localhost/check_cep:ai-X.Y.Z` (the release),
+  like `make image` tags `:X.Y.Z`. Before, the AI image carried only
+  `ai-latest` and `ai-vP.Q.R`, the Playwright version.
+
 ## 0.34.0 — 2026-12-18 — Spec 034 — Component Updates and Authoring Refusal
 
 Updated components, a lean AI image that explores with the browser the check

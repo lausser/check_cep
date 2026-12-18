@@ -21,7 +21,7 @@ help:
 	@echo "Available targets:"
 	@echo "  image                             Build lean production image (no AI tools) (localhost/check_cep:latest, :$(CEP_VERSION), :v$(PLAYWRIGHT_VERSION))"
 	@echo "  test-image                        Build lean test image (no AI tools)"
-	@echo "  image-ai                          Build AI-enhanced production image (opencode, playwright-cli, skills) (localhost/check_cep:ai-latest + :ai-v$(PLAYWRIGHT_VERSION))"
+	@echo "  image-ai                          Build AI-enhanced production image (opencode, playwright-cli, skills) (localhost/check_cep:ai-latest + :ai-$(CEP_VERSION) + :ai-v$(PLAYWRIGHT_VERSION))"
 	@echo "  test-image-ai                     Build AI-enhanced test image (check_cep:test-ai)"
 	@echo "  check-versions                    Check VERSION/CEP_VERSION and the Playwright pins agree (runs before every image build)"
 	@echo "  test-local                        Run tests without external services (fast)"
@@ -69,6 +69,7 @@ image-ai: check-versions
 		$(BUILD_ARGS) \
 		--build-arg OPENCODE_VERSION=$(OPENCODE_VERSION) \
 		-t localhost/check_cep:ai-v$(PLAYWRIGHT_VERSION) \
+		-t localhost/check_cep:ai-$(CEP_VERSION) \
 		-t localhost/check_cep:ai-latest \
 		src/container/; \
 	ret=$$?; rm -rf src/container/.agents-skills; exit $$ret
