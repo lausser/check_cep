@@ -109,6 +109,7 @@ export CEP_SLOW_MO=400        # FR-016: slows the verification RUN so it's watch
 | `OPENCODE_API_KEY` / `GEMINI_API_KEY` / `OPENAI_API_KEY` | unset | Passed through if set on the host (paid Zen model, Gemini, or an OpenAI-compatible overlay). Never the gate. The value is not put on the podman command line. |
 | `CEP_OPENCODE_CONFIG` | unset | Host path of an `opencode.json` overlay. Mounted at the same container path as `check_cep --opencode-config`, and `OPENCODE_CONFIG` points at it. |
 | `CEP_MAX_ITERATIONS` | `5` | Passed to `cep_authoring -n` (pass bar). |
+| `CEP_EVAL_TIMEOUT` | `900` | Seconds one case's `cep_authoring` run may take; raise it for a slow local model (2700 fits). Cases with their own limit keep it. |
 | `CEP_SLOW_MO` | unset | With `HEADED=1`, slows the verification RUN (FR-016). |
 
 A quota/rate-limit hit **fails** the eval immediately with a distinct

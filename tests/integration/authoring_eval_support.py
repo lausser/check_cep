@@ -40,6 +40,8 @@ CONTAINER_UID = 1001
 CONTAINER_GID = 1001
 OPENCODE_MODEL = os.environ.get("OPENCODE_MODEL", "opencode/big-pickle")  # FR-014 pin
 CEP_MAX_ITERATIONS = os.environ.get("CEP_MAX_ITERATIONS", "5")
+# Default limit of one cep_authoring run; a slow local model needs more.
+CEP_EVAL_TIMEOUT = int(os.environ.get("CEP_EVAL_TIMEOUT", "900"))
 HEADED = bool(os.environ.get("HEADED", ""))
 CEP_SLOW_MO = os.environ.get("CEP_SLOW_MO", "")
 # Host overlay for a custom provider (OpenAI-compatible base URL, and so on).
@@ -215,7 +217,7 @@ def _podman_authoring_cmd(ws: Path, testname: str,
     ]
 
 
-def run_authoring(ws: Path, testname: str, proc_timeout: int = 900,
+def run_authoring(ws: Path, testname: str, proc_timeout: Optional[int] = None,
                   extra_volumes: Optional[list[str]] = None,
                   command: Optional[list[str]] = None) -> RunResult:
     """Invoke cep_authoring once in the AI image.
@@ -226,6 +228,7 @@ def run_authoring(ws: Path, testname: str, proc_timeout: int = 900,
     retry, and silently spreading eval runs across days would hide the
     signal this eval exists to produce.
     """
+    proc_timeout = proc_timeout or CEP_EVAL_TIMEOUT
     cmd = _podman_authoring_cmd(ws, testname, extra_volumes, command)
     combined = ""
     code = 1

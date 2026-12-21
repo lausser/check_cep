@@ -45,6 +45,8 @@ kept the consent cookie, and wrote a test that went on without it.
 
 - Sample app probe `probes/consent-sometimes/` (dialog on about half of all
   loads, after a delay) with the golden case `ConsentSometimes` and a smoke test.
+- `CEP_EVAL_TIMEOUT` sets the eval's limit per `cep_authoring` run (default
+  900 s, which a slow local model can exceed with a green test).
 - The skills benchmark keeps each judge answer as `<Task>-r<N>-judge.txt`
   next to the run's record, model name replaced.
 
