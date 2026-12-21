@@ -40,6 +40,15 @@ should be recorded; the check still reports how long each step took.
 Alert thresholds do not go here: set them on the check with
 --warningx / --criticalx against the reported name.>
 
+## Browser
+
+<Optional. The language and time zone the website should see, one line
+each, outside these brackets, for example:
+Language: en-US
+Time zone: UTC
+Without lines of your own here, the language and time zone of the machine
+that runs the authoring session apply.>
+
 ## Success Criteria
 
 <What must be true for the check to count as OK. Written by you,

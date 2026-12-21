@@ -11,6 +11,7 @@ describe the check and let an AI write it? See [AI authoring](ai-authoring.md).
 - [Your first own check](#your-first-own-check)
 - [Folder structure](#folder-structure)
 - [Secrets in tests](#secrets-in-tests)
+- [Browser language and time zone](#browser-language-and-time-zone)
 - [Timings in your monitoring: `test.step()`](#structuring-tests-with-teststep)
 - [Recording and debugging](#recording-and-debugging)
 
@@ -50,6 +51,7 @@ one. Details: [Where tests and results live](monitoring.md#where-tests-and-resul
 | Time | the whole run must fit into `--timeout` (default 60 s) |
 | Secrets | `process.env`, filled by [`--environ`](reference.md#secrets-and---environ) |
 | Several test folders without a root config | only the first one runs, see [Discovery mode](#discovery-mode) |
+| Language and time zone | `en-US` and UTC unless your config says otherwise, whatever the server uses; see [Browser language and time zone](#browser-language-and-time-zone) |
 | GPU and display flags | set by the container; none needed in your config |
 
 ## Your first own check
@@ -232,6 +234,41 @@ Avoid printing
 secrets or typing them where traces, screenshots or videos record them:
 masking (`***`) covers only the Nagios output.
 
+
+## Browser language and time zone
+
+Many websites choose their language from the browser's. Without a setting,
+Playwright presents `en-US` and the container's time zone, UTC. The settings of
+the monitoring server never reach the test. If your users see another page, name
+their language and time zone in `playwright.config.ts`:
+
+```ts
+use: {
+  locale: process.env.CEP_LOCALE || 'en-US',
+  timezoneId: process.env.CEP_TIMEZONE || 'UTC',
+},
+```
+
+`locale` also sets the `Accept-Language` header and the number and date formats.
+The check then presents these values on every host. A single run can use others
+without a change to the test:
+`--environ CEP_LOCALE=en-GB --environ CEP_TIMEZONE=Europe/London`. With `||`
+(not `??`) an empty variable counts as not set. Tests written by the
+[AI authoring](ai-authoring.md#language-and-time-zone) use the same pattern.
+
+**Dates.** `timezoneId` sets only the browser's clock. Your test code runs in
+UTC, so for part of every night its "today" is not the day your users see. Read
+the date from the page, or compute it in the browser's time zone:
+
+```ts
+const today = new Intl.DateTimeFormat('en-US', {
+  dateStyle: 'medium',
+  timeZone: process.env.CEP_TIMEZONE || 'UTC',   // the same value as in the config
+}).format(new Date());
+```
+
+**Lightpanda** ignores both settings without an error (measured with 1.0.7). Run
+a check that depends on them on Chromium.
 
 ## Structuring Tests with `test.step()`
 

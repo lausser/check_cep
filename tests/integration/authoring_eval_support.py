@@ -247,11 +247,14 @@ def run_authoring(ws: Path, testname: str, proc_timeout: int = 900,
         subprocess.run(["podman", "rm", "-f", _container_name(testname)],
                        capture_output=True, timeout=60)
 
+    metrics = read_run_metrics(ws, testname)
     classification = "ran"
     if timed_out:
         # A run that stalls *because* the model backed off on quota is a budget
         # problem, not an authoring regression — classify it as such.
         classification = "quota_error" if _QUOTA_PATTERNS.search(combined) else "timeout"
+    elif metrics.get("outcome") == "refused":
+        pass    # a finished session; its prose may say "unavailable" about a label
     elif code != 0 and _QUOTA_PATTERNS.search(combined):
         classification = "quota_error"
 
@@ -261,7 +264,7 @@ def run_authoring(ws: Path, testname: str, proc_timeout: int = 900,
         combined_output=combined,
         attempts=1,
         classification=classification,
-        metrics=read_run_metrics(ws, testname),
+        metrics=metrics,
     )
 
 

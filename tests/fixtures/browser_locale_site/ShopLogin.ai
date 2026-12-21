@@ -1,0 +1,30 @@
+# Test Intent: ShopLogin
+
+Site: DEMOSHOP
+Requested by: Maria
+Date: 2026-12-18
+
+## Target URL
+
+http://127.0.0.1:8765/shop
+
+## Desired Flow
+
+Ich öffne den Shop. Falls ein Cookie-Hinweis erscheint, klicke ich ihn weg.
+Ich gebe bei "Benutzername" (User name) maria ein und bei "Kennwort" (Password) demo.
+Dann klicke ich auf "Anmelden" (Sign in). Danach klicke ich auf
+"Weiter zur Übersicht" (Continue to overview).
+
+## Values to Capture
+
+(none)
+
+## Success Criteria
+
+Nach dem Anmelden steht "Willkommen, Maria" (Welcome, Maria) auf der Seite.
+Nach dem Klick auf "Weiter zur Übersicht" steht dort "Gültig ab" (Valid from)
+und das heutige Datum.
+
+<!-- DO NOT ALTER THE LINES ABOVE -->
+
+## Lessons Learned

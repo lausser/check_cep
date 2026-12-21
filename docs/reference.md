@@ -31,7 +31,7 @@ Naemon definitions see [Monitoring configuration](monitoring.md).
 | `--logging` | `none` | `none` or `loki` |
 | `--test-artifact` | `$OMD_ROOT/etc/check_cep/tests/%h/%s` (`./etc/…` without `OMD_ROOT`) | Test layer: directory or `.tgz`/`.tar.gz` (local), `/bucket/key.tgz` (S3). Repeatable for local sources; merged in order, later wins. Supports `%h`/`%s`. See [Layers](#layers) |
 | `--test-dir` | — | Deprecated single test directory (supports `%h`/`%s`); mutually exclusive with `--test-artifact` |
-| `--environ NAME[=VALUE]` | — | Pass an environment variable to the test container in every mode (repeatable). Values are masked as `***` in the output. See [Secrets](#secrets-and---environ) |
+| `--environ NAME[=VALUE]` | — | Pass an environment variable to the test container in every mode (repeatable). Values are masked as `***` in the output, except `CEP_LOCALE` and `CEP_TIMEZONE`. See [Secrets](#secrets-and---environ) |
 | `--result-dir` | `$OMD_ROOT/var/tmp/check_cep/%h/%s` (`./var/…` without `OMD_ROOT`) | Host-side result directory. Supports `%h` (hostname), `%s` (service), `%t` (Unix epoch of process start — creates a new directory per run) |
 | `--report-retention` | off | Delete run directories older than this duration after each run (e.g. `24h`, `168h`). Requires `%t` in `--result-dir`. |
 | `--timeout` | `60` | Budget of the whole run in seconds, at least `5` (not for `--shell`/`--authoring`). See [Time budget](#time-budget) |
@@ -369,6 +369,25 @@ the bare form — then the value never appears on any command line. How to do
 that on a monitoring server, with the value kept in the Naemon vault:
 [A password](monitoring.md#a-password).
 
+### Browser language and time zone
+
+`CEP_LOCALE` (a language tag, e.g. `en-US`) and `CEP_TIMEZONE` (an IANA name,
+e.g. `UTC`) are ordinary `--environ` variables with a meaning by convention:
+
+| Mode | Effect |
+|---|---|
+| `--authoring` | names the value the session and the new test use; the intent file's `## Browser` section wins over it. See [Language and time zone](ai-authoring.md#language-and-time-zone) |
+| a check | replaces the value written in the test, each variable on its own: `--environ CEP_LOCALE=en-US` |
+
+- An empty value counts as not set.
+- A test that does not read them is not affected. Authored tests read them;
+  in your own tests use
+  [this pattern](writing-tests.md#browser-language-and-time-zone).
+- check_cep does not check the values of a check run; Playwright rejects an
+  invalid one and the check turns CRITICAL. Whoever overrides a test's
+  language is responsible for its labels still matching.
+- They are not secrets, so the output shows them unmasked.
+
 ### Secret exposure model
 
 | Where a value can be seen | Bare `--environ NAME` | Explicit `--environ NAME=VALUE` |
@@ -388,10 +407,10 @@ the output.
 
 ### Output masking
 
-Every non-empty `--environ` value and plugin credential is replaced by `***`
-in the Nagios status line and long output (including container output
-forwarded with `--debug`). Perfdata and the files in the results directory
-are not masked. Masking replaces *every* occurrence, so a short or common
+Every non-empty `--environ` value (except `CEP_LOCALE` and `CEP_TIMEZONE`) and
+plugin credential is replaced by `***` in the Nagios status line and long
+output (including container output forwarded with `--debug`). Perfdata and the
+files in the results directory are not masked. Masking replaces *every* occurrence, so a short or common
 value (`1`, `admin`, `true`) also masks unrelated text — use distinctive
 values. Values typed into pages or printed by tests can still appear in
 traces, screenshots, videos and HTML reports, which masking does not cover.
@@ -405,7 +424,8 @@ check_cep sets these variables itself; `--environ` rejects them with UNKNOWN
   `PROBE_LOCATION`, `TESTIDENT`, `TERM`, `FORCE_COLOR`, `CEP_STARTED`,
   `DEBUG`, `HEADED`, `BROWSER`, `REPORT_PATH`, `CEP_SLOW_MO`,
   `CEP_VISION_HIGHLIGHT_MS`, `CEP_PLUGIN_VERSION`,
-  `PLAYWRIGHT_MCP_HEADLESS`, `CEP_KNOWLEDGE_FILE`
+  `PLAYWRIGHT_MCP_HEADLESS`, `CEP_KNOWLEDGE_FILE`, `CEP_HOST_LOCALE`,
+  `CEP_HOST_TIMEZONE`
 - prefixes: `NAGIOS_`, `TEST_ARTIFACT`, `S3_`, `AWS_`, `LOKI_`
 
 The display variables (`DISPLAY`, `WAYLAND_DISPLAY`, `XDG_RUNTIME_DIR`,

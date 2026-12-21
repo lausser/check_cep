@@ -1,0 +1,634 @@
+#!/usr/bin/env python3
+"""cep_browser env [--intent FILE] | show | verify — browser language and time
+zone of an authoring session (spec 035).
+
+  env     Resolves each value from the first source that has it: the intent's
+          "## Browser" section, the authoring call (CEP_LOCALE, CEP_TIMEZONE),
+          the existing test's Playwright config, the authoring host
+          (CEP_HOST_LOCALE, CEP_HOST_TIMEZONE, set by check_cep). Validates
+          the values, tries them once in Chromium, sets up playwright-cli's
+          browser and prints shell exports. Used by the authoring shell start
+          and by cep_authoring PREFLIGHT, always as
+              exports="$(cep_browser env)" || exit 2; eval "$exports"
+          The first call freezes its inputs in ~/.cep-browser.json; the values
+          never change inside a session.
+  show    Prints the session's values with their sources.
+  verify  Checks that the workspace's Playwright config presents exactly these
+          values and lets CEP_LOCALE/CEP_TIMEZONE override them.
+
+Exit codes: 0 ok, 2 everything else (message on stderr, nothing on stdout).
+"""
+import argparse
+import json
+import os
+import re
+import shutil
+import signal
+import subprocess
+import sys
+import tempfile
+import zoneinfo
+from concurrent.futures import ThreadPoolExecutor
+
+IMAGE_HOME = "/home/pwuser"
+WORKSPACE = IMAGE_HOME + "/tests"       # the service workspace of an authoring session
+PROBE_TIMEOUT = 20
+LOAD_TIMEOUT = 30
+
+KINDS = ("locale", "timezone")
+LABEL = {"locale": "language", "timezone": "time zone"}
+FIELD = {"locale": "Language", "timezone": "Time zone"}
+VARIABLE = {"locale": "CEP_LOCALE", "timezone": "CEP_TIMEZONE"}
+OPTION = {"locale": "locale", "timezone": "timezoneId"}     # Playwright's option names
+DEFAULT = {"locale": "en-US", "timezone": "UTC"}            # what a test without the option presents
+
+
+class ConfigError(Exception):
+    """The Playwright config cannot be loaded; str() is the reason."""
+
+
+class Undeterminable(str):
+    """A test value that exists but cannot be named; the string is the reason."""
+
+
+def note(text):
+    print("check_cep: " + text, file=sys.stderr)
+
+
+# --- validation ---------------------------------------------------------------
+
+# unicode_locale_id (UTS #35), the form ECMA-402 and so the browser accepts.
+LOCALE_RE = re.compile(
+    r"(?P<language>[a-z]{2,3}|[a-z]{5,8})(?:-(?P<script>[a-z]{4}))?(?:-(?P<region>[a-z]{2}|[0-9]{3}))?"
+    r"(?P<variants>(?:-(?:[a-z0-9]{5,8}|[0-9][a-z0-9]{3}))*)"
+    r"(?P<extensions>(?:-[0-9a-wyz](?:-[a-z0-9]{2,8})+)*)(?P<private>-x(?:-[a-z0-9]{1,8})+)?", re.ASCII)
+TIMEZONE_RE = re.compile(r"[A-Za-z0-9_+-]+(?:/[A-Za-z0-9_+-]+)*", re.ASCII)
+# Files of a zoneinfo tree that are no IANA names; the browser rejects them.
+NO_ZONE_RE = re.compile(r"(?:localtime|posixrules)$|(?:posix|right)/")
+
+
+def validate_locale(value):
+    """The tag in canonical case, or ValueError with the expected form."""
+    match = LOCALE_RE.fullmatch(value.lower()) if value.isascii() else None
+    if match:
+        variants = match.group("variants").split("-")[1:]
+        singletons = re.findall(r"-([0-9a-wyz])(?=-)", match.group("extensions"))
+        if len(set(variants)) == len(variants) and len(set(singletons)) == len(singletons):
+            tag = match.group("language")
+            if match.group("script"):
+                tag += "-" + match.group("script").title()
+            if match.group("region"):
+                tag += "-" + match.group("region").upper()
+            return tag + match.group("variants") + match.group("extensions") + (match.group("private") or "")
+    raise ValueError("expected a language tag the browser accepts, e.g. en-US")
+
+
+def validate_timezone(value):
+    """The name, or ValueError with the expected form."""
+    if TIMEZONE_RE.fullmatch(value) and not NO_ZONE_RE.match(value):
+        try:
+            zoneinfo.ZoneInfo(value)
+            return value
+        except (KeyError, ValueError, OSError):
+            pass
+    raise ValueError("expected an IANA time zone name, e.g. UTC or Europe/London")
+
+
+VALIDATE = {"locale": validate_locale, "timezone": validate_timezone}
+
+
+# --- processes ------------------------------------------------------------------
+
+def run_group(cmd, timeout, env=None, cwd=None):
+    """Run cmd in its own process group; returns (exit code, output). On a
+    timeout the whole group is killed and the code is None: killing only the
+    direct child would leave a Chromium behind."""
+    proc = subprocess.Popen(cmd, stdin=subprocess.DEVNULL, stdout=subprocess.PIPE, stderr=subprocess.STDOUT,
+                            env=env, cwd=cwd, start_new_session=True)
+    try:
+        output, _ = proc.communicate(timeout=timeout)
+        code = proc.returncode
+    except subprocess.TimeoutExpired:
+        os.killpg(proc.pid, signal.SIGKILL)
+        output, _ = proc.communicate()
+        code = None
+    return code, output.decode("utf-8", "replace")
+
+
+def first_line(output):
+    """The line of a tool's output that names the problem."""
+    lines = [re.sub(r"\x1b\[[0-9;]*m", "", line).strip() for line in output.splitlines()]
+    lines = [line for line in lines if line]
+    return next((line for line in lines if "Error" in line or "error" in line), lines[0] if lines else "no output")
+
+
+PROBE_JS = r"""
+const { chromium } = require('@playwright/test');
+const [locale, zone] = JSON.parse(process.argv[1]);
+(async () => {
+  const browser = await chromium.launch({ headless: true });
+  try {
+    const context = await browser.newContext({ ...(locale && { locale }), ...(zone && { timezoneId: zone }) });
+    const page = await context.newPage();
+    const seen = await page.evaluate(([locale, zone]) => {
+      const tag = value => Intl.getCanonicalLocales(value)[0];
+      const name = options => new Intl.DateTimeFormat('en', options).resolvedOptions().timeZone;
+      return { language: [tag(navigator.language), locale && tag(locale)],
+               zone: [name({}), zone && name({ timeZone: zone })] };
+    }, [locale, zone]);
+    // A GMT context reports its zone as +00:00.
+    const utc = value => ['+00:00', 'GMT', 'Etc/GMT', 'Etc/UTC'].includes(value) ? 'UTC' : value;
+    if (locale && seen.language[0] !== seen.language[1])
+      throw new Error(`the browser presents language ${seen.language[0]}`);
+    if (zone && utc(seen.zone[0]) !== utc(seen.zone[1]))
+      throw new Error(`the browser presents time zone ${seen.zone[0]}`);
+  } finally {
+    await browser.close();
+  }
+})().catch(error => { console.log(String(error.message || error).split('\n')[0]); process.exitCode = 1; });
+"""
+
+
+def probe_browser(locale, timezone):
+    """Open a page in the image's Chromium with these values. None when the
+    browser presents them, else the reason."""
+    code, output = run_group(["node", "-e", PROBE_JS, json.dumps([locale, timezone])], PROBE_TIMEOUT,
+                             cwd=IMAGE_HOME)
+    if code == 0:
+        return None
+    return f"no answer within {PROBE_TIMEOUT} s" if code is None else first_line(output)
+
+
+# --- the existing test ------------------------------------------------------------
+
+CONFIG_RE = re.compile(r"playwright\.config\.(?:ts|js|mts|mjs|cts|cjs)")
+CONFIG_NAMES = ("playwright.config.ts", "playwright.config.js")
+
+WRAPPER_TS = r"""
+import * as fs from 'fs';
+import loaded from %(config)s;
+const config: any = (loaded as any)?.default ?? loaded;
+const projects = config.projects?.length ? config.projects : [{}];
+fs.writeFileSync(%(out)s, JSON.stringify(projects.map((project: any) => {
+  // Playwright ignores an undefined project option and keeps the top-level one.
+  const own = Object.entries(project.use ?? {}).filter(([, value]) => value !== undefined);
+  const use = { ...config.use, ...Object.fromEntries(own) };
+  return { project: project.name || 'default', locale: use.locale ?? null, timezoneId: use.timezoneId ?? null,
+    in_context_options: ['locale', 'timezoneId'].filter(key => (use.contextOptions?.[key] ?? null) !== null) };
+})));
+export default { testDir: %(tests)s };
+"""
+
+
+def find_config(workspace):
+    """Name of the workspace's Playwright config, None without one."""
+    names = sorted(n for n in os.listdir(workspace) if CONFIG_RE.fullmatch(n))
+    if len(names) > 1:
+        raise ConfigError("several Playwright configs: " + ", ".join(names))
+    if names and names[0] not in CONFIG_NAMES:
+        raise ConfigError(f"{names[0]}: only playwright.config.ts or .js is supported")
+    return names[0] if names else None
+
+
+def load_config(workspace, env):
+    """Effective values per project, read by Playwright itself: a wrapper
+    config imports the workspace's config and writes them to a file. Its own
+    testDir is empty, so no test, globalSetup or web server runs."""
+    tmp = tempfile.mkdtemp(prefix="cep_browser.")
+    try:
+        tests, out, wrapper = (os.path.join(tmp, n) for n in ("tests", "values.json", "wrapper.config.ts"))
+        os.mkdir(tests)
+        with open(wrapper, "w", encoding="utf-8") as f:
+            f.write(WRAPPER_TS % {"config": json.dumps(os.path.join(workspace, find_config(workspace))),
+                                  "out": json.dumps(out), "tests": json.dumps(tests)})
+        code, output = run_group(["npx", "playwright", "test", "--list", "--config", wrapper], LOAD_TIMEOUT,
+                                 env=env, cwd=workspace)
+        # Playwright exits 1 for "no tests"; only the file tells whether the
+        # config was loaded.
+        if not os.path.exists(out):
+            raise ConfigError(f"not loaded within {LOAD_TIMEOUT} s" if code is None else first_line(output))
+        with open(out, encoding="utf-8") as f:
+            return json.load(f)
+    finally:
+        shutil.rmtree(tmp, ignore_errors=True)
+
+
+def run_env(other_host=False, **values):
+    """Environment of a config load: that of a scheduled check, or the same
+    with the settings of another host."""
+    env = {k: v for k, v in os.environ.items()
+           if k not in ("CEP_LOCALE", "CEP_TIMEZONE", "CEP_HOST_LOCALE", "CEP_HOST_TIMEZONE", "LANGUAGE")}
+    env.update(LANG="C.UTF-8", TZ="UTC")
+    if other_host:
+        env.update(LANG="de_DE.UTF-8", LC_ALL="de_DE.UTF-8", TZ="Asia/Tokyo")
+    env.update(values)
+    return env
+
+
+def load_all(workspace, envs):
+    """load_config once per environment, in parallel."""
+    with ThreadPoolExecutor(len(envs)) as pool:
+        return list(pool.map(lambda env: load_config(workspace, env), envs))
+
+
+# `locale: …` as an object key (not a type annotation), or the shorthand
+# `{ locale }`. A heuristic: it finds what people write, not every way to do it.
+GENERATED = ("node_modules", "playwright-report", "test-results")
+SCRIPT_VALUE_RE = re.compile(
+    r"\b(locale|timezoneId)\b['\"]?\s*:"
+    r"(?!\s*(?:string|undefined|Intl\.(?:LocalesArgument|UnicodeBCP47LocaleIdentifier))\b)"
+    r"|(?:\{[^(){}]*|^\s*)\b(locale|timezoneId)\s*[,}]")
+
+
+def script_values(workspace):
+    """["functions/index.ts:12 sets locale", …] for the scripts beside the config."""
+    found = []
+    for folder, dirs, files in os.walk(workspace):
+        dirs[:] = sorted(d for d in dirs if d not in GENERATED and not d.startswith("."))
+        for name in sorted(files):
+            if not name.endswith((".ts", ".js", ".mts", ".mjs", ".cts", ".cjs")) \
+                    or (folder == workspace and CONFIG_RE.fullmatch(name)):
+                continue
+            path = os.path.join(folder, name)
+            try:
+                with open(path, encoding="utf-8", errors="replace") as f:
+                    lines = f.readlines()
+            except OSError as e:
+                note(f"warning: {os.path.relpath(path, workspace)} cannot be read: {e.strerror}")
+                continue
+            for number, line in enumerate(lines, 1):
+                match = SCRIPT_VALUE_RE.search(line)
+                if match and not line.lstrip().startswith(("//", "/*", "*")):
+                    found.append(f"{os.path.relpath(path, workspace)}:{number} sets "
+                                 f"{match.group(1) or match.group(2)}")
+    return found
+
+
+def shown(value):
+    return "none" if value is None else repr(value)
+
+
+def read_test_values(workspace):
+    """Source "existing test": {"file", "locale", "timezone"}; each value is a
+    string, None or Undeterminable."""
+    try:
+        name = find_config(workspace)
+        if name is None:
+            return {"file": None, "locale": None, "timezone": None}
+        here, elsewhere = load_all(workspace, [run_env(), run_env(other_host=True)])
+    except ConfigError as e:
+        reason = Undeterminable(e)
+        return {"file": None, "locale": reason, "timezone": reason}
+    result = {"file": name}
+    for kind in KINDS:
+        option = OPTION[kind]
+        values = [p[option] for p in here]
+        if any(option in p["in_context_options"] for p in here):
+            result[kind] = Undeterminable(f"{name} sets {option} in contextOptions")
+        elif values != [p[option] for p in elsewhere]:
+            result[kind] = Undeterminable(f"{name} takes {option} from the host it runs on")
+        elif len(set(values)) > 1:
+            result[kind] = Undeterminable(f"the projects of {name} differ in {option}: " + ", ".join(
+                f"{p['project']} {shown(p[option])}" for p in here))
+        else:
+            result[kind] = values[0] or None
+    return result
+
+
+# --- the intent's "## Browser" section ------------------------------------------------
+
+BROWSER_HEADING_RE = re.compile(r"##\s+browser\s*", re.IGNORECASE)
+FIELD_RE = re.compile(r"\s*(language|time\s*zone)\s*:\s*(.*?)\s*", re.IGNORECASE)
+# Headings and fields that look meant but are not read, e.g. Markdown emphasis.
+NEAR_HEADING_RE = re.compile(r"#+\s*[*_]*browser\b.*", re.IGNORECASE)
+OTHER_FIELD_RE = re.compile(r"\s*((?:[-*+]\s+|\d+\.\s+)?[*_`]*[A-Za-z][\w -]{0,30}?[*_`]*)\s*:(?!//)\s*\S.*")
+
+
+def parse_intent(text):
+    """(fields, warnings) of the "## Browser" section above "DO NOT ALTER".
+    ValueError for a field that is empty or given twice."""
+    text = text.lstrip("\ufeff").split("DO NOT ALTER", 1)[0]
+    text = re.sub(r"^<[^>]*>", "", text, flags=re.MULTILINE)     # <…> placeholders
+    fields, warnings, inside = {}, [], False
+    for line in text.splitlines():
+        if NEAR_HEADING_RE.fullmatch(line) and not BROWSER_HEADING_RE.fullmatch(line):
+            warnings.append(f"heading '{line.strip()}' is not read; write '## Browser'")
+        if re.match(r"##?\s", line):
+            inside = bool(BROWSER_HEADING_RE.fullmatch(line))
+            continue
+        if not inside:
+            continue
+        match = FIELD_RE.fullmatch(line)
+        if match:
+            kind = "locale" if match.group(1).lower() == "language" else "timezone"
+            if not match.group(2):
+                raise ValueError(f"{FIELD[kind]} from intent is empty in ## Browser; "
+                                 f"expected e.g. {FIELD[kind]}: {DEFAULT[kind]}")
+            if kind in fields:
+                raise ValueError(f"{FIELD[kind]} from intent is given twice in ## Browser "
+                                 f"('{fields[kind]}', '{match.group(2)}'); expected one line")
+            fields[kind] = match.group(2)
+            continue
+        match = OTHER_FIELD_RE.fullmatch(line)
+        if match:
+            warnings.append(f"unknown field '{match.group(1).strip()}' in ## Browser — misspelled?")
+    return fields, warnings
+
+
+def read_intent(path):
+    with open(path, encoding="utf-8", errors="replace") as f:
+        return parse_intent(f.read())
+
+
+def find_intent(workspace):
+    """The single *.ai of the workspace; None with none or several."""
+    names = [n for n in os.listdir(workspace) if n.endswith(".ai")] if os.path.isdir(workspace) else []
+    return os.path.join(workspace, names[0]) if len(names) == 1 else None
+
+
+# --- resolution ---------------------------------------------------------------------
+
+def resolve(sources):
+    """First hit wins, per value. `sources` is the ordered list of
+    (name, {"locale", "timezone"}). Returns (resolution, warnings); raises
+    ValueError with one line per value that cannot be used."""
+    resolution, warnings, errors = {"overridden": []}, [], []
+    for kind in KINDS:
+        winner = None
+        for source, values in sources:
+            value = values.get(kind)
+            if value is None or value == "" and not isinstance(value, Undeterminable):
+                continue
+            problem = None
+            if isinstance(value, Undeterminable):
+                problem = f"{LABEL[kind]} of the {source} cannot be determined: {value}"
+            else:
+                try:
+                    value = VALIDATE[kind](value)
+                except ValueError as e:
+                    problem = f"invalid {LABEL[kind]} '{value}' from {source}: {e}"
+            if winner is not None:
+                if problem:
+                    warnings.append(problem + " (ignored, overridden)")
+                if not isinstance(value, Undeterminable):
+                    resolution["overridden"].append({"value_kind": kind, "value": value, "source": source})
+                continue
+            winner = {"value": value, "source": source}
+            if problem:
+                if isinstance(value, Undeterminable):
+                    problem += f"; name it in the intent's ## Browser section or with --environ {VARIABLE[kind]}=…"
+                errors.append(problem)
+        resolution[kind] = winner or {"value": None, "source": "none"}
+    if errors:
+        raise ValueError("\n".join(errors))
+    return resolution, warnings
+
+
+def describe(resolution):
+    return ", ".join(f"{LABEL[k]} {resolution[k]['value'] or 'none'} ({resolution[k]['source']})" for k in KINDS)
+
+
+# --- files ----------------------------------------------------------------------------
+
+def record_path():
+    return os.path.expanduser("~/.cep-browser.json")
+
+
+def cli_config_path():
+    return os.path.expanduser("~/.playwright/cli.config.json")
+
+
+def read_json(path):
+    """The file's object, None when it does not exist."""
+    try:
+        with open(path, encoding="utf-8") as f:
+            return json.load(f)
+    except FileNotFoundError:
+        return None
+    except ValueError as e:
+        raise ValueError(f"{path}: {e}")
+
+
+def read_record():
+    record = read_json(record_path())
+    if record is None:
+        raise ValueError("no browser values resolved yet; run inside an authoring session (cep_browser env)")
+    return record
+
+
+def write_files(contents):
+    """Write every file completely before the first one is replaced."""
+    for path, data in contents.items():
+        os.makedirs(os.path.dirname(path), exist_ok=True)
+        with open(path + ".new", "w", encoding="utf-8") as f:
+            json.dump(data, f, indent=2)
+            f.write("\n")
+    for path in contents:
+        os.replace(path + ".new", path)
+
+
+def check_workspace_cli_config(workspace, context):
+    """playwright-cli merges <workspace>/.playwright/cli.config.json over the
+    home file, so a differing value there would win silently."""
+    path = os.path.join(workspace, ".playwright", "cli.config.json")
+    own = ((read_json(path) or {}).get("browser") or {}).get("contextOptions") or {}
+    for kind in KINDS:
+        value, expected = own.get(OPTION[kind]), context.get(OPTION[kind], DEFAULT[kind])
+        if value is not None and value != expected:
+            raise ValueError(f"{path} sets {OPTION[kind]} '{value}', but this session uses '{expected}'; "
+                             f"remove it there")
+
+
+# --- commands ---------------------------------------------------------------------------
+
+def freeze_inputs(workspace):
+    """The sources below the intent as the first env finds them. Later calls
+    use these, never the variables the first one exported."""
+    test = read_test_values(workspace)
+    inputs = {
+        "call": {k: os.environ.get(VARIABLE[k]) or None for k in KINDS},
+        "host": {"locale": os.environ.get("CEP_HOST_LOCALE") or None,
+                 "timezone": os.environ.get("CEP_HOST_TIMEZONE") or None},
+        "test": {"file": test["file"], "undeterminable": {}},
+    }
+    for kind in KINDS:
+        unknown = isinstance(test[kind], Undeterminable)
+        inputs["test"][kind] = None if unknown else test[kind]
+        if unknown:
+            inputs["test"]["undeterminable"][kind] = str(test[kind])
+    if test["file"]:
+        for place in script_values(workspace):
+            note(f"warning: {place}; only the Playwright config counts as the existing test's value")
+    return inputs
+
+
+def sources_of(intent_fields, inputs):
+    test = {k: Undeterminable(inputs["test"]["undeterminable"][k]) if k in inputs["test"]["undeterminable"]
+            else inputs["test"][k] for k in KINDS}
+    return [("intent", intent_fields), ("authoring call", inputs["call"]),
+            ("existing test", test), ("authoring host", inputs["host"])]
+
+
+def cmd_env(args):
+    record = read_json(record_path())
+    intent = args.intent and os.path.join(os.path.realpath(os.path.dirname(args.intent) or "."),
+                                          os.path.basename(args.intent))
+    if intent and not os.path.isfile(intent):
+        raise ValueError(f"intent file not found: {args.intent}")
+    if record and record["intent"]:
+        if intent and intent != record["intent"]:
+            raise ValueError(f"this session is bound to {record['intent']}; start a new session for {intent}")
+        intent = record["intent"]
+    intent = intent or find_intent(os.path.realpath(WORKSPACE))
+    workspace = os.path.dirname(intent) if intent else os.path.realpath(WORKSPACE)
+
+    fields, warnings = read_intent(intent) if intent else ({}, [])
+    inputs = record["inputs"] if record else freeze_inputs(workspace)
+    resolution, more = resolve(sources_of(fields, inputs))
+    for kind in KINDS if inputs["test"]["file"] else ():
+        value, source = resolution[kind]["value"], resolution[kind]["source"]
+        if source == "authoring host" and value != DEFAULT[kind]:
+            more.append(f"the existing test sets no {LABEL[kind]} and ran with {DEFAULT[kind]}; this session "
+                        f"changes it to {value} ({source})")
+    for warning in warnings + more:
+        note("warning: " + warning)
+    if fields:
+        note(f"browser section of {os.path.basename(intent)}: "
+             + ", ".join(f"{LABEL[k]} {fields[k]}" for k in KINDS if k in fields))
+
+    values = {k: resolution[k]["value"] for k in KINDS}
+    if record and values != {k: record[k]["value"] for k in KINDS}:
+        raise ValueError(f"the session started with {describe(record)}; {intent or 'the workspace'} resolves to "
+                         f"{describe(resolution)}; leave the session and start it again")
+
+    cli = read_json(cli_config_path()) or {}
+    context = cli.setdefault("browser", {}).setdefault("contextOptions", {})
+    # Without a language the exploration browser sends no language header, but
+    # the test sends Playwright's default: present that one in both.
+    context["locale"] = values["locale"] or DEFAULT["locale"]
+    if values["timezone"]:
+        context["timezoneId"] = values["timezone"]
+    check_workspace_cli_config(workspace, context)
+    if not record and any(values.values()):
+        reason = probe_browser(values["locale"], values["timezone"])
+        if reason:
+            named = " and ".join(f"{LABEL[k]} '{values[k]}' from {resolution[k]['source']}"
+                                 for k in KINDS if values[k])
+            raise ValueError(f"the browser does not accept {named}: {reason}")
+
+    new = dict(locale=resolution["locale"], timezone=resolution["timezone"],
+               overridden=resolution["overridden"], intent=intent, inputs=inputs)
+    if not record:
+        write_files({cli_config_path(): cli, record_path(): new})
+    elif new != record:
+        for kind in KINDS:
+            if record[kind]["source"] != new[kind]["source"]:
+                note(f"browser {LABEL[kind]} source: {record[kind]['source']} → {new[kind]['source']}")
+        write_files({record_path(): new})
+
+    for kind in KINDS:
+        if values[kind]:
+            note(f"browser {LABEL[kind]} {values[kind]} ({resolution[kind]['source']})")
+        else:
+            note(f"browser {LABEL[kind]} none (Playwright default {DEFAULT[kind]})")
+        for lower in resolution["overridden"]:
+            if lower["value_kind"] == kind:
+                note(f"browser {LABEL[kind]} overrides {lower['value']} ({lower['source']})")
+
+    # Validated values contain no quote, so single quotes are enough.
+    if values["locale"]:
+        match = LOCALE_RE.fullmatch(values["locale"].lower())
+        region = match.group("region")
+        print(f"export LANG='{match.group('language')}{'_' + region.upper() if region else ''}.UTF-8'")
+    for kind in KINDS:
+        print(f"export {VARIABLE[kind]}='{values[kind]}'" if values[kind] else f"unset {VARIABLE[kind]}")
+    print("unset CEP_HOST_LOCALE CEP_HOST_TIMEZONE")
+
+
+def cmd_show(_args):
+    record = read_record()
+    for kind in KINDS:
+        value = record[kind]["value"]
+        print(f"Browser {LABEL[kind]}: " + (
+            f"{value} (source: {record[kind]['source']})" if value else
+            f"none — Playwright default {DEFAULT[kind]}; set no {OPTION[kind]}"))
+
+
+def probe_value(kind, resolved):
+    """A value that differs from the resolved one."""
+    first, second = {"locale": ("fr-FR", "pt-BR"), "timezone": ("Pacific/Auckland", "America/Lima")}[kind]
+    return second if resolved == first else first
+
+
+def cmd_verify(_args):
+    record = read_record()
+    workspace = os.path.dirname(record["intent"]) if record["intent"] else os.path.realpath(WORKSPACE)
+    expected = {k: record[k]["value"] for k in KINDS}
+    probe = {k: probe_value(k, expected[k]) for k in KINDS}
+    try:
+        name = find_config(workspace)
+        if name is None:
+            raise ConfigError(f"no playwright.config.ts in {workspace}")
+        plain, probed, empty, elsewhere = load_all(workspace, [
+            run_env(), run_env(**{VARIABLE[k]: probe[k] for k in KINDS}),
+            run_env(**{VARIABLE[k]: "" for k in KINDS}), run_env(other_host=True)])
+    except ConfigError as e:
+        raise ValueError(f"cannot read the test's Playwright config: {e}")
+
+    violations = []
+    for index, project in enumerate(plain):
+        where = f"{name}: project '{project['project']}'"
+        for kind in KINDS:
+            option, value, variable = OPTION[kind], expected[kind], VARIABLE[kind]
+            checks = [("", plain, value), (f" with {variable}={probe[kind]}", probed, probe[kind]),
+                      (f" with an empty {variable}", empty, value), (" on another host", elsewhere, value)]
+            if value:
+                wanted = f"({record[kind]['source']}); use: {option}: process.env.{variable} || '{value}'"
+            else:
+                wanted = f"(not resolved in this session); remove {option}"
+                del checks[1]
+            if option in project["in_context_options"]:
+                violations.append(f"{where} sets {option} in contextOptions, expected {shown(value)} {wanted}")
+                continue
+            for condition, load, want in checks:
+                got = load[index][option] if index < len(load) else None
+                if got != want:
+                    presents = f"no {option}" if got is None else f"{option} {got!r}"
+                    violations.append(f"{where} presents {presents}{condition}, expected {shown(want)} {wanted}")
+                    break       # the other rows follow from this one
+    violations += [f"{place}; only {name} may set it" for place in script_values(workspace)]
+    if violations:
+        raise Violations("\n".join(violations))
+    print("browser values ok: " + describe(record))
+
+
+class Violations(Exception):
+    """Findings of verify, one per line; printed without a prefix."""
+
+
+def main(argv=None):
+    parser = argparse.ArgumentParser(prog="cep_browser", description="Browser language and time zone of an "
+                                     "authoring session.")
+    commands = parser.add_subparsers(dest="command", metavar="env|show|verify")
+    commands.required = True
+    env = commands.add_parser("env", help="resolve, set up playwright-cli, print shell exports")
+    env.add_argument("--intent", metavar="FILE", help="default: the single *.ai of the workspace")
+    env.set_defaults(run=cmd_env)
+    commands.add_parser("show", help="print the session's values and sources").set_defaults(run=cmd_show)
+    commands.add_parser("verify", help="check the workspace's Playwright config").set_defaults(run=cmd_verify)
+    try:
+        args = parser.parse_args(argv)
+        args.run(args)
+        return 0
+    except SystemExit as e:             # argparse
+        return e.code
+    except Violations as e:
+        print(e, file=sys.stderr)
+    except Exception as e:              # exit 2 is the only failure code
+        for line in (str(e) or repr(e)).splitlines():
+            print("cep_browser: " + line, file=sys.stderr)
+    return 2
+
+
+if __name__ == "__main__":
+    sys.exit(main())

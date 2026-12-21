@@ -20,6 +20,7 @@ Capture templates under the same conditions as the test runtime:
 | Animations           | disabled                               |
 | Caret                | hidden (`caret: 'hide'`)               |
 | Fonts                | Container defaults (Arial, sans-serif) |
+| Language, time zone  | Those of the test: `CEP_LOCALE`, `CEP_TIMEZONE` |
 
 If template and runtime differ on ANY of these, the match will fail. This is
 intentional -- determinism is the foundation of reliable image matching. A
@@ -63,6 +64,8 @@ const browser = await chromium.launch();
 const context = await browser.newContext({
   viewport: { width: 1280, height: 720 },
   deviceScaleFactor: 1,
+  locale: process.env.CEP_LOCALE || 'en-US',     // as the test: labels are part of the image
+  timezoneId: process.env.CEP_TIMEZONE || 'UTC',
 });
 const page = await context.newPage();
 await page.addStyleTag({ content: '* { caret-color: transparent !important; }' });

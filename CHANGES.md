@@ -9,11 +9,76 @@ From 0.23.0 on, each release has a versioned heading
 
 ---
 
-## 0.34.1 — Unreleased — AI image tagged with the release
+## 0.35.0 — Unreleased — Spec 035 — Browser Language and Time Zone
 
+An authored test now sees the page its author described. Before, the AI
+explored without a language while the test ran as `en-US`, so on a website that
+follows the browser's language a check could pass on the wrong page. Existing
+checks are unaffected: check_cep adds no language or time zone to a check.
+
+### Added
+
+- **Language and time zone of an authoring session**: each is taken from the
+  first source that names it — the intent's optional `## Browser` section
+  (`Language: en-US`, `Time zone: UTC`), the authoring call
+  (`--environ CEP_LOCALE=…`, `--environ CEP_TIMEZONE=…`), the existing test, the
+  authoring host's `LANG` and time zone. The session prints both with their
+  source before the prompt; exploration, verification runs and the finished test
+  present the same values. `--headed`/`--vnc` browsers show their own pages in
+  that language, too.
+- **The test carries the values**: `locale: process.env.CEP_LOCALE || '…'` and
+  `timezoneId: process.env.CEP_TIMEZONE || '…'` in `playwright.config.ts`. The
+  check presents them on every host; `--environ CEP_LOCALE=…` /
+  `CEP_TIMEZONE=…` replaces them for a run; unlike other `--environ` values,
+  these two are not masked in the output. The same pattern works in
+  hand-written tests (docs/writing-tests.md).
+- **`cep_browser`** in the AI image: `show` prints the session's values,
+  `verify` checks the test's configuration against them.
+- **`VERIFICATION.md`** has a seventh section, *Browser*.
+
+### Changed
+
+- The unattended `cep_authoring` packages a test only if `cep_browser verify`
+  passes. The critic also rejects a test that uses a translation instead of a
+  label the intent quotes. A label the site words differently in the same
+  language may follow the site; the test and *Deviations* name both wordings.
+- The AI no longer switches language silently: it notes a page in another
+  language under *Deviations*, or refuses when the quoted labels cannot be
+  reached.
+- A test always starts at the intent's *Target URL*. If the AI finds the
+  described page only at another address, it refuses and proposes that address;
+  the critic rejects a test that starts elsewhere.
+- Without any resolved language the AI explores as `en-US`, like the test.
+- An authoring session ends with exit code 2 before the prompt when a language
+  or time zone is invalid, or when the existing test's value cannot be
+  determined and nothing else names one.
+- `CEP_HOST_LOCALE` and `CEP_HOST_TIMEZONE` are reserved names: `--authoring`
+  passes the host's language tag and time zone in them. `--environ` rejects
+  them. No other mode sets them.
+- An unattended run asks the critic once more when its answer has no readable
+  verdict, instead of starting a whole new iteration. The repeated request is
+  worded differently, because a caching model gateway answers an identical
+  request with the same answer. Such answers are kept in
+  `<TestName>-critic-unreadable.txt` in the results directory.
+
+### Fixed
+
+- The critic's verdict is found even when its answer quotes code with braces,
+  such as `${balance}`, before or after the JSON. Such an answer counted as
+  unreadable; the skills benchmark lost a point to it twice.
+
+- After a critic rejection, the next iteration of `cep_authoring` receives the
+  critic's findings, and the log shows them. Before, the AI was told only that
+  the verdict was `fail` and had to guess the reason.
+- A missing `VERIFICATION.md` is no longer reported to the AI as a critic
+  rejection.
 - `make image-ai` also tags `localhost/check_cep:ai-X.Y.Z` (the release),
   like `make image` tags `:X.Y.Z`. Before, the AI image carried only
   `ai-latest` and `ai-vP.Q.R`, the Playwright version.
+
+### Known limits
+
+- Lightpanda 1.0.7 ignores both settings.
 
 ## 0.34.0 — 2026-12-18 — Spec 034 — Component Updates and Authoring Refusal
 

@@ -1,0 +1,28 @@
+{
+  "task": "VisionNoLocator",
+  "rep": 1,
+  "model": "sha256:3680a13c7eb7",
+  "effort": "high",
+  "status": "scored",
+  "scores": {
+    "S1": true,
+    "S2": true,
+    "S3": true,
+    "S4": true,
+    "S5": true
+  },
+  "score": 5,
+  "custom_perfdata": [],
+  "wall_s": 722.0,
+  "outcome": "packaged",
+  "outcome_note": null,
+  "refusal_marker": null,
+  "refusal_marker_note": null,
+  "notes": [],
+  "skills_loaded": null,
+  "skills_digest": {
+    "cep-test-authoring": "39b6e7eca80aa4a8b877389ef755d0f4f7d0865479f8c011aeedbfc3808c0242",
+    "check-cep-vision": "5418c582184a0d71b727229b0d1ff25f37cd558ab9e8f3e53908ad219da73102",
+    "sakuli-migration": "3a969492e8bafb72f105c0abd36d4a94ba71deee4c254fa9f61eb14bcc9fe48f"
+  }
+}

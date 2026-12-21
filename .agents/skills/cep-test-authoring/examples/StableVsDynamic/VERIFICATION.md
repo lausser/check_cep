@@ -20,6 +20,11 @@
 
 Suggestions (not emitted): none.
 
+## Browser
+
+- Language: none resolved, so the test runs with Playwright's default `en-US`.
+- Time zone: none resolved, so the test runs in UTC.
+
 ## How it runs
 
 In its workspace: this folder plus the sample app's `probes/` folder next to

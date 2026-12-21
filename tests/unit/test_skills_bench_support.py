@@ -191,6 +191,19 @@ def test_classify_provider_error_counts_only_without_later_progress(output, exit
     assert sb.classify(result) == expected
 
 
+@pytest.mark.parametrize("outcome,expected", [("refused", "ran"), (None, "quota_error")])
+def test_a_refusal_is_no_quota_error(outcome, expected, tmp_path, monkeypatch):
+    """A refusal exits 3 and may call the quoted labels "unavailable"."""
+    ws = tmp_path / "ws-Shop"
+    for folder in (ws, aes._knowledge_dir(ws), aes._results_dir(ws)):
+        folder.mkdir()
+    if outcome:
+        (aes._results_dir(ws) / "Shop-metrics.json").write_text(json.dumps({"outcome": outcome}))
+    monkeypatch.setattr(aes.subprocess, "run", lambda *a, **k: aes.subprocess.CompletedProcess(
+        a, 3, stdout="The German labels are unavailable on this site.", stderr=""))
+    assert aes.run_authoring(ws, "Shop").classification == expected
+
+
 def test_dialog_and_orchestrator_argv_differ_only_in_command_and_task_mount(tmp_path):
     tasks = {t.name: t for t in sb.load_tasks()}
     dialog, orch = tasks["DialogValue"], tasks["NamedValue"]
@@ -272,6 +285,11 @@ def test_frozen_mutations_match_the_sample_app_once():
     ('{"verdict": "pass", "findings": []}', "pass"),
     ('Some prose.\n{"verdict": "FAIL", "findings": [{"item": 1}]}', "fail"),
     ("no json", ""),
+    # The judge quoted the test before its JSON: from the first "{" to the last
+    # "}" is no JSON, so a "pass" was lost (benchmarks after-035-3 and -4).
+    ('The test emits `available_balance=${balance}`.\n{"verdict": "pass", "findings": []}', "pass"),
+    ('{"verdict": "fail", "findings": [{"evidence": "`}` and `{` in a string"}]}\nSee `${x}`.', "fail"),
+    ('An example: {"severity": "low"}\n{"verdict": "pass"}\nThanks {for} reading.', "pass"),
 ])
 def test_parse_verdict(raw, verdict):
     assert sb.parse_verdict(raw) == verdict

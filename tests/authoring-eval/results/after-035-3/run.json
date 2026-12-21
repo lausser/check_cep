@@ -1,0 +1,18 @@
+{
+  "excluded": [],
+  "run_id": "after-035-3",
+  "date": "2026-12-19",
+  "image": "check_cep:test-ai@c0ce062068f3",
+  "opencode_version": "opencode v2.5.1",
+  "model": "sha256:3680a13c7eb7",
+  "effort": "high",
+  "skills_source": "worktree:06e3919",
+  "skills_digest": {
+    "cep-test-authoring": "ed2b480eb36fe9e7c10e568ccdfa979dad1d237647c324cd27b3287a01fb06e9",
+    "check-cep-vision": "5418c582184a0d71b727229b0d1ff25f37cd558ab9e8f3e53908ad219da73102",
+    "sakuli-migration": "3a969492e8bafb72f105c0abd36d4a94ba71deee4c254fa9f61eb14bcc9fe48f"
+  },
+  "runner_commit": "06e3919",
+  "reps": 3,
+  "time_limit_s": 2700
+}

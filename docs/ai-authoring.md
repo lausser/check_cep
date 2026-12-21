@@ -6,7 +6,7 @@ a schedule, **no AI is involved**.
 
 | You want to … | Read |
 |---|---|
-| understand which files to write, review, and run | [The files behind a check_cep test](authoring-files.md) |
+| understand which files to write, review, and run | [The files of a check](#the-files-of-a-check) |
 | build a check for your own website | [1. Your first own check](#1-your-first-own-check) |
 | only describe what should be checked (no coding) | [2. Writing a good intent file](#2-writing-a-good-intent-file) |
 | use it on a production monitoring system | [3. Running it for real](#3-running-it-for-real) |
@@ -23,6 +23,23 @@ Three words you will meet:
   there. `<host>` names the monitored website, `<service>` one check of it.
 - **Authoring session**: a shell inside the `ai` container image, started with
   `check_cep --authoring`, in which you run the AI agent `opencode`.
+
+### The files of a check
+
+| File in the service folder | Who writes it, and what for |
+|---|---|
+| `<service>.ai` | **You**, before authoring: the starting URL, the steps a user takes, what they must see for the check to pass, and any values to record. The agent builds the test from it and is measured against it. It adds its own findings only under *Lessons Learned*. |
+| `<service>.test.ts` | **The agent.** Your steps and success criteria as Playwright actions and assertions. This is the code the scheduled check runs, with its settings in `playwright.config.ts`, helpers in `functions/` and reference files in `assets/`. |
+| `VERIFICATION.md` | **The agent**, for you to review before the check goes live: what the test verified, assumptions, gaps, deviations, what to inspect in a browser, and the custom metrics you requested. If the intent cannot be tested faithfully, it holds the reason and a proposed revision. |
+| `../KNOWLEDGE.md` | **The agent**, shared by all checks of the same host: findings another check can reuse, such as how to dismiss the site's consent dialog. |
+
+Editing the intent alone does not change what monitoring checks: the test
+changes only when you [author it again](#improving-a-test-later).
+
+A finished example is a login check: its
+[intent](../.agents/skills/cep-test-authoring/examples/MultiPageJourney/intent.ai),
+[test](../.agents/skills/cep-test-authoring/examples/MultiPageJourney/MultiPageJourney.test.ts) and
+[verification report](../.agents/skills/cep-test-authoring/examples/MultiPageJourney/VERIFICATION.md).
 
 ---
 
@@ -163,12 +180,25 @@ code and no selectors. Ask your admin for `intent-template.ai`, copy it to
 | `## Desired Flow` | **The most important part.** The protocol of a session you did yourself: "I opened …, I clicked …, I typed …, then I saw …". More detail is better. |
 | `## Element Hints` *(optional)* | Anything that helps to find things: button labels, unusual layouts, elements that appear only sometimes |
 | `## Values to Capture` *(optional)* | Numbers to record at every run, e.g. "the basket total in EUR". No alert thresholds: those are configured in monitoring, not in the test. |
+| `## Browser` *(optional)* | The [language and time zone](#language-and-time-zone) the website should see |
 | `## Success Criteria` | What must be true for the check to be OK, e.g. *"I am logged in, the basket shows the item I added, and the total is greater than zero."* |
 | `## Lessons Learned` | Leave empty. The authoring sessions fill it. |
 
 **Screenshots.** For a tricky element, crop a small screenshot, put it into the
 `assets/` folder next to the intent file, and refer to it as
 `@assets/login-button.png`.
+
+**Other files.** You can refer to files of any type the same way, for example
+`@assets/testdata.txt`. Use only letters, digits, `.`, `_`, `-` and `/` in the
+names, no spaces. What the test must fulfil belongs in the intent file itself:
+the critic of an unattended run does not see the contents of images or text
+files.
+
+**Labels.** Quote buttons and fields exactly as you see them, in the language you
+see them in. The test uses these labels. A translation in parentheses, as in
+*"Anmelden" (Sign in)*, helps the reader; the test never uses it. If the website
+has no such label but words it differently in the same language, the test uses the
+website's wording, and `VERIFICATION.md` lists both under *Deviations*.
 
 **Passwords.** Better write where the password is than the password itself:
 *"You find the password in the environment variable `APP_PASSWORD`."* Tell your
@@ -183,6 +213,64 @@ the files sees it, and the session [warns you](#passwords-and-tokens).
 - **Below it is the AI's**: it writes its *Lessons Learned* there.
 
 When you are done, send `<service>.ai` and the `assets/` folder to your admin.
+
+### Language and time zone
+
+Many websites choose their language from the browser's. The check should see the
+page you described, so the session fixes a browser language and a time zone
+before it starts. Each is taken from the first place that names it:
+
+1. the intent file:
+
+   ```text
+   ## Browser
+   Language: en-US
+   Time zone: UTC
+   ```
+
+   Write the heading and the lines exactly like this, without list or bold
+   markers. Both lines are optional. Text inside `<…>`, such as the template's example,
+   is ignored.
+2. the authoring call: `--environ CEP_LOCALE=en-US --environ CEP_TIMEZONE=UTC`
+3. the existing test, when you improve one that sets them
+4. the machine you run `check_cep --authoring` on: its `LANG` and its time zone
+   (UTC and `C` count as not set)
+
+A test that sets neither ran with Playwright's `en-US` and UTC. When you improve
+it, your machine's values apply; the session warns about the change. To keep it
+as it was, write `Language: en-US` and `Time zone: UTC` into the intent.
+A test that an earlier run left unfinished counts as existing, too: name the
+values in the intent if it carries the wrong ones.
+
+Usually you need none of this: your own machine already has the language you see
+the website in. Name the values when the website is for users in another country.
+
+The session shows the result before the prompt, and `cep_browser show` repeats
+it later:
+
+```text
+check_cep: browser language en-US (intent)
+check_cep: browser time zone none (Playwright default UTC)
+```
+
+An invalid value ends the session right there with exit code 2 and names the
+place it came from. `none` means that the test sets nothing and runs with
+Playwright's `en-US` and UTC; the AI explores with the same.
+
+The values are written into the test, so the scheduled check presents them on
+every host. `VERIFICATION.md` lists them with their source. To run a check with
+other values once, see [the reference](reference.md#browser-language-and-time-zone).
+
+**If the website answers in another language** (some decide by IP address or by
+a cookie), the AI does not translate your labels. If it can still reach them, it
+uses them and notes the difference under *Deviations*. If it cannot, it writes no
+test and [refuses](#troubleshooting). Its revised intent then proposes a step
+that switches the language on the page, or a `## Browser` section, or it says
+that neither helps and quotes the labels the website shows.
+
+**The test always starts at your Target URL.** If the AI finds what you describe
+only at another address, for example the German shop at `/de`, it refuses and
+proposes that address in the revised intent.
 
 ---
 
@@ -295,6 +383,10 @@ finds what looks like a cleartext password.
 | `crun: make '…/overlay/…/merged' private: Permission denied` | See [this fix](troubleshooting.md#permission-denied-making-overlay-merged-private) |
 | Long silence, no output | The free model has a daily limit and may stall instead of failing. Retry later, or use [another model](#other-ai-models) |
 | The agent will not call the test done | It found a real difference between your description and the website. Change the intent file, not the test |
+| `cep_browser: invalid language …` or `invalid time zone …`, the session ends at once | Correct the value at the place the message names. The form is `en-US`, not `en_US.UTF-8`; `Europe/London`, not `GMT+1` |
+| `cep_browser: language of the existing test cannot be determined` | The message says why. Name the value in the intent's `## Browser` section or with `--environ CEP_LOCALE=…` |
+| `cep_browser: the session started with …` | The intent was changed after the session started. Leave with `exit` and start it again |
+| `CRITIC: answer … has no readable verdict` in an unattended run | Nothing to do if the run goes on: the AI reviewer is asked once more. If it happens often, read the answers in `<service>-critic-unreadable.txt` in the results folder; the model may be overloaded or too weak |
 | `REFUSED — see …/VERIFICATION.md` and a `HINT:` line, exit code 3 | The AI found no faithful test for the intent. Its reason and a revised intent are in `VERIFICATION.md`; change the intent file as the HINT says and run again |
 
 ### Exit codes of an unattended run

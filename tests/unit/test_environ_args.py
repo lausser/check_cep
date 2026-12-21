@@ -35,14 +35,15 @@ def x11(monkeypatch):
 # ---------------------------------------------------------------------------
 
 @pytest.mark.parametrize("raw", ["TEST_SOURCE=s3", "NAGIOS_FOO=1", "AWS_REGION=x",
-                                 "TEST_ARTIFACT_LAYERS=x", "LOKI_X", "S3_X=1"])
+                                 "TEST_ARTIFACT_LAYERS=x", "LOKI_X", "S3_X=1",
+                                 "CEP_HOST_LOCALE=de-AT", "CEP_HOST_TIMEZONE=Europe/Vienna"])
 def test_reserved_names_rejected(raw, monkeypatch):
     monkeypatch.delenv("LOKI_X", raising=False)
     with pytest.raises(ValueError, match="reserved"):
         parse_environ_arg(raw)
 
 
-@pytest.mark.parametrize("raw", ["OPENCODE_CONFIG=x", "APP_PASSWORD="])
+@pytest.mark.parametrize("raw", ["OPENCODE_CONFIG=x", "APP_PASSWORD=", "CEP_LOCALE=en-US", "CEP_TIMEZONE=UTC"])
 def test_allowed_names(raw):
     name, value = parse_environ_arg(raw)
     assert name == raw.split("=")[0]
@@ -53,8 +54,8 @@ def test_reserved_tables_are_exact():
         "TEST_SOURCE RESULT_DEST LOGGING PWTIMEOUT PROBE_LOCATION TESTIDENT TERM "
         "FORCE_COLOR CEP_STARTED DEBUG HEADED BROWSER REPORT_PATH CEP_SLOW_MO "
         "CEP_VISION_HIGHLIGHT_MS CEP_PLUGIN_VERSION PLAYWRIGHT_MCP_HEADLESS "
-        "CEP_KNOWLEDGE_FILE".split())
-    assert len(cep.RESERVED_ENV_NAMES) == 18
+        "CEP_KNOWLEDGE_FILE CEP_HOST_LOCALE CEP_HOST_TIMEZONE".split())
+    assert len(cep.RESERVED_ENV_NAMES) == 20
     assert cep.RESERVED_ENV_PREFIXES == ("NAGIOS_", "TEST_ARTIFACT", "S3_", "AWS_", "LOKI_")
 
 

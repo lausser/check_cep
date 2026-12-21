@@ -87,6 +87,21 @@ def test_mask_values_include_credentials_and_bare_environ(monkeypatch):
     assert set(cep.mask_values(config)) == {"s3cret", "tok", "AKIAX", "sekrit", "lokipw", "regpw"}
 
 
+def test_browser_language_and_time_zone_are_not_masked(monkeypatch, capsys):
+    """They are no secrets, and "de" would be cut out of every other word."""
+    monkeypatch.setenv("CEP_TIMEZONE", "UTC")
+    config = make_config(environ=[("CEP_LOCALE", "de"), ("CEP_TIMEZONE", None), ("APP_PASSWORD", "s3cret")])
+    assert cep.mask_values(config) == ["s3cret", "s3cret"]
+    cep.set_mask_values(cep.mask_values(config))
+    cep.nagios_exit("CRITICAL", "order details 10:00 UTC, s3cret", "", "")
+    assert capsys.readouterr().out.startswith("CRITICAL - order details 10:00 UTC, ***")
+
+
+def test_a_secret_equal_to_the_language_stays_masked():
+    config = make_config(environ=[("CEP_LOCALE", "de-DE"), ("APP_PASSWORD", "de-DE")])
+    assert "de-DE" in cep.mask_values(config)
+
+
 def test_plugin_credentials_masked_in_output(capsys):
     config = make_config(aws_secret_access_key="sekrit", loki_password="lokipw")
     cep.set_mask_values(cep.mask_values(config))

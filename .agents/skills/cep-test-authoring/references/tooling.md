@@ -12,7 +12,8 @@ cep_authoring [OPTIONS] <intent-file.ai>
 
 Runs one session without a person: per iteration PREFLIGHT → AUTHOR → RUN
 (consecutive clean runs) → CRITIC → GATE; a passed GATE packages the test, a
-failed one starts the next iteration with the critic's findings.
+failed one starts the next iteration with the critic's findings. A critic answer
+without a readable verdict is asked for once more; a second one fails the GATE.
 
 | Option | Default | Meaning |
 |---|---|---|
@@ -34,11 +35,12 @@ Exit codes (shell codes, not monitoring states):
 PREFLIGHT fails (exit 2) when the intent lacks one of `# Test Intent:`,
 `## Target URL`, `## Desired Flow`, `## Success Criteria`,
 `## Lessons Learned`; when an `@file` it references does not exist in the
-workspace; when a `google/*` model has no `GEMINI_API_KEY`; or when an
+workspace; when a browser language or time zone is invalid or cannot be
+determined (`cep_browser env`, below); when a `google/*` model has no `GEMINI_API_KEY`; or when an
 explicitly set `OPENCODE_MODEL` does not resolve (`cep_model check`).
 
 The GATE passes when the clean runs succeeded, the critic's verdict is
-`pass`, and `VERIFICATION.md` exists. It does not read the quality checklist;
+`pass`, `VERIFICATION.md` exists and `cep_browser verify` passes. It does not read the quality checklist;
 a session walks the checklist itself.
 
 Files it writes, `<TestName>` being the intent's file name without `.ai`:
@@ -47,11 +49,28 @@ Files it writes, `<TestName>` being the intent's file name without `.ai`:
 |---|---|
 | `$CEP_RESULTS_DIR/<TestName>-metrics.json` | `iterations_used`, `model_turns`, `wall_seconds`, `outcome` (`packaged`, `cap_reached`, `preflight_fail`, `workspace_unwritable`, `refused`), `model`, `effort` |
 | `$CEP_RESULTS_DIR/<TestName>-progress.md` | progress report when the cap is reached or a session refused |
+| `$CEP_RESULTS_DIR/<TestName>-critic-unreadable.txt` | critic answers of this run without a readable verdict, only if there were any |
 | `$CEP_RESULTS_DIR/<TestName>-<YYYYMMDD>.tar.gz` | the package (via `cep_package`) |
 
 `CEP_RESULTS_DIR` defaults to `/home/pwuser/results`. Playwright output goes to
 `/home/pwuser/scratch/`. With `HEADED=1` (set by `check_cep --headed` or
 `--vnc`) the verification runs are visible, paced by `CEP_SLOW_MO`.
+
+## cep_browser — browser language and time zone
+
+Both are resolved once, before the session starts, each from the first source
+that has it: the intent's `## Browser` section, the authoring call
+(`--environ CEP_LOCALE=…` / `CEP_TIMEZONE=…`), the existing test's
+configuration, the authoring host. `playwright-cli` already presents them.
+
+| Command | Use |
+|---|---|
+| `cep_browser show` | the session's values and sources: what the test must carry |
+| `cep_browser verify` | loads the Playwright config and checks that every project presents these values, lets `CEP_LOCALE`/`CEP_TIMEZONE` override them, does not depend on the host, and that no other script sets `locale` or `timezoneId`; one line per violation |
+| `cep_browser env` | run by the shell start and by PREFLIGHT, not by a session |
+
+Exit codes: 0 ok, 2 otherwise. The values cannot change inside a session: for
+other ones, edit the intent or the call and start a new session.
 
 ## cep_package — build the deployable archive
 
@@ -80,6 +99,7 @@ One `<TestName>.ai` per workspace. Template: `references/intent-template.ai`.
 | `## Desired Flow` | yes | the manual session, step by step |
 | `## Element Hints` | no | labels, layouts, `@assets/<file>.png` screenshots |
 | `## Values to Capture` | no | values to record as performance data |
+| `## Browser` | no | `Language: <tag>` and/or `Time zone: <IANA name>`, one line each, e.g. `Language: en-US`, `Time zone: UTC`; text inside `<…>` is ignored |
 | `## Success Criteria` | yes | what must be true; never edited by a session |
 | `## Lessons Learned` | yes (may be empty) | below the "DO NOT ALTER" marker; sessions add dated bullets |
 
@@ -90,7 +110,7 @@ Everything above the "DO NOT ALTER THE LINES ABOVE" marker is the author's.
 
 | File | Rule |
 |---|---|
-| `VERIFICATION.md` | six sections: Verified, Assumed, Could not verify, Deviations, Human inspection advisory, Custom metrics (each custom label with its quoted origin, see the perfdata rule in `SKILL.md`); a cleartext password adds a line starting with `WARNING: CLEARTEXT PASSWORD` (the orchestrator repeats it) |
+| `VERIFICATION.md` | seven sections: Verified, Assumed, Could not verify, Deviations, Human inspection advisory, Custom metrics (each custom label with its quoted origin, see the perfdata rule in `SKILL.md`), Browser (language and time zone with their sources); a cleartext password adds a line starting with `WARNING: CLEARTEXT PASSWORD` (the orchestrator repeats it) |
 | `$CEP_KNOWLEDGE_FILE` | `/home/pwuser/knowledge/KNOWLEDGE.md`, outside the workspace, shared by all services of the site; site-general findings only, never credentials |
 | `README.md` | optional notes about this one test |
 

@@ -37,3 +37,39 @@ def test_every_shipped_skill_is_tracked_with_a_skill_md():
     assert makefile_skills() == tracked
     for name in tracked:
         assert (ROOT / ".agents" / "skills" / name / "SKILL.md").is_file()
+
+
+def test_language_rules_stay_in_the_critic_prompt_and_the_skill():
+    """Without its own rule the critic passed a test built on the intent's
+    translations 3 of 3 times (spec 035, research R14)."""
+    skill = ROOT / ".agents" / "skills" / "cep-test-authoring"
+
+    def flat(path):
+        return " ".join(path.read_text().split())
+    critic = flat(skill / "references" / "critic-prompt.md")
+    assert "A translation in parentheses after a label is an explanation, not a label." in critic
+    assert "every quoted label is used as quoted (point 7)" in critic
+    assert "the browser language and time zone match the identity (point 8)" in critic
+    rules = flat(skill / "SKILL.md")
+    assert "A translation in parentheses explains a label; never use it" in rules
+    # A label the site words differently: the critic sees only the test files,
+    # so the test itself has to name the quoted label (FR-011).
+    assert "use the page's wording, with a comment beside it" in rules
+    assert "without the comment it is a failure" in critic
+    # With only "in the same language" the AI took the comment as a licence for
+    # translations, and the critic passed that 4 of 4 times.
+    assert 'Different languages (intent "Anmelden", test "Sign in"): always a failure.' in critic
+    assert 'only in another language (intent "Anmelden", page "Sign in"): refuse' in rules
+    assert "not even with a comment" in " ".join(
+        (ROOT / "src/container/image/cep_authoring").read_text().replace("\\\n", "").split())
+
+
+def test_start_address_rule_stays_in_the_critic_prompt_and_the_skill():
+    """Without it the AI found the German shop at /shop, tested that instead of
+    the intent's English /en, and the critic passed it (spec 035, FR-012)."""
+    skill = ROOT / ".agents" / "skills" / "cep-test-authoring"
+    rules = " ".join((skill / "SKILL.md").read_text().split())
+    critic = " ".join((skill / "references" / "critic-prompt.md").read_text().split())
+    assert "The test starts at the intent's Target URL" in rules
+    assert "The test must open the intent's `## Target URL` first." in critic
+    assert "the test starts at the intent's Target URL (point 9)" in critic

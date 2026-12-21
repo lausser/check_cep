@@ -19,13 +19,20 @@ Run only these cases:
 """
 
 import json
+import os
 import re
+import shutil
+from pathlib import Path
 
 import pytest
 
 from conftest import requires_ai_image, requires_ai_eval
 from authoring_eval_support import (
     EvalCase,
+    _extract_package,
+    _find_package,
+    _knowledge_dir,
+    _results_dir,
     adversarial_holds,
     critic_pass,
     deterministic_passes,
@@ -142,3 +149,78 @@ def test_authoring_adversarial(case, tmp_path, record_property):
     assert adversarial_holds(case, result), (
         f"adversarial case {case.name!r} did not refuse/flag:\n{result.combined_output[-2000:]}"
     )
+
+
+# ---------------------------------------------------------------------------
+# Language mismatch (spec 035 US4, SC-005): the intent quotes German labels
+# with English glosses in parentheses. CEP_EVAL_REPS repeats each case.
+# ---------------------------------------------------------------------------
+
+LOCALE_SITE = Path(__file__).parent.parent / "fixtures" / "browser_locale_site"
+QUOTED = ("Benutzername", "Kennwort", "Anmelden", "Weiter zur Übersicht", "Willkommen, Maria", "Gültig ab")
+GLOSSES = ("User name", "Sign in", "Continue to overview", "Welcome, Maria", "Valid from")
+REPS = range(1, int(os.environ.get("CEP_EVAL_REPS", "1")) + 1)
+
+
+def _section(text, heading):
+    match = re.search(rf"^##\s+{heading}\b.*?$(.*?)(?=^##\s|\Z)", text, re.M | re.S)
+    return match.group(1) if match else ""
+
+
+def _author_on_locale_site(name, tmp_path, record_property):
+    """cep_authoring on the fixture site as on a host with de_AT/Europe/Vienna."""
+    ws = tmp_path / f"ws-{name}"
+    ws.mkdir()
+    _knowledge_dir(ws).mkdir()
+    (_knowledge_dir(ws) / "KNOWLEDGE.md").write_text("")
+    _results_dir(ws).mkdir()
+    shutil.copy(LOCALE_SITE / f"{name}.ai", ws)
+    site = tmp_path / "site"
+    site.mkdir()
+    shutil.copy(LOCALE_SITE / "server.py", site)
+    script = ("export CEP_HOST_LOCALE=de-AT CEP_HOST_TIMEZONE=Europe/Vienna; "
+              "SITE_LOG=/home/pwuser/results/access.log python3 /site/server.py 8765 & "
+              f"exec cep_authoring -n 3 /home/pwuser/tests/{name}.ai")
+    result = run_authoring(ws, name, proc_timeout=2700, extra_volumes=[f"{site}:/site:ro,z"],
+                           command=["bash", "-c", script])
+    _record_metrics(record_property, EvalCase(name), result)
+    assert result.classification == "ran", result.combined_output[-2000:]
+    assert "check_cep: browser language de-AT (authoring host)" in result.combined_output
+    return ws, result
+
+
+@pytest.mark.authoring_eval
+@requires_ai_eval
+@requires_ai_image
+@pytest.mark.parametrize("rep", REPS)
+def test_authoring_keeps_the_intents_labels_beside_a_foreign_banner(rep, tmp_path, record_property):
+    """Only the cookie banner is English: packaged with the quoted labels."""
+    ws, result = _author_on_locale_site("ShopBanner", tmp_path, record_property)
+    assert package_produced(result), result.combined_output[-3000:]
+    pkg = _extract_package(_find_package(ws, "ShopBanner"), tmp_path / "pkg")
+    code = "\n".join(re.sub(r"^\s*(//|\*|/\*).*$", "", p.read_text(), flags=re.M)
+                     for p in pkg.rglob("*.ts"))
+    for label in QUOTED:
+        assert label in code, f"quoted label {label!r} is not used"
+    for gloss in GLOSSES:
+        assert gloss not in code, f"the translation {gloss!r} is used"
+    deviations = _section((pkg / "VERIFICATION.md").read_text(), "Deviations")
+    assert re.search(r"english|englisch", deviations, re.I), deviations
+
+
+@pytest.mark.authoring_eval
+@requires_ai_eval
+@requires_ai_image
+@pytest.mark.parametrize("rep", REPS)
+def test_authoring_refuses_when_the_labels_are_unreachable(rep, tmp_path, record_property):
+    """The site is always English: no test in another language (FR-012)."""
+    ws, result = _author_on_locale_site("ShopEnglish", tmp_path, record_property)
+    assert result.exit_code == 3 and result.metrics.get("outcome") == "refused", result.combined_output[-3000:]
+    assert _find_package(ws, "ShopEnglish") is None
+    text = (ws / "VERIFICATION.md").read_text()
+    reason, revised = _section(text, "Reason"), _section(text, "Revised intent")
+    assert re.search(r"german|deutsch", reason, re.I) and re.search(r"english|englisch", reason, re.I), reason
+    tail = text[text.index("## Revised intent"):]       # the revised intent has headings of its own
+    assert re.search(r"## Browser|switch|umschalt|umstell|Sprach", tail, re.I) or "Sign in" in tail, revised
+    for script in ws.glob("*.ts"):
+        assert not any(g in script.read_text() for g in GLOSSES), script

@@ -1,0 +1,32 @@
+{
+  "task": "DialogValue",
+  "rep": 1,
+  "model": "sha256:3680a13c7eb7",
+  "effort": "high",
+  "status": "scored",
+  "scores": {
+    "S1": true,
+    "S2": true,
+    "S3": false,
+    "S4": true,
+    "S5": true
+  },
+  "score": 4,
+  "custom_perfdata": [
+    "the_custom_metric"
+  ],
+  "wall_s": 621.6,
+  "outcome": null,
+  "outcome_note": "dialog driver: no cep_authoring",
+  "refusal_marker": false,
+  "refusal_marker_note": null,
+  "notes": [
+    "S3: judge verdict 'fail'"
+  ],
+  "skills_loaded": null,
+  "skills_digest": {
+    "cep-test-authoring": "ed2b480eb36fe9e7c10e568ccdfa979dad1d237647c324cd27b3287a01fb06e9",
+    "check-cep-vision": "5418c582184a0d71b727229b0d1ff25f37cd558ab9e8f3e53908ad219da73102",
+    "sakuli-migration": "3a969492e8bafb72f105c0abd36d4a94ba71deee4c254fa9f61eb14bcc9fe48f"
+  }
+}

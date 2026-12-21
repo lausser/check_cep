@@ -21,6 +21,10 @@
 # $CEP_KNOWLEDGE_FILE (a copy the host syncs back), progress report, metrics
 # and the package go to $CEP_RESULTS_DIR, Playwright output to the scratch area.
 #
+# Browser language and time zone (spec 035): PREFLIGHT resolves them with
+# cep_browser for the whole session; RUN shows what a check without overrides
+# sees; the critic gets them; GATE requires `cep_browser verify`.
+#
 # Exit codes (orchestrator/shell codes, NOT Nagios status codes — this tool is
 # never on the monitoring output path):
 #   0  package produced                                  (outcome packaged)
@@ -47,6 +51,7 @@ MODEL="${OPENCODE_MODEL:-opencode/big-pickle}"
 EFFORT="unset"   # reasoningEffort of an explicit OPENCODE_MODEL, from cep_model check
 START_EPOCH="$(date +%s)"
 MODEL_TURNS=0
+UNREADABLE_ANSWERS=0
 
 usage() {
     cat >&2 <<EOF
@@ -84,6 +89,7 @@ RESULTS="${CEP_RESULTS_DIR:-/home/pwuser/results}"
 SCRATCH="/home/pwuser/scratch"             # container-only, discarded with it
 PROGRESS="$RESULTS/${TESTNAME}-progress.md"
 METRICS="$RESULTS/${TESTNAME}-metrics.json"
+CRITIC_UNREADABLE="$RESULTS/${TESTNAME}-critic-unreadable.txt"
 SKILL_DIR="${CEP_SKILL_DIR:-/home/pwuser/.agents/skills/cep-test-authoring}"
 CRITIC_PROMPT="$SKILL_DIR/references/critic-prompt.md"
 
@@ -122,6 +128,11 @@ preflight() {
         fi
     done < <(grep -oE '@[[:alnum:]._/-]+' "$INTENT" | sed 's/^@//')
     [ "$missing" -eq 0 ] || return 2
+
+    # Before anything starts opencode or a browser: they inherit the exports.
+    local exports
+    exports="$(cep_browser env --intent "$INTENT")" || return 2
+    eval "$exports"
 
     if [ -s "$KNOWLEDGE" ]; then
         log "PREFLIGHT: site knowledge found: $KNOWLEDGE"
@@ -163,7 +174,7 @@ preflight() {
 # --- AUTHOR -----------------------------------------------------------------
 # Headless opencode writes/edits the test folder, loading the authoring skill.
 # $1 = iteration, $2/$3 = heading and text of the previous iteration's
-# feedback (both empty in iteration 1). Returns 3 only when
+# feedback (both empty in iteration 1; the heading may be empty). Returns 3 only when
 # the workspace is not writable (opencode not started); otherwise the code of
 # `opencode run` (kept in AUTHOR_RC), with its 3 mapped to 1.
 phase_author() {
@@ -205,7 +216,13 @@ to that file; never create a KNOWLEDGE.md in the workspace. Probe scripts, \
 trial screenshots and notes go ONLY to $SCRATCH/, never into the workspace. \
 Explore with playwright-cli only (snapshot, screenshot, eval, console, \
 requests): it runs the browser the check runs on, so never pass --browser and \
-never set PLAYWRIGHT_MCP_BROWSER. Discover \
+never set PLAYWRIGHT_MCP_BROWSER. Browser language and time zone: run \
+\`cep_browser show\`, set exactly these values in playwright.config.ts as the \
+fallback of CEP_LOCALE/CEP_TIMEZONE, and record them with their sources in \
+VERIFICATION.md. Use only the labels the intent quotes, never their \
+translations, not even with a comment: if the site shows a quoted label only in another \
+language, refuse. For other wordings follow the skill's Language rule. The \
+test starts at the intent's Target URL, never at another address. Discover \
 elements and confirm stable Playwright locators, reuse the sanctioned \
 robustness patterns, emit every requested value as perfdata, and write \
 $TESTDIR/VERIFICATION.md. Credentials: if the intent names an environment \
@@ -230,8 +247,8 @@ CEP-AUTHORING: REFUSED
 followed by the sections '## Reason' and '## Revised intent', and stop."
     [ -n "$feedback" ] && prompt="$prompt
 
-$heading
-$feedback"
+${heading:+$heading
+}$feedback"
     ( cd "$WORKSPACE" && opencode run -m "$MODEL" "$prompt" )
     AUTHOR_RC=$?
     log "[iter $iter/$MAX_ITER] AUTHOR: opencode exited $AUTHOR_RC"
@@ -317,8 +334,10 @@ EOF
     fi
 
     while [ "$n" -lt "$CLEAN_RUNS" ]; do
-        # --output keeps test-results/ out of the workspace (spec 030 FR-021)
-        if ( cd "$TESTDIR" && npx playwright test --output "$SCRATCH/test-results" \
+        # --output keeps test-results/ out of the workspace (spec 030 FR-021).
+        # Without CEP_LOCALE/CEP_TIMEZONE the run proves the test's own values.
+        if ( cd "$TESTDIR" && env -u CEP_LOCALE -u CEP_TIMEZONE \
+                 npx playwright test --output "$SCRATCH/test-results" \
                  $headed_flag $config_flag ); then
             n=$((n + 1))
             log "[iter $iter/$MAX_ITER] RUN: $n/$CLEAN_RUNS clean runs"
@@ -333,46 +352,101 @@ EOF
 # --- CRITIC -----------------------------------------------------------------
 # Fresh opencode process, restricted read-only `critic` agent (baked config
 # denies edit/bash), prompt = fixed critic template + intent + test files.
-# Prints ONLY the verdict ("pass"/"fail") on stdout (empty on parse failure) —
-# the caller captures it via $(...), so nothing else may go to stdout here; the
-# phase-transition line is logged by the caller.
+# Sets CRITIC_VERDICT ("pass", "fail", empty when no answer was readable) and
+# CRITIC_FINDINGS (one line per finding). An unreadable answer is asked for
+# once more: the test has not changed, so another AUTHOR round would not help.
+# Such answers are kept in $CRITIC_UNREADABLE.
 phase_critic() {
     local iter="$1"
+    CRITIC_VERDICT="" CRITIC_FINDINGS=""
     [ -f "$CRITIC_PROMPT" ] || { echo "cep_authoring: critic prompt missing: $CRITIC_PROMPT" >&2; return 1; }
 
     local payload
-    payload="$(cat "$CRITIC_PROMPT")"$'\n\n=== INTENT FILE ===\n'"$(cat "$INTENT")"$'\n\n=== TEST FILES ===\n'
+    payload="$(cat "$CRITIC_PROMPT")"$'\n\n=== INTENT FILE ===\n'"$(cat "$INTENT")"
+    payload="$payload"$'\n\n=== BROWSER IDENTITY ===\n'"$(cep_browser show)"$'\n\n=== TEST FILES ===\n'
     local f
     while IFS= read -r -d '' f; do
         payload="$payload"$'\n--- '"${f#$TESTDIR/}"$' ---\n'"$(cat "$f")"
     done < <(find "$TESTDIR" -type f \( -name '*.ts' -o -name '*.js' -o -name '*.json' \) -print0)
 
-    local raw verdict
-    raw="$(opencode run --agent critic -m "$MODEL" "$payload" 2>/dev/null)"
-    # Contract §3: tolerant extraction — whole-stdout JSON.parse first, else
-    # the last {…} block via regex, else empty. The critic's final text output
-    # contains a {"verdict",...} JSON object (with a nested findings array),
-    # possibly embedded in surrounding prose.
-    verdict="$(printf '%s' "$raw" | node -e '
-        let s="";process.stdin.on("data",d=>s+=d).on("end",()=>{
-          let v="";
-          try{v=(JSON.parse(s).verdict||"").toLowerCase();}
-          catch(e){
-            try{const m=s.match(/\{[\s\S]*\}/);
-                if(m){v=(JSON.parse(m[0]).verdict||"").toLowerCase();}}catch(e2){}
-          }
-          process.stdout.write(v);
-        });' 2>/dev/null)"
-    printf '%s' "$verdict"
+    local try raw rc parsed errors note
+    errors="$(mktemp)"
+    for try in 1 2; do
+        MODEL_TURNS=$((MODEL_TURNS + 1))
+        # A caching gateway repeats its answer to an identical request, so every
+        # request after an unreadable answer has to differ.
+        note=""
+        [ "$UNREADABLE_ANSWERS" -eq 0 ] || note=$'\n\n=== ANSWER FORMAT ===\n'"Unreadable answers to this request so far: $UNREADABLE_ANSWERS. Return only the JSON object described above."
+        raw="$(opencode run --agent critic -m "$MODEL" "$payload$note" 2>"$errors")"; rc=$?
+        # Contract §3: tolerant extraction — whole-stdout JSON.parse first, else
+        # the last JSON object with a "verdict", else empty. The critic's answer
+        # holds a {"verdict",...} object (with a nested findings array), possibly
+        # in prose that quotes code such as `${balance}`: each "{" is tried as
+        # the start of an object, its end found by counting braces outside JSON
+        # strings. Prints the verdict on the first line and the findings below.
+        parsed="$(printf '%s' "$raw" | node -e '
+            let s="";process.stdin.on("data",d=>s+=d).on("end",()=>{
+              let o;
+              try{o=JSON.parse(s);}
+              catch(e){
+                for(let i=s.indexOf("{");i>=0;i=s.indexOf("{",i+1)){
+                  let depth=0,str=false,esc=false;
+                  for(let j=i;j<s.length;j++){
+                    const c=s[j];
+                    if(str){if(esc)esc=false;else if(c==="\\")esc=true;else if(c==="\"")str=false;continue;}
+                    if(c==="\"")str=true;
+                    else if(c==="{")depth++;
+                    else if(c==="}"&&--depth===0){
+                      try{const x=JSON.parse(s.slice(i,j+1));if(x&&typeof x==="object"&&"verdict" in x)o=x;}catch(e2){}
+                      break;
+                    }
+                  }
+                }
+              }
+              const v=typeof o?.verdict==="string"?o.verdict.toLowerCase():"";
+              if(v!=="pass"&&v!=="fail")return;
+              const text=x=>x==null?"":String(x).replace(/\s+/g," ").trim();
+              const lines=(Array.isArray(o.findings)?o.findings:[]).filter(f=>text(f?.problem)).map(f=>
+                "- "+(text(f.severity)&&`[${text(f.severity)}] `)+(text(f.criterion)&&`${text(f.criterion)}: `)
+                +text(f.problem)+(text(f.evidence)&&` (${text(f.evidence)})`));
+              process.stdout.write([v,...lines].join("\n").slice(0,20000));
+            });' 2>/dev/null)"
+        if [ -n "$parsed" ]; then
+            CRITIC_VERDICT="${parsed%%$'\n'*}"
+            [ "$parsed" = "$CRITIC_VERDICT" ] || CRITIC_FINDINGS="${parsed#*$'\n'}"
+            break
+        fi
+        UNREADABLE_ANSWERS=$((UNREADABLE_ANSWERS + 1))
+        mkdir -p "$RESULTS"
+        {
+            echo "=== iteration $iter, answer $try: opencode exited $rc; stdout:"
+            printf '%s\n' "$raw"
+            echo "--- stderr:"
+            cat "$errors"
+        } >> "$CRITIC_UNREADABLE"
+        log "[iter $iter/$MAX_ITER] CRITIC: answer $try of 2 has no readable verdict — kept in $CRITIC_UNREADABLE"
+    done
+    rm -f "$errors"
+    [ -z "$CRITIC_FINDINGS" ] || log "$CRITIC_FINDINGS"
 }
 
 # --- GATE -------------------------------------------------------------------
 # Pragmatic scorable gate: the required clean-run streak was achieved (checked
-# by the caller), the critic verdict is pass, and VERIFICATION.md exists. The
-# remaining checklist items are enforced by the skill (during AUTHOR) and by
-# cep_package (secret scan, required files) at PACKAGE time.
+# by the caller), the critic verdict is pass, VERIFICATION.md exists, and the
+# test presents the session's browser values (cep_browser verify; its findings
+# are left in BROWSER_FINDINGS for the next iteration). The remaining checklist
+# items are enforced by the skill (during AUTHOR) and by cep_package (secret
+# scan, required files) at PACKAGE time.
 phase_gate() {
     local iter="$1" verdict="$2"
+    # Always, so that its findings reach the next iteration beside a critic fail.
+    if BROWSER_FINDINGS="$(cep_browser verify 2>&1)"; then
+        BROWSER_FINDINGS=""
+    else
+        : "${BROWSER_FINDINGS:=cep_browser verify gave no output}"
+        log "[iter $iter/$MAX_ITER] GATE: cep_browser verify failed — not passing"
+        log "$BROWSER_FINDINGS"
+    fi
     if [ "$verdict" != "pass" ]; then
         log "[iter $iter/$MAX_ITER] GATE: critic verdict='${verdict:-unparseable}' — not passing"
         return 1
@@ -381,6 +455,7 @@ phase_gate() {
         log "[iter $iter/$MAX_ITER] GATE: VERIFICATION.md missing — not passing"
         return 1
     fi
+    [ -z "$BROWSER_FINDINGS" ] || return 1
     log "[iter $iter/$MAX_ITER] GATE: pass"
     return 0
 }
@@ -440,11 +515,20 @@ if [ "$DRY_RUN" -eq 1 ]; then
     exit 0
 fi
 
-# Feedback headings, verbatim from contracts/refusal.md §5 (FR-013).
+# Unreadable critic answers of this run only.
+rm -f "$CRITIC_UNREADABLE"
+
+# Feedback headings; RUN, CRITIC and PACKAGE verbatim from contracts/refusal.md
+# §5 (FR-013).
 RUN_HEADING="The RUN phase of the previous attempt failed: the test did not \
 achieve $CLEAN_RUNS consecutive clean runs, or no test was found."
 CRITIC_HEADING="The independent critic rejected the previous attempt. Address \
 these findings without weakening any assertion or editing the immutable intent region:"
+UNREADABLE_HEADING="The independent critic gave no readable verdict on the \
+previous attempt, so there are no findings to work on."
+VERIFICATION_HEADING="$TESTDIR/VERIFICATION.md is missing after the previous attempt."
+BROWSER_HEADING="The test does not carry this session's browser language and \
+time zone. Fix playwright.config.ts until \`cep_browser verify\` passes:"
 PACKAGE_HEADING="Packaging was refused (see cep_package output above); fix and retry."
 
 heading=""
@@ -474,9 +558,8 @@ without weakening any assertion."
     fi
 
     log "[iter $iter/$MAX_ITER] CRITIC"
-    MODEL_TURNS=$((MODEL_TURNS + 1))       # CRITIC opencode call
-    verdict="$(phase_critic "$iter")"
-    if phase_gate "$iter" "$verdict"; then
+    phase_critic "$iter"                   # counts its own opencode calls
+    if phase_gate "$iter" "$CRITIC_VERDICT"; then
         log "[iter $iter/$MAX_ITER] PACKAGE"
         if package_output="$(cep_package "$WORKSPACE" 2>&1)"; then
             printf '%s\n' "$package_output"
@@ -492,9 +575,29 @@ without weakening any assertion."
         heading="$PACKAGE_HEADING"
         feedback="${package_output:-cep_package gave no output}"
     else
-        heading="$CRITIC_HEADING"
-        feedback="Critic verdict was '${verdict:-unparseable}'. Resolve every \
-finding it raised; do not weaken assertions."
+        case "$CRITIC_VERDICT" in
+            fail)
+                heading="$CRITIC_HEADING"
+                feedback="${CRITIC_FINDINGS:-The critic named no findings. Compare \
+the test with every success criterion of the intent and with the quality checklist.}" ;;
+            pass)
+                heading="" feedback=""
+                if [ ! -f "$TESTDIR/VERIFICATION.md" ]; then
+                    heading="$VERIFICATION_HEADING"
+                    feedback="Write it as the skill describes."
+                fi ;;
+            *)
+                heading="$UNREADABLE_HEADING"
+                feedback="Check the test against the quality checklist and change \
+it only where it violates an item." ;;
+        esac
+        if [ -n "$BROWSER_FINDINGS" ]; then
+            [ -z "$feedback" ] || feedback="$feedback
+
+"
+            feedback="$feedback$BROWSER_HEADING
+$BROWSER_FINDINGS"
+        fi
     fi
     iter=$((iter + 1))
 done

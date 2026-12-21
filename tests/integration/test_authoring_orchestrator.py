@@ -68,7 +68,8 @@ def _workspace(tmp_path, name="Portfolio"):
 
 _OPENCODE_STUB = r'''#!/usr/bin/env python3
 # Fake `opencode` (spec 034 R13). Critic calls (`--agent`) are counted in
-# <tmp>/critic-calls and print the configured output. AUTHOR call n stores
+# <tmp>/critic-calls and print the configured output (a list: one entry per
+# call, the last repeats). AUTHOR call n stores
 # its prompt in <tmp>/author-prompts/<n>.txt and follows plan entry n (the
 # last entry repeats): "writes_test", "verification" (VERIFICATION.md text,
 # written byte-exact), "append" (added to an existing VERIFICATION.md),
@@ -80,11 +81,20 @@ args = sys.argv[1:]
 if "--agent" in args:
     with open(os.path.join(TMP, "critic-calls"), "a") as f:
         f.write("1\n")
-    if cfg.get("critic_output") is not None:
-        print(cfg["critic_output"])
+    open(os.path.join(TMP, "critic-payload.txt"), "w").write(args[-1])
+    with open(os.path.join(TMP, "critic-payloads.jsonl"), "a") as f:
+        f.write(json.dumps(args[-1]) + "\n")
+    output = cfg.get("critic_output")
+    if isinstance(output, list):
+        call = len(open(os.path.join(TMP, "critic-calls")).readlines())
+        output = output[min(call, len(output)) - 1]
+    if output is not None:
+        print(output)
+    sys.stderr.write("critic stderr line\n")
     sys.exit(0)
 prompt = args[-1] if args else ""
 prompts = os.path.join(TMP, "author-prompts")
+open(os.path.join(TMP, "author-env.json"), "w").write(json.dumps(dict(os.environ)))
 os.makedirs(prompts, exist_ok=True)
 n = len(os.listdir(prompts)) + 1
 with open(os.path.join(prompts, "%%d.txt" %% n), "w") as f:
@@ -104,6 +114,26 @@ if plan.get("append") is not None:
 time.sleep(plan.get("sleep", 0))
 sys.exit(plan.get("exit", 0))
 '''
+
+
+def _browser_stub(bin_dir, root, **cfg):
+    """Fake `cep_browser`: appends its arguments to <root>/browser-calls and,
+    per subcommand, prints `<sub>_out` / `<sub>_err` and exits `<sub>_rc`."""
+    bin_dir.mkdir(parents=True, exist_ok=True)
+    (root / "browser.json").write_text(json.dumps(cfg))
+    stub = bin_dir / "cep_browser"
+    stub.write_text(f"""#!/usr/bin/env python3
+import json, sys
+cfg = json.load(open({str(root / "browser.json")!r}))
+with open({str(root / "browser-calls")!r}, "a") as f:
+    f.write(" ".join(sys.argv[1:]) + "\\n")
+sub = sys.argv[1]
+sys.stdout.write(cfg.get(sub + "_out", ""))
+sys.stderr.write(cfg.get(sub + "_err", ""))
+sys.exit(cfg.get(sub + "_rc", 0))
+""")
+    stub.chmod(0o755)
+    return str(bin_dir)
 
 
 def _fakebin(tmp_path, npx_exit=1, critic_output=None, author_writes=False,
@@ -131,7 +161,7 @@ def _fakebin(tmp_path, npx_exit=1, critic_output=None, author_writes=False,
     npx_block = "touch VERIFICATION.md\n" if npx_exit == 0 else ""
     (bin_dir / "npx").write_text(
         "#!/bin/sh\n# stubbed `npx playwright test`\n"
-        f'echo "$*" >> "{tmp_path}/npx-args"\n{npx_block}exit {npx_exit}\n'
+        f'echo "$*" >> "{tmp_path}/npx-args"\nenv > "{tmp_path}/npx-env"\n{npx_block}exit {npx_exit}\n'
     )
     for name in ("opencode", "npx"):
         (bin_dir / name).chmod(0o755)
@@ -151,11 +181,13 @@ def _layout_env(root, knowledge_text=None):
 
 
 def _run(intent_path, args=None, env_extra=None, tmp_path=None, npx_exit=1,
-         critic_output=None, author_writes=False, author_plan=None):
+         critic_output=None, author_writes=False, author_plan=None, browser=None):
     env = dict(os.environ)
     # Never leak host AI credentials into the deterministic offline tests.
-    for key in ("GEMINI_API_KEY", "OPENCODE_API_KEY", "OPENCODE_MODEL"):
+    for key in ("GEMINI_API_KEY", "OPENCODE_API_KEY", "OPENCODE_MODEL", "CEP_LOCALE", "CEP_TIMEZONE"):
         env.pop(key, None)
+    root = Path(intent_path).parents[3]
+    env["PATH"] = _browser_stub(root / "browserbin", root, **(browser or {})) + os.pathsep + env["PATH"]
     # Knowledge and results never default to the container paths on the host.
     env.update(_layout_env(Path(intent_path).parents[3]))
     if tmp_path is not None:
@@ -285,6 +317,27 @@ def test_verdict_extraction_json_in_prose(tmp_path):
         critic_output=critic_output,
     )
     assert "GATE: pass" in out, out
+
+
+def test_verdict_extraction_braces_in_the_prose(tmp_path):
+    """Prose that quotes `${balance}` before the JSON and braces after it: the
+    span from the first "{" to the last "}" is no JSON, the object is."""
+    intent = _workspace(tmp_path)
+    critic_output = (
+        "The test emits `available_balance=${balance}`.\n"
+        '{"verdict": "fail", "findings": [{"severity": "high", "criterion": "x", '
+        '"problem": "uses a gloss", "evidence": "`}` in a string"}]}\n'
+        "Compare {this}."
+    )
+    out, code = _run(
+        intent,
+        args=["-n", "1", "-r", "1"],
+        tmp_path=tmp_path,
+        npx_exit=0,
+        critic_output=critic_output,
+    )
+    assert "uses a gloss" in out, out
+    assert "no readable verdict" not in out, out
 
 
 def test_verdict_extraction_garbage(tmp_path):
@@ -471,7 +524,8 @@ def _model_bin(tmp_path):
 def _run_with_model(tmp_path, model, args):
     intent = _workspace(tmp_path)
     _fakebin(tmp_path)
-    path = os.pathsep.join([_model_bin(tmp_path), str(tmp_path / "fakebin"), os.environ["PATH"]])
+    path = os.pathsep.join([_model_bin(tmp_path), str(tmp_path / "fakebin"),
+                            str(tmp_path / "browserbin"), os.environ["PATH"]])
     env = {"PATH": path, "OPENCODE_MODEL": model}
     return _run(intent, args=args, env_extra=env), tmp_path / "results" / "Portfolio-metrics.json"
 
@@ -709,7 +763,8 @@ def test_interrupt_during_author_exits_3_without_metrics(tmp_path):
     for key in ("GEMINI_API_KEY", "OPENCODE_API_KEY", "OPENCODE_MODEL"):
         env.pop(key, None)
     env.update(_layout_env(tmp_path))
-    env["PATH"] = _fakebin(tmp_path, author_plan=[{"sleep": 30}]) + os.pathsep + env["PATH"]
+    env["PATH"] = os.pathsep.join([_fakebin(tmp_path, author_plan=[{"sleep": 30}]),
+                                   _browser_stub(tmp_path / "browserbin", tmp_path), env["PATH"]])
     proc = subprocess.Popen(["bash", str(CEP_AUTHORING), "-n", "2", str(intent)], env=env,
                             stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True,
                             start_new_session=True)
@@ -806,6 +861,98 @@ def test_packaging_failure_feedback_heading(tmp_path):
     assert "The independent critic rejected" not in second
 
 
+def test_missing_verification_feedback_names_the_file(tmp_path):
+    intent = _workspace(tmp_path)
+    # The npx stub touches VERIFICATION.md; a critic that passes sees it gone.
+    stub = _fakebin(tmp_path, npx_exit=0)
+    Path(stub, "npx").write_text("#!/bin/sh\nexit 0\n")
+    skill = tmp_path / "skill" / "references"
+    skill.mkdir(parents=True)
+    (skill / "critic-prompt.md").write_text("Review the test.\n")
+    (tmp_path / "stub.json").write_text(json.dumps(
+        {"author": [{"writes_test": True}], "critic_output": '{"verdict": "pass"}'}))
+    out, _ = _run(intent, args=["-n", "2", "-r", "1"], env_extra={
+        "PATH": os.pathsep.join([stub, _browser_stub(tmp_path / "browserbin", tmp_path), os.environ["PATH"]]),
+        "CEP_SKILL_DIR": str(skill.parent)})
+    second = _prompts(tmp_path)[1]
+    assert "VERIFICATION.md is missing" in second, out
+    assert "The independent critic" not in second
+
+
+# --- the critic's findings (0.35.0) --------------------------------------------
+
+FINDINGS = json.dumps({"verdict": "fail", "findings": [
+    {"severity": "high", "criterion": "Success criterion 3",
+     "problem": "customer type is changed\nbut not asserted", "evidence": "functions/index.ts:212"},
+    {"severity": "low", "problem": "quotes $(touch pwned) and `id`"}]})
+
+
+def _critic_run(tmp_path, critic_output, n=2):
+    intent = _workspace(tmp_path)
+    out, code = _run(intent, args=["-n", str(n), "-r", "1"], tmp_path=tmp_path, npx_exit=0,
+                     author_writes=True, critic_output=critic_output)
+    return out, code, _prompts(tmp_path), tmp_path / "results" / "Portfolio-critic-unreadable.txt"
+
+
+@pytest.mark.parametrize("wrap", ["%s", "My review:\n%s\nDone."])
+def test_critic_findings_reach_log_and_author(tmp_path, wrap):
+    out, code, prompts, raw = _critic_run(tmp_path, wrap % FINDINGS)
+    lines = ("- [high] Success criterion 3: customer type is changed but not asserted (functions/index.ts:212)\n"
+             "- [low] quotes $(touch pwned) and `id`")
+    assert code == 1 and lines in out
+    assert CRITIC_HEADING + "\n" + lines in prompts[1]
+    assert len(_calls(tmp_path, "critic-calls")) == 2, "a readable verdict is not asked for again"
+    assert not raw.exists()
+
+
+@pytest.mark.parametrize("findings", ["", ', "findings": []', ', "findings": "none"', ', "findings": [null, {}]'])
+def test_critic_fail_without_findings_says_so(tmp_path, findings):
+    _, code, prompts, _ = _critic_run(tmp_path, '{"verdict": "fail"%s}' % findings)
+    assert code == 1 and CRITIC_HEADING in prompts[1]
+    assert "The critic named no findings" in prompts[1]
+
+
+@pytest.mark.parametrize("bad", ["garbage", "", "null", '{"verdict": "maybe"}', '{"verdict": ["pass"]}'])
+def test_unreadable_critic_answer_is_asked_for_again(tmp_path, bad):
+    out, code, prompts, raw = _critic_run(tmp_path, [bad, '{"verdict": "pass"}'])
+    assert code == 0, out
+    assert len(prompts) == 1 and len(_calls(tmp_path, "critic-calls")) == 2
+    assert _metrics(tmp_path)["model_turns"] == 3
+    text = raw.read_text()
+    assert bad in text and "critic stderr line" in text and "opencode exited 0" in text
+    assert str(raw) in out
+
+
+def test_two_unreadable_critic_answers_never_pass(tmp_path):
+    out, code, prompts, raw = _critic_run(tmp_path, ["bad one", "bad two", "bad three", "bad four"])
+    assert code == 1 and "critic verdict='unparseable' — not passing" in out
+    assert len(_calls(tmp_path, "critic-calls")) == 4 and len(prompts) == 2
+    assert "gave no readable verdict" in prompts[1] and "no findings to work on" in prompts[1]
+    assert "critic rejected" not in prompts[1]
+    assert all(f"bad {n}" in raw.read_text() for n in ("one", "two", "three", "four"))
+
+
+def test_critic_requests_differ_after_an_unreadable_answer(tmp_path):
+    """A caching gateway repeats its answer to an identical request, so asking
+    the same again would return the same unreadable answer, also in the next
+    iteration when the author changed nothing."""
+    _critic_run(tmp_path, ["bad one", "bad two", "bad three", '{"verdict": "pass"}'])
+    payloads = [json.loads(line) for line in _calls(tmp_path, "critic-payloads.jsonl")]
+    assert len(payloads) == 4 and len(set(payloads)) == 4
+    assert "readable verdict" not in payloads[0]
+    for n, payload in enumerate(payloads[1:], 1):
+        assert f"Unreadable answers to this request so far: {n}." in payload
+        assert payload.rstrip().endswith("Return only the JSON object described above.")
+
+
+def test_unreadable_answers_of_an_earlier_run_are_removed(tmp_path):
+    raw = tmp_path / "results" / "Portfolio-critic-unreadable.txt"
+    raw.parent.mkdir()
+    raw.write_text("old")
+    _critic_run(tmp_path, '{"verdict": "pass"}')
+    assert not raw.exists()
+
+
 # --- exploration tool (spec 034 FR-022, FR-023) --------------------------------
 
 def test_prompt_explores_with_playwright_cli_only(tmp_path):
@@ -813,3 +960,109 @@ def test_prompt_explores_with_playwright_cli_only(tmp_path):
     assert "playwright-cli" in first
     assert "chrome-devtools" not in first.lower()
     assert "--browser" in first and "PLAYWRIGHT_MCP_BROWSER" in first
+
+
+# ---------------------------------------------------------------------------
+# Spec 035: browser language and time zone
+# ---------------------------------------------------------------------------
+
+_BROWSER_ENV = {
+    "env_out": "export LANG='en_GB.UTF-8'\nexport CEP_LOCALE='en-GB'\nexport CEP_TIMEZONE='Europe/London'\n"
+               "unset CEP_HOST_LOCALE CEP_HOST_TIMEZONE\n",
+    "env_err": "check_cep: browser language en-GB (intent)\ncheck_cep: browser time zone Europe/London (intent)\n",
+    "show_out": "Browser language: en-GB (source: intent)\n",
+}
+
+
+def _browser_calls(tmp_path):
+    path = tmp_path / "browser-calls"
+    return path.read_text().splitlines() if path.exists() else []
+
+
+def test_preflight_resolves_the_browser_values(tmp_path):
+    intent = _workspace(tmp_path)
+    out, _ = _run(intent, args=["-n", "1", "-r", "1"], tmp_path=tmp_path, browser=_BROWSER_ENV,
+                  env_extra={"CEP_HOST_LOCALE": "de-AT"})
+    assert _browser_calls(tmp_path)[0] == f"env --intent {intent}"
+    assert "check_cep: browser language en-GB (intent)" in out
+    env = json.loads((tmp_path / "author-env.json").read_text())
+    assert (env["LANG"], env["CEP_LOCALE"], env["CEP_TIMEZONE"]) == ("en_GB.UTF-8", "en-GB", "Europe/London")
+    assert "CEP_HOST_LOCALE" not in env
+
+
+def test_preflight_dry_run_resolves_the_browser_values(tmp_path):
+    intent = _workspace(tmp_path)
+    out, code = _run(intent, args=["--dry-run"], browser=_BROWSER_ENV)
+    assert code == 0 and "browser language en-GB" in out
+    assert _browser_calls(tmp_path) == [f"env --intent {intent}"]
+
+
+def test_preflight_invalid_browser_value(tmp_path):
+    """Exit 2 before any opencode call (FR-003)."""
+    intent = _workspace(tmp_path)
+    out, code = _run(intent, tmp_path=tmp_path, browser={
+        "env_rc": 2, "env_err": "cep_browser: invalid language 'de_AT' from intent: expected …\n"})
+    assert code == 2 and "invalid language 'de_AT' from intent" in out
+    assert json.loads((tmp_path / "results" / "Portfolio-metrics.json").read_text())["outcome"] == "preflight_fail"
+    assert not (tmp_path / "author-prompts").exists()
+
+
+def test_preflight_structure_is_checked_before_the_browser(tmp_path):
+    intent = _workspace(tmp_path)
+    intent.write_text("# Test Intent: X\n")
+    assert _run(intent, args=["--dry-run"])[1] == 2
+    assert _browser_calls(tmp_path) == []
+
+
+def test_run_shows_what_a_check_without_overrides_sees(tmp_path):
+    intent = _workspace(tmp_path)
+    _run(intent, args=["-n", "1", "-r", "1"], tmp_path=tmp_path, browser=_BROWSER_ENV, author_writes=True)
+    names = {line.split("=", 1)[0] for line in (tmp_path / "npx-env").read_text().splitlines()}
+    assert "PATH" in names and not {"CEP_LOCALE", "CEP_TIMEZONE"} & names
+
+
+def test_critic_gets_the_browser_values(tmp_path):
+    intent = _workspace(tmp_path)
+    _run(intent, args=["-n", "1", "-r", "1"], tmp_path=tmp_path, npx_exit=0, author_writes=True,
+         critic_output='{"verdict": "pass"}', browser=_BROWSER_ENV)
+    payload = (tmp_path / "critic-payload.txt").read_text()
+    assert "=== BROWSER IDENTITY ===\nBrowser language: en-GB (source: intent)\n" in payload
+
+
+def test_gate_needs_cep_browser_verify(tmp_path):
+    """Critic pass + failing verify: no package; the next prompt carries the
+    verify output under its own heading."""
+    intent = _workspace(tmp_path)
+    violation = "playwright.config.ts: project 'chromium' presents no locale, expected 'en-GB' (intent)"
+    out, code = _run(intent, args=["-n", "2", "-r", "1"], tmp_path=tmp_path, npx_exit=0, author_writes=True,
+                     critic_output='{"verdict": "pass"}',
+                     browser=dict(_BROWSER_ENV, verify_rc=2, verify_err=violation + "\n"))
+    assert code == 1, out
+    assert not list((tmp_path / "results").glob("*.tar.gz"))
+    assert "GATE: cep_browser verify failed" in out and violation in out
+    prompt = (tmp_path / "author-prompts" / "2.txt").read_text()
+    assert violation in prompt
+    assert "does not carry this session's browser language and time zone" in prompt
+    assert "independent critic rejected" not in prompt
+
+
+def test_verify_findings_reach_the_author_when_the_critic_fails_too(tmp_path):
+    """The critic rejects the same tests (point 8); verify names the line to
+    write."""
+    intent = _workspace(tmp_path)
+    violation = "playwright.config.ts: project 'chromium' presents no locale, expected 'en-GB' (intent)"
+    out, code = _run(intent, args=["-n", "2", "-r", "1"], tmp_path=tmp_path, npx_exit=0, author_writes=True,
+                     critic_output='{"verdict": "fail"}',
+                     browser=dict(_BROWSER_ENV, verify_rc=2, verify_err=violation + "\n"))
+    assert code == 1, out
+    prompt = (tmp_path / "author-prompts" / "2.txt").read_text()
+    assert "independent critic rejected" in prompt
+    assert "does not carry this session's browser language and time zone" in prompt and violation in prompt
+
+
+def test_author_prompt_names_the_browser_values(tmp_path):
+    intent = _workspace(tmp_path)
+    _run(intent, args=["-n", "1"], tmp_path=tmp_path)
+    prompt = (tmp_path / "author-prompts" / "1.txt").read_text()
+    assert "`cep_browser show`" in prompt and "CEP_LOCALE/CEP_TIMEZONE" in prompt
+    assert "only the labels the intent quotes, never their translations" in prompt

@@ -728,11 +728,13 @@ def _authoring_start_in_image(model):
 def test_authoring_shell_start_preselects_model_in_image(model, content, stderr):
     """In the AI image the shell start makes a resolving OPENCODE_MODEL the
     OpenCode default; an unknown one only warns, and the shell still starts
-    (exit 0). Without OPENCODE_MODEL nothing changes (contracts/cep-model.md)."""
+    (exit 0). Without OPENCODE_MODEL nothing changes (contracts/cep-model.md).
+    The browser values come first (spec 035); none are given here."""
     proc = _authoring_start_in_image(model)
     assert proc.returncode == 0, proc.stderr
     assert proc.stdout == f"CONTENT={content}\n"
-    assert proc.stderr == stderr
+    assert proc.stderr == ("check_cep: browser language none (Playwright default en-US)\n"
+                           "check_cep: browser time zone none (Playwright default UTC)\n" + stderr)
 
 
 def _podman_run_args(tmp_path):

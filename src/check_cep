@@ -437,10 +437,15 @@ def mask_secrets(text: str) -> str:
     return text
 
 
+# --environ variables that are settings, not secrets (spec 035). Masking a
+# value such as "de" would cut it out of every other word in the output.
+UNMASKED_ENV_NAMES = frozenset({"CEP_LOCALE", "CEP_TIMEZONE"})
+
+
 def mask_values(config: "RunConfig") -> List[str]:
     """Every secret this run knows: --environ values and plugin credentials."""
     values = [os.environ.get(name, "") if value is None else value
-              for name, value in config.environ]
+              for name, value in config.environ if name not in UNMASKED_ENV_NAMES]
     values += [config.aws_access_key_id, config.aws_secret_access_key,
                config.loki_password, config.registry_password]
     values = [v for v in values if v]
@@ -993,6 +998,7 @@ RESERVED_ENV_NAMES = frozenset({
     "TESTIDENT", "TERM", "FORCE_COLOR", "CEP_STARTED", "DEBUG", "HEADED",
     "BROWSER", "REPORT_PATH", "CEP_SLOW_MO", "CEP_VISION_HIGHLIGHT_MS",
     "CEP_PLUGIN_VERSION", "PLAYWRIGHT_MCP_HEADLESS", "CEP_KNOWLEDGE_FILE",
+    "CEP_HOST_LOCALE", "CEP_HOST_TIMEZONE",
 })
 RESERVED_ENV_PREFIXES = ("NAGIOS_", "TEST_ARTIFACT", "S3_", "AWS_", "LOKI_")
 
@@ -1065,6 +1071,50 @@ def pwtimeout_for(config: "RunConfig") -> int:
     return time_budget(config.timeout)[0]
 
 
+# Time-zone names that mean UTC, the container's own zone: from the host they
+# count as "nothing set" (spec 035 FR-001).
+UTC_ALIASES = frozenset({"UTC", "UCT", "Universal", "Zulu", "GMT", "GMT0", "Greenwich"})
+
+
+def host_locale(lang: Optional[str]) -> Optional[str]:
+    """Language tag of a LANG value: de_AT.UTF-8 -> de-AT; C and POSIX -> None."""
+    name = re.split(r"[.@]", lang or "", maxsplit=1)[0]
+    return None if name in ("", "C", "POSIX") else name.replace("_", "-")
+
+
+def host_timezone(tz: Optional[str], root: str = "/") -> Optional[str]:
+    """IANA name of the host's time zone, None for UTC or when it cannot be
+    determined. `tz` is the TZ variable; `root` lets tests use their own tree."""
+    candidates = [(tz or "").lstrip(":")]
+    try:
+        target = os.readlink(os.path.join(root, "etc/localtime"))
+        candidates.append(target.partition("/zoneinfo/")[2])
+    except OSError:
+        pass
+    try:
+        with open(os.path.join(root, "etc/timezone"), encoding="utf-8", errors="replace") as f:
+            candidates.append(f.readline().strip())
+    except OSError:
+        pass
+    for name in candidates:
+        name = re.sub(r"^(posix|right)/", "", name)    # other trees, same names
+        if name in ("localtime", "posixrules"):        # files that are no IANA names
+            continue
+        if (name[4:] if name.startswith("Etc/") else name) in UTC_ALIASES:
+            return None
+        if not name or name.startswith("/") or ".." in name.split("/"):
+            continue
+        # Rejects POSIX rules such as CET-1CEST: there is no such file.
+        try:
+            with open(os.path.join(root, "usr/share/zoneinfo", name), "rb") as f:
+                if f.read(4) == b"TZif":
+                    return name
+        except OSError:
+            continue
+    logger.debug("host time zone not determinable; use --environ CEP_TIMEZONE=<zone>")
+    return None
+
+
 def build_env_vars(ctx: RunContext, knowledge_dir: Optional[str] = None) -> Dict[str, str]:
     """Build the complete container environment (spec 023, design D1).
 
@@ -1089,6 +1139,15 @@ def build_env_vars(ctx: RunContext, knowledge_dir: Optional[str] = None) -> Dict
         "CEP_STARTED": ctx.started_str,
         "CEP_PLUGIN_VERSION": CEP_VERSION,
     }
+
+    # An authored test presents its author's language and time zone, so the
+    # authoring host's own settings are the last source of cep_browser. Derived
+    # values, authoring only (constitution V); a check never gets them.
+    if ctx.config.authoring:
+        for name, value in (("CEP_HOST_LOCALE", host_locale(os.environ.get("LANG"))),
+                            ("CEP_HOST_TIMEZONE", host_timezone(os.environ.get("TZ")))):
+            if value:
+                env[name] = value
 
     if ctx.config.debug:
         env["DEBUG"] = "1"
@@ -1467,9 +1526,17 @@ def leftover_entries(before: Set[str], after: Set[str]) -> List[str]:
 # Podman command construction
 # ---------------------------------------------------------------------------
 
-# Images older than cep_model (before spec 033) still get a shell; a chosen
-# OPENCODE_MODEL is then only reported as not preselected.
+# cep_browser resolves the session's browser language and time zone; an invalid
+# value ends the session before the prompt (exit 2). Its exports are captured
+# first: `eval "$(…)" || exit` would see eval's status, not cep_browser's.
+# Images older than cep_browser (spec 035) or cep_model (spec 033) still get a
+# shell; what was chosen is then only reported as having no effect.
 AUTHORING_SHELL_START = (
+    'if command -v cep_browser >/dev/null; then '
+    'exports="$(cep_browser env)" || exit 2; eval "$exports"; unset exports; '
+    'elif [ -n "${CEP_LOCALE:-}${CEP_TIMEZONE:-}" ]; then '
+    'echo "check_cep: warning: this image has no cep_browser; '
+    'CEP_LOCALE and CEP_TIMEZONE do not reach the exploration browser" >&2; fi; '
     'if command -v cep_model >/dev/null; then eval "$(cep_model env)"; '
     'elif [ -n "${OPENCODE_MODEL:-}" ]; then '
     'echo "check_cep: warning: this image has no cep_model; OPENCODE_MODEL is not preselected" >&2; fi; '

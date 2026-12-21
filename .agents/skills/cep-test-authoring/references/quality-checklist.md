@@ -1,12 +1,13 @@
 # Authoring Quality Checklist
 
-The scorable gate evaluated before a test may be packaged. **All ten items
+The scorable gate evaluated before a test may be packaged. **All twelve items
 are binary and all must be YES.** A single NO means the test is not ready —
 fix the cause, do not weaken the check to force a pass.
 
 The authoring session walks this list before invoking `cep_package`. The
 `cep_authoring` orchestrator's GATE checks only part of it mechanically: the
-consecutive clean runs, the critic verdict, and that `VERIFICATION.md` exists.
+consecutive clean runs, the critic verdict, that `VERIFICATION.md` exists, and
+`cep_browser verify`.
 
 | # | Gate item | Pass when… |
 |---|-----------|-----------|
@@ -19,7 +20,9 @@ consecutive clean runs, the critic verdict, and that `VERIFICATION.md` exists.
 | 7 | **Screenshots honored** | Each `@`-attached screenshot was tried as a vision template or replaced by a fresh crop; every template the test actually uses is in `assets/`. |
 | 8 | **Consecutive clean runs** | The required number of consecutive clean `npx playwright test` runs was achieved (default 2; recommend 3 for volatile sites). |
 | 9 | **Critic pass / resolved** | The independent critic verdict is `pass`, or every finding it raised has been explicitly resolved. The critic also flags apparent edits to the immutable intent region (convention-based, no hash). |
-| 10 | **VERIFICATION.md complete** | `VERIFICATION.md` exists with all mandatory sections (Verified / Assumed / Could not verify / Deviations / Human inspection advisory / Custom metrics), skimmable in 60 seconds. |
+| 10 | **VERIFICATION.md complete** | `VERIFICATION.md` exists with all mandatory sections (Verified / Assumed / Could not verify / Deviations / Human inspection advisory / Custom metrics / Browser), skimmable in 60 seconds. |
+| 11 | **Browser language and time zone** | `cep_browser verify` passes: `playwright.config.ts` carries each value of `cep_browser show` as the fallback of `CEP_LOCALE`/`CEP_TIMEZONE` and sets none that is not resolved. Every label the intent quotes is used as quoted, never as a translation; the site's own wording in the same language only where the quoted label does not exist, with a comment in the test and an entry under Deviations. |
+| 12 | **Start address** | The test opens the intent's `## Target URL` first; no other path, host or language version of the site. |
 
 If any item is NO, the test is **not** packaged. In orchestrator mode this
 consumes an iteration; the loop tries again up to the iteration cap and, if

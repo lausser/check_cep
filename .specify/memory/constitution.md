@@ -1,5 +1,23 @@
 <!--
-Sync Impact Report (2026-12-17, spec 034)
+Sync Impact Report (2026-12-18, spec 035)
+- Version change: 2.8.0 → 2.9.0 (MINOR: two new infrastructure variables,
+  authoring only, and the matching exception in Principle V)
+- Amended principles:
+  - IV. Container I/O Contract — "Environment variables": new reserved
+    names `CEP_HOST_LOCALE` and `CEP_HOST_TIMEZONE`, set only with
+    `--authoring`
+  - V. Security by Default — "no other host variable is forwarded" gets
+    one named exception: with `--authoring`, the language tag and time
+    zone derived from the host's `LANG` and time zone; `CEP_LOCALE` and
+    `CEP_TIMEZONE` given with `--environ` are not masked
+- Added sections: none
+- Removed sections: none
+- Templates requiring updates: none
+- Approval: Gerhard Lausser (maintainer), 2026-12-18, spec 035 plan review;
+  masking exception by maintainer decision of the same day
+- Follow-up TODOs: none
+
+Previous report (2026-12-17, spec 034)
 - Version change: 2.7.0 → 2.8.0 (MINOR: a new test-meta.json output key)
 - Amended principles:
   - IV. Container I/O Contract — "Output files": test-meta.json
@@ -395,6 +413,11 @@ sets itself are reserved and rejected for `--environ`. Key variables:
   (`CEP_VERSION`), passed on every run (reserved name). A plugin/image
   version mismatch is diagnostic only (`--debug`) and never changes
   the check result.
+- `CEP_HOST_LOCALE`, `CEP_HOST_TIMEZONE` — language tag and IANA time
+  zone derived from the authoring host's `LANG` and time zone, set only
+  with `--authoring` and only when the host yields a value (reserved
+  names). The authoring tools use them as the lowest-ranked source of a
+  test's browser language and time zone.
 
 **Exit-code protocol**: `run.py` MUST normalize its exit code to
 exactly one of:
@@ -451,9 +474,17 @@ privilege within the constraints of E2E browser testing:
 - Operator-supplied variables reach the container only when named
   explicitly, one `--environ` per variable; no other host variable
   is forwarded.
+  Exception: an `--authoring` session receives the language tag and the
+  time zone derived from the host's `LANG` and time zone
+  (`CEP_HOST_LOCALE`, `CEP_HOST_TIMEZONE`, Principle IV). They are not
+  secrets and are shown in the session's output. Check mode and `--shell`
+  forward neither.
 - Secret values (explicit `--environ` values, plugin credentials)
   MUST NOT appear in the container runtime's argv or in plugin log
   output, and MUST be masked in the Nagios output.
+  Exception: `CEP_LOCALE` and `CEP_TIMEZONE` are settings, not secrets,
+  and are shown unmasked; masking a short value such as a language
+  would cut it out of unrelated words.
 - Host-side file permissions MUST restrict artifact directories
   to the monitoring site user, with one exception: the local result
   tree is shared with the container user (a sub-UID of the site
@@ -530,4 +561,4 @@ proposals MUST verify compliance with the principles above.
 note confirming which principles were considered and how compliance
 was ensured.
 
-**Version**: 2.8.0 | **Ratified**: 2026-03-02 | **Last Amended**: 2026-12-17
+**Version**: 2.9.0 | **Ratified**: 2026-03-02 | **Last Amended**: 2026-12-18

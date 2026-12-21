@@ -37,6 +37,11 @@ The 60-second report: what this ideal test verifies, assumes, and cannot verify.
 
 Suggestions (not emitted): none.
 
+## Browser
+
+- Language: none resolved, so the test runs with Playwright's default `en-US`.
+- Time zone: none resolved, so the test runs in UTC.
+
 ## How it runs
 
 In its workspace: this folder plus the sample app's `journey/` folder next to

@@ -105,3 +105,40 @@ def test_vnc_display_start_runs_run_py_and_exports_display(tmp_path):
         f"PY cwd={home} args=-c import run; run.start_virtual_display()",
         f"DISPLAY=:1 cwd={work}",
     ]
+
+
+# Browser language and time zone (spec 035): the start evals cep_browser's
+# exports before the prompt; invalid values end the session there.
+
+def _browser_stub(tmp_path, body):
+    (tmp_path / "cep_browser").write_text("#!/bin/sh\n" + body)
+    (tmp_path / "cep_browser").chmod(0o755)
+    return [str(tmp_path)]
+
+
+def test_authoring_start_evals_cep_browser_exports(tmp_path):
+    import subprocess
+    path = _browser_stub(tmp_path, "[ \"$*\" = env ] || exit 9\n"
+                                   "echo 'check_cep: browser language en-US (intent)' >&2\n"
+                                   "echo \"export CEP_LOCALE='en-US'\"; echo 'unset CEP_TIMEZONE'\n")
+    script = cep.AUTHORING_SHELL_START.replace("exec bash -i", 'echo "$CEP_LOCALE|${CEP_TIMEZONE-unset}"')
+    assert script != cep.AUTHORING_SHELL_START
+    proc = subprocess.run(["bash", "-c", script], capture_output=True, text=True, timeout=30,
+                          env={"CEP_TIMEZONE": "UTC", "PATH": ":".join(path + ["/usr/bin", "/bin"])})
+    assert (proc.returncode, proc.stdout) == (0, "en-US|unset\n"), proc.stderr
+    assert proc.stderr == "check_cep: browser language en-US (intent)\n"
+
+
+def test_authoring_start_ends_before_the_prompt_on_invalid_values(tmp_path):
+    proc = _start({}, _browser_stub(tmp_path, "echo 'cep_browser: invalid' >&2\nexit 2\n"))
+    assert (proc.returncode, proc.stdout, proc.stderr) == (2, "", "cep_browser: invalid\n")
+
+
+def test_authoring_start_without_cep_browser_in_image():
+    """Older image: the shell starts; a warning only when the call named a value."""
+    assert _start({}, []).stderr == ""
+    for name in ("CEP_LOCALE", "CEP_TIMEZONE"):
+        proc = _start({name: "x"}, [])
+        assert (proc.returncode, proc.stdout) == (0, "CONTENT=unset\n")
+        assert proc.stderr == ("check_cep: warning: this image has no cep_browser; "
+                               "CEP_LOCALE and CEP_TIMEZONE do not reach the exploration browser\n")

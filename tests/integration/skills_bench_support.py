@@ -512,18 +512,26 @@ def judge_payload(task: BenchTask, pkg_dir: Path) -> str:
 
 
 def parse_verdict(raw: str) -> str:
-    """Same tolerant extraction as cep_authoring: whole JSON, else the last {...} block."""
+    """Same tolerant extraction as cep_authoring: whole JSON, else the last JSON
+    object with a verdict. Each "{" is tried as the start of an object, so braces
+    in the prose around it (a quoted `${balance}`) do not hide the verdict."""
     try:
-        return str(json.loads(raw).get("verdict", "")).lower()
-    except (ValueError, AttributeError):
-        pass
-    match = re.search(r"\{[\s\S]*\}", raw)
-    if match:
+        whole = json.loads(raw)
+    except ValueError:
+        whole = None
+    if isinstance(whole, dict):
+        return str(whole.get("verdict", "")).lower()
+    decoder, found = json.JSONDecoder(), None
+    start = raw.find("{")
+    while start != -1:
         try:
-            return str(json.loads(match.group(0)).get("verdict", "")).lower()
-        except (ValueError, AttributeError):
-            return ""
-    return ""
+            obj, _ = decoder.raw_decode(raw, start)
+        except ValueError:
+            obj = None
+        if isinstance(obj, dict) and "verdict" in obj:
+            found = obj
+        start = raw.find("{", start + 1)
+    return str(found["verdict"]).lower() if found else ""
 
 
 def run_judge(task: BenchTask, ws: Path, pkg_dir: Path, mounts: list[str]) -> str:
