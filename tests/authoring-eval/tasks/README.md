@@ -104,5 +104,7 @@ python3 tests/authoring-eval/bench_compare.py before after > tests/authoring-eva
 Before the first task the run checks that the model resolves with the expected
 effort and that the mounted skills are the selected source; otherwise it aborts
 with exit code 3 and writes nothing. Records go to `../results/<run-id>/`
-(`run.json` plus one `<Task>-r<N>.json` per run); an interrupted run resumes,
+(`run.json` plus one `<Task>-r<N>.json` per run, and `<Task>-r<N>-judge.txt`
+with the judge's raw answer, model name replaced, for each run that reached
+S3); an interrupted run resumes,
 skipping final records. Worst case per run: 8 tasks × 3 reps × 2700 s ≈ 18 h.

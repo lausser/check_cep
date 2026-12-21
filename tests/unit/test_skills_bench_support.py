@@ -295,6 +295,45 @@ def test_parse_verdict(raw, verdict):
     assert sb.parse_verdict(raw) == verdict
 
 
+def _stub_judge(monkeypatch, tmp_path, run):
+    monkeypatch.setattr(aes, "OPENCODE_MODEL", "in-house/secret-model")
+    monkeypatch.setattr(sb, "judge_payload", lambda task, pkg: "payload")
+    monkeypatch.setattr(sb.subprocess, "run", run)
+    return sb.load_tasks()[0], tmp_path / "ws", tmp_path / "pkg"
+
+
+def test_judge_answer_kept_next_to_the_record_without_the_model(monkeypatch, tmp_path):
+    out = '> critic · in-house/secret-model\nI read the test.\n{"verdict": "pass"}\n'
+    task, ws, pkg = _stub_judge(monkeypatch, tmp_path, lambda *a, **k: sb.subprocess.CompletedProcess(
+        a[0], 0, stdout=out, stderr="secret-model warmed up"))
+    path = sb.judge_answer_path(tmp_path / "run", task.name, 3)
+    assert path.name == f"{task.name}-r3-judge.txt"
+    assert sb.run_judge(task, ws, pkg, [], path) == "pass"
+    text = path.read_text()
+    assert '{"verdict": "pass"}' in text and "I read the test." in text
+    assert "exit 0" in text and "<model> warmed up" in text
+    assert sb.public_model_id("in-house/secret-model") in text
+    assert "secret-model" not in text and "in-house" not in text
+
+
+def test_judge_answer_kept_on_timeout(monkeypatch, tmp_path):
+    def run(cmd, **kw):
+        if cmd[:2] == ["podman", "rm"]:
+            return sb.subprocess.CompletedProcess(cmd, 0)
+        raise sb.subprocess.TimeoutExpired(cmd, kw["timeout"], output=b"half an answer", stderr=None)
+    task, ws, pkg = _stub_judge(monkeypatch, tmp_path, run)
+    path = tmp_path / "judge.txt"
+    assert sb.run_judge(task, ws, pkg, [], path) == ""
+    assert "timed out" in path.read_text() and "half an answer" in path.read_text()
+
+
+def test_judge_answer_not_written_without_a_path(monkeypatch, tmp_path):
+    task, ws, pkg = _stub_judge(monkeypatch, tmp_path, lambda *a, **k: sb.subprocess.CompletedProcess(
+        a[0], 0, stdout='{"verdict": "fail"}', stderr=""))
+    assert sb.run_judge(task, ws, pkg, []) == "fail"
+    assert not list(tmp_path.rglob("*judge*"))
+
+
 def test_skills_loaded_reads_skill_tool_parts(tmp_path):
     import sqlite3
     ws = tmp_path / "ws-T"

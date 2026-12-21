@@ -9,6 +9,15 @@ From 0.23.0 on, each release has a versioned heading
 
 ---
 
+## 0.35.1 — Unreleased
+
+### Tests
+
+- The skills benchmark keeps each judge answer as `<Task>-r<N>-judge.txt`
+  next to the run's record, model name replaced.
+
+---
+
 ## 0.35.0 — 2026-12-21 — Spec 035 — Browser Language and Time Zone
 
 An authored test now sees the page its author described. Before, the AI

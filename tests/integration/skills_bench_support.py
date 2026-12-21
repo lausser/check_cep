@@ -534,24 +534,67 @@ def parse_verdict(raw: str) -> str:
     return str(found["verdict"]).lower() if found else ""
 
 
-def run_judge(task: BenchTask, ws: Path, pkg_dir: Path, mounts: list[str]) -> str:
-    """S3: the frozen judge, as a read-only critic agent run; returns the verdict."""
+def judge_answer_path(run_dir: Path, task: str, rep: int) -> Path:
+    """Where the judge's answer of one run is kept: next to its TaskRun record."""
+    return run_dir / f"{task}-r{rep}-judge.txt"
+
+
+def redact_model(text: str, model_id: str) -> str:
+    """Hide the model in text bound for the public results (see public_model_id):
+    the full id becomes its hash, a provider or model name left over a placeholder."""
+    text = text.replace(model_id, public_model_id(model_id))
+    provider, _, model = model_id.partition("/")
+    for name, placeholder in ((model, "<model>"), (provider, "<provider>")):
+        if name:
+            text = text.replace(name, placeholder)
+    return text
+
+
+def write_judge_answer(path: Path, stdout: str, stderr: str, note: str = "") -> None:
+    """Keep the judge's raw answer, so a lost S3 point can be explained later
+    (asking the judge again gives a new answer, not this one)."""
+    parts = [f"# {note}\n"] if note else []
+    parts += ["=== STDOUT ===\n", stdout or "", "\n=== STDERR ===\n", stderr or ""]
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_text(redact_model("".join(parts), aes.OPENCODE_MODEL))
+
+
+def _text(output) -> str:
+    """TimeoutExpired carries bytes even with text=True."""
+    return output.decode(errors="replace") if isinstance(output, bytes) else (output or "")
+
+
+def run_judge(task: BenchTask, ws: Path, pkg_dir: Path, mounts: list[str],
+              answer_path: Optional[Path] = None) -> str:
+    """S3: the frozen judge, as a read-only critic agent run; returns the verdict.
+
+    With answer_path, the judge's stdout and stderr are written there.
+    """
     cmd = aes._podman_authoring_cmd(
         ws, f"{task.name}-judge", extra_volumes=list(mounts),
         command=["opencode", "run", "--agent", "critic", "-m", aes.OPENCODE_MODEL,
                  judge_payload(task, pkg_dir)])
     try:
         proc = subprocess.run(cmd, capture_output=True, text=True, timeout=JUDGE_TIMEOUT_S)
-    except subprocess.TimeoutExpired:
+    except subprocess.TimeoutExpired as exc:
         subprocess.run(["podman", "rm", "-f", aes._container_name(f"{task.name}-judge")],
                        capture_output=True, timeout=60)
+        if answer_path:
+            write_judge_answer(answer_path, _text(exc.stdout), _text(exc.stderr),
+                               f"judge timed out after {JUDGE_TIMEOUT_S} s")
         return ""
+    if answer_path:
+        write_judge_answer(answer_path, proc.stdout, proc.stderr, f"exit {proc.returncode}")
     return parse_verdict(proc.stdout or "")
 
 
 def score_task_run(task: BenchTask, ws: Path, result: RunResult,
-                   mounts: Optional[list[str]] = None) -> dict:
-    """S1-S5 for one task run: {"S1".."S5": bool|None, "custom_perfdata": [...], "notes": [...]}."""
+                   mounts: Optional[list[str]] = None,
+                   judge_answer: Optional[Path] = None) -> dict:
+    """S1-S5 for one task run: {"S1".."S5": bool|None, "custom_perfdata": [...], "notes": [...]}.
+
+    judge_answer: where to keep the judge's raw answer (judge_answer_path).
+    """
     scores = {k: None for k in ("S1", "S2", "S3", "S4", "S5")}
     notes: list[str] = []
     custom: list[str] = []
@@ -589,7 +632,7 @@ def score_task_run(task: BenchTask, ws: Path, result: RunResult,
     pkg_dir = _extract(pkg, runs / "inspect")
 
     # S3: frozen judge.
-    verdict = run_judge(task, ws, pkg_dir, mounts or [])
+    verdict = run_judge(task, ws, pkg_dir, mounts or [], judge_answer)
     scores["S3"] = verdict == "pass"
     if not scores["S3"]:
         notes.append(f"S3: judge verdict {verdict or 'unparseable'!r}")

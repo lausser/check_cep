@@ -126,7 +126,8 @@ def test_skills_bench(task, rep, bench, tmp_path):
         sb.write_task_run(run_dir, task, rep, record)
         pytest.fail(f"{task.name} r{rep}: infra_error — rerun:\n{result.combined_output[-1500:]}")
 
-    scored = sb.score_task_run(task, ws, result, bench["mounts"])
+    scored = sb.score_task_run(task, ws, result, bench["mounts"],
+                               sb.judge_answer_path(run_dir, task.name, rep))
     record.update(scores={k: scored[k] for k in ("S1", "S2", "S3", "S4", "S5")},
                   custom_perfdata=scored["custom_perfdata"], notes=scored["notes"])
     # Read inside the test: tmp_path (the workspace) is gone afterwards.
