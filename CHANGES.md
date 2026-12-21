@@ -9,7 +9,7 @@ From 0.23.0 on, each release has a versioned heading
 
 ---
 
-## 0.35.1 — Unreleased — Cookie dialogs that appear only sometimes
+## 0.35.1 — 2026-12-21 — Cookie dialogs that appear only sometimes
 
 An authored test no longer skips a cookie dialog that its intent requires, and it
 handles one the intent tolerates however late it appears. In an acceptance
