@@ -20,6 +20,7 @@ golden intent→test pair exists for it (`golden/<Capability>/`).
 |---|---|---|---|
 | Multi-page distraction navigation (flagship) | `journey/` (landing → onlinebanking → login → dashboard) | 020 FR-006/008 | ✅ `MultiPageJourney` |
 | Sometimes-present consent dialog (per-context first visit) | `probes/consent-first-visit/` | 020 FR-006 | ✅ `ConsentFirstVisit` |
+| Consent dialog on about half of all loads, after a delay (tolerated by the intent) | `probes/consent-sometimes/` | 0.35.1 | ✅ `ConsentSometimes` |
 | Ambiguous elements → locator disambiguation | `probes/ambiguous-elements/` | 020 FR-006/008 | ✅ `AmbiguousElements` |
 | Icon-only / no stable locator → image fallback | `probes/no-stable-locator/` | 020 FR-008 | ✅ `NoStableLocator` |
 | Stable vs. dynamic value (capture discipline) | `probes/stable-vs-dynamic/` | 020 FR-006/009 | ✅ `StableVsDynamic` |

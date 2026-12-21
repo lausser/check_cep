@@ -73,3 +73,28 @@ def test_start_address_rule_stays_in_the_critic_prompt_and_the_skill():
     assert "The test starts at the intent's Target URL" in rules
     assert "The test must open the intent's `## Target URL` first." in critic
     assert "the test starts at the intent's Target URL (point 9)" in critic
+
+
+def test_consent_dialog_rules_stay_in_the_critic_prompt_and_the_skill():
+    """The AI saw a shop's cookie dialog only once, because its exploration
+    session kept the consent cookie, and wrote a test that skips the dialog when
+    absent although a success criterion required it; sites that show it only
+    sometimes need the tolerant form (2026-12-21)."""
+    skill = ROOT / ".agents" / "skills" / "cep-test-authoring"
+
+    def flat(path):
+        return " ".join(path.read_text().split())
+    rules = flat(skill / "SKILL.md")
+    assert "judge whether a dialog appears in fresh sessions" in rules
+    assert "`references/consent-dialogs.md`" in rules
+    consent = flat(skill / "references" / "consent-dialogs.md")
+    assert "`playwright-cli -s=fresh1 open <url>`" in consent
+    assert "page.addLocatorHandler" in consent and "**Conflict**: do not make the test tolerant" in consent
+    critic = flat(skill / "references" / "critic-prompt.md")
+    assert "Skipping it when it is absent" in critic
+    assert "A tolerant test without that record is a failure." in critic
+    assert "required or tolerated as the intent says (point 10)" in critic
+    checklist = flat(skill / "references" / "quality-checklist.md")
+    assert "All thirteen items" in checklist and "Consent dialog as the intent says" in checklist
+    template = flat(skill / "references" / "intent-template.ai")
+    assert "If a cookie dialog appears, accept it." in template

@@ -85,6 +85,26 @@ test.describe('probe routes', () => {
     await expect(page.locator('#consent')).toBeHidden();
   });
 
+  test('consent-sometimes shows its dialog on some loads, late, and not on others', async ({ page }) => {
+    const dialog = page.getByRole('dialog', { name: 'Cookie consent' });
+    const seen = new Set<string>();
+    for (let i = 0; i < 20 && seen.size < 2; i++) {
+      await page.goto(pageUrl('probes/consent-sometimes/index.html'));
+      // Never visible right after loading: it appears 0.3-1.5 s later, if at all.
+      await expect(dialog).toBeHidden();
+      const shown = await dialog.waitFor({ state: 'visible', timeout: 2500 }).then(() => true, () => false);
+      seen.add(shown ? 'shown' : 'not shown');
+      // The button comes after the dialog: a shown dialog then covers it.
+      await expect(page.getByRole('button', { name: 'Open statement' })).toBeVisible();
+      if (shown) {
+        await expect(dialog).toBeVisible();
+        await dialog.getByRole('button', { name: 'Accept all' }).click();
+        await expect(dialog).toBeHidden();
+      }
+    }
+    expect([...seen].sort()).toEqual(['not shown', 'shown']);
+  });
+
   test('ambiguous "Add to cart" matches many nodes; a scoped locator resolves one', async ({ page }) => {
     await page.goto(pageUrl('probes/ambiguous-elements/index.html'));
     expect(await page.getByRole('button', { name: 'Add to cart' }).count()).toBeGreaterThan(1);

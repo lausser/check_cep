@@ -53,6 +53,7 @@ from authoring_eval_support import (
 POSITIVE_CASES = [
     EvalCase("MultiPageJourney", expects_value=True),
     EvalCase("ConsentFirstVisit"),
+    EvalCase("ConsentSometimes"),
     EvalCase("AmbiguousElements"),
     EvalCase("StableVsDynamic", expects_value=True),
     EvalCase("AsyncLoading", expects_value=True),

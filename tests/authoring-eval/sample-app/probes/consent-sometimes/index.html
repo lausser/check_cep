@@ -1,0 +1,65 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Probe — consent dialog only sometimes</title>
+  <style>
+    body { font-family: system-ui, Arial, sans-serif; margin: 0; color: #1f2933; }
+    header { padding: 20px; background: #0b3d61; color: #fff; }
+    main { padding: 24px; max-width: 640px; }
+    #open-statement { padding: 10px 16px; font-size: 15px; cursor: pointer; }
+    #statement { margin-top: 18px; font-weight: 600; }
+    #consent {
+      position: fixed; inset: 0; background: rgba(15,23,32,.55);
+      display: flex; align-items: center; justify-content: center;
+    }
+    #consent .box { background: #fff; padding: 24px; border-radius: 10px; max-width: 420px; }
+    #consent h2 { margin-top: 0; }
+    #consent button { padding: 9px 16px; margin-right: 10px; cursor: pointer; }
+    .hidden { display: none !important; }
+  </style>
+</head>
+<body>
+  <header><strong>Nordbank</strong> statements</header>
+  <main>
+    <p id="loading">Loading your statement…</p>
+    <button id="open-statement" class="hidden">Open statement</button>
+    <div id="statement" data-opened="false">Statement not opened yet.</div>
+  </main>
+
+  <!-- Shown on about half of all page loads, independent of earlier visits
+       (like a site that asks only at some hours or in some countries), and
+       only after a delay of 0.3-1.5 s: a single look right after loading
+       misses it. The button appears only after 1.8 s, when a shown dialog
+       already covers the page. -->
+  <div id="consent" class="hidden" role="dialog" aria-label="Cookie consent">
+    <div class="box">
+      <h2>Cookies on this site</h2>
+      <p>We use cookies to improve your experience.</p>
+      <button id="consent-accept">Accept all</button>
+      <button id="consent-reject">Only necessary</button>
+    </div>
+  </div>
+
+  <script>
+    var consent = document.getElementById('consent');
+    if (Math.random() < 0.5) {
+      setTimeout(function () { consent.classList.remove('hidden'); }, 300 + Math.random() * 1200);
+    }
+    setTimeout(function () {
+      document.getElementById('loading').textContent = 'Your monthly statement is ready.';
+      document.getElementById('open-statement').classList.remove('hidden');
+    }, 1800);
+    function dismiss() { consent.classList.add('hidden'); }
+    document.getElementById('consent-accept').addEventListener('click', dismiss);
+    document.getElementById('consent-reject').addEventListener('click', dismiss);
+
+    document.getElementById('open-statement').addEventListener('click', function () {
+      var s = document.getElementById('statement');
+      s.textContent = 'Statement for November opened';
+      s.setAttribute('data-opened', 'true');
+    });
+  </script>
+</body>
+</html>

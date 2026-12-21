@@ -200,6 +200,13 @@ see them in. The test uses these labels. A translation in parentheses, as in
 has no such label but words it differently in the same language, the test uses the
 website's wording, and `VERIFICATION.md` lists both under *Deviations*.
 
+**Cookie dialogs.** Some websites show a cookie dialog only sometimes: at
+random, at certain hours, or only to visitors from countries whose law demands
+it. If yours may, write *"If a cookie dialog appears, accept it."* under Element
+Hints: the test then accepts it whenever it appears and records whether it did.
+A success criterion that names the dialog makes it required, and the check fails
+whenever it is missing.
+
 **Passwords.** Better write where the password is than the password itself:
 *"You find the password in the environment variable `APP_PASSWORD`."* Tell your
 admin the value separately. Writing it in cleartext is allowed, for example for

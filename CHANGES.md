@@ -9,7 +9,27 @@ From 0.23.0 on, each release has a versioned heading
 
 ---
 
-## 0.35.1 — Unreleased
+## 0.35.1 — Unreleased — Cookie dialogs that appear only sometimes
+
+An authored test no longer skips a cookie dialog that its intent requires, and it
+handles one the intent tolerates however late it appears. In an acceptance
+session the AI saw a shop's dialog only once, because its exploration browser had
+kept the consent cookie, and wrote a test that went on without it.
+
+### Changed
+
+- **Authoring skill**: the AI checks a consent dialog in fresh browser sessions
+  (a new session name each time) and counts how often it appeared. A success
+  criterion that names the dialog makes it required; otherwise the test accepts
+  it whenever it appears
+  (`page.addLocatorHandler`) and records `consent_dialog: shown` or `not shown`.
+  A required dialog that was missing is reported under Deviations with a
+  proposed wording, never made optional (`references/consent-dialogs.md`).
+- **Critic**: new point 10 fails a test that skips a required dialog, or that
+  tolerates one with a single look after loading or without recording it.
+  Quality checklist item 13 says the same.
+- **Intent template and docs**: how to write a dialog the site may not always
+  show: *"If a cookie dialog appears, accept it."*
 
 ### Fixed
 
@@ -23,6 +43,8 @@ From 0.23.0 on, each release has a versioned heading
 
 ### Tests
 
+- Sample app probe `probes/consent-sometimes/` (dialog on about half of all
+  loads, after a delay) with the golden case `ConsentSometimes` and a smoke test.
 - The skills benchmark keeps each judge answer as `<Task>-r<N>-judge.txt`
   next to the run's record, model name replaced.
 

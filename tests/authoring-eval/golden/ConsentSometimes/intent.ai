@@ -1,0 +1,39 @@
+# Test Intent: ConsentSometimes
+
+Site: nordbank-probes
+Requested by: monitoring team
+Date: 2026-12-21
+
+## Target URL
+
+Open the file `probes/consent-sometimes/index.html`.
+
+## Desired Flow
+
+I opened the statements page. A cookie dialog came up a moment later and I
+clicked "Accept all". Then I clicked "Open statement" and saw the statement
+text. When I tried again later, the dialog did not come up at all.
+
+## Element Hints
+
+- If a cookie dialog appears, accept it. The site does not always show it.
+- The button is labelled "Open statement".
+
+## Values to Capture
+
+(none)
+
+## Success Criteria
+
+The statement is opened: its text says "Statement for November opened".
+
+<!-- ═══════════════════════════════════════════════════════════════
+     DO NOT ALTER THE LINES ABOVE once this document has initiated
+     test development. Only the Lessons Learned section below may be
+     extended by authoring sessions.
+     ═══════════════════════════════════════════════════════════════ -->
+
+## Lessons Learned
+
+<!-- Reserved for authoring sessions. Do not fill this in.
+     Entries below are added automatically from real testing attempts. -->

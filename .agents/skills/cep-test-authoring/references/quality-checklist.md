@@ -1,6 +1,6 @@
 # Authoring Quality Checklist
 
-The scorable gate evaluated before a test may be packaged. **All twelve items
+The scorable gate evaluated before a test may be packaged. **All thirteen items
 are binary and all must be YES.** A single NO means the test is not ready —
 fix the cause, do not weaken the check to force a pass.
 
@@ -23,6 +23,7 @@ consecutive clean runs, the critic verdict, that `VERIFICATION.md` exists, and
 | 10 | **VERIFICATION.md complete** | `VERIFICATION.md` exists with all mandatory sections (Verified / Assumed / Could not verify / Deviations / Human inspection advisory / Custom metrics / Browser), skimmable in 60 seconds. |
 | 11 | **Browser language and time zone** | `cep_browser verify` passes: `playwright.config.ts` carries each value of `cep_browser show` as the fallback of `CEP_LOCALE`/`CEP_TIMEZONE` and sets none that is not resolved. Every label the intent quotes is used as quoted, never as a translation; the site's own wording in the same language only where the quoted label does not exist, with a comment in the test and an entry under Deviations. |
 | 12 | **Start address** | The test opens the intent's `## Target URL` first; no other path, host or language version of the site. |
+| 13 | **Consent dialog as the intent says** | Checked in fresh sessions (count under Verified). Required when a success criterion names it; otherwise handled whenever it appears (`page.addLocatorHandler`) and recorded as shown or not shown. A required dialog missing in a fresh session is listed under Deviations, not made optional. See `consent-dialogs.md`. |
 
 If any item is NO, the test is **not** packaged. In orchestrator mode this
 consumes an iteration; the loop tries again up to the iteration cap and, if

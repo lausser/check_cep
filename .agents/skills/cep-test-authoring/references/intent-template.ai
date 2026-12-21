@@ -23,7 +23,11 @@ test application); the session will warn you.>
 
 <Optional. Anything you noticed about the pages that could help:
 button labels, unusual layouts, things that appear only sometimes,
-where on the page things are. You can attach small screenshots of
+where on the page things are.
+A cookie dialog that the site may not always show (at random, at certain
+hours, only in some countries): write "If a cookie dialog appears, accept
+it." Naming the dialog under Success Criteria makes the check fail
+whenever it is missing. You can attach small screenshots of
 elements (crop them tightly around the button/field) and reference
 them here by filename with a leading @, e.g.:
 "the login button looks like `@assets/login-button.png`" (the backticks

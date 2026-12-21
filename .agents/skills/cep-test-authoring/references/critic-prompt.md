@@ -85,6 +85,17 @@ Check, specifically:
    also when a comment or `VERIFICATION.md` explains it. Not a failure: a
    redirect, a page reached from the start page, a local file of the intent
    served by a local web server, or the same address taken from a variable.
+10. **Cookie and consent dialogs.** Some sites show such a dialog only
+   sometimes (at random, at certain hours, in certain countries).
+   - A success criterion names the dialog: the test must fail when it does
+     not appear. Skipping it when it is absent (an `if`, a `.catch`, a short
+     wait that gives up) is a weakened assertion (point 2).
+   - The intent says it appears only sometimes, or "if it appears", or does
+     not mention it: accepting it only when it appears is correct. Then the
+     test must handle it whenever it appears during the flow (for example
+     `page.addLocatorHandler`), not with a single look such as `isVisible()`
+     after loading, and must record whether it appeared (an annotation or an
+     output line). A tolerant test without that record is a failure.
 
 Return **only** a JSON object, no prose around it, of exactly this shape:
 
@@ -107,7 +118,8 @@ Rules for the verdict:
   test is deterministic, no secrets leak (see point 5), the custom
   perfdata matches the requests (point 6), every quoted label is used as
   quoted (point 7) or reworded in the same language with a comment, the
-  browser language and time zone match the identity (point 8), and the test starts at the intent's Target URL (point 9).
+  browser language and time zone match the identity (point 8), and the test starts at the intent's Target URL (point 9), and a consent dialog
+  is required or tolerated as the intent says (point 10).
   `findings` may still list low-severity notes.
 - `"fail"` if any of the above is violated. Put each violation in
   `findings`. Do not soften a `fail` into a `pass` — a false pass defeats the

@@ -24,10 +24,8 @@ variables/  pages/     optional: shared test data, local HTML pages
 VERIFICATION.md  README.md  .env
 ```
 
-- Write files directly in the workspace. Do not create a `<TestName>/` or site-named subfolder;
-  the intent's `Site:` line is information only.
-- Probe scripts, trial screenshots, notes and Playwright output go to `/home/pwuser/scratch/`.
-  check_cep warns about every other new file.
+- Write files directly in the workspace, in no `<TestName>/` or site-named subfolder.
+- Probe scripts, screenshots, notes, Playwright output: `/home/pwuser/scratch/` (others warned).
 - Site knowledge lives in `$CEP_KNOWLEDGE_FILE` (`/home/pwuser/knowledge/KNOWLEDGE.md`), outside
   the workspace. Do not create a `KNOWLEDGE.md` in the workspace.
 
@@ -65,8 +63,7 @@ nobody asked for is noise they have to find and remove.
 1. Read `<TestName>.ai`. It needs the `# Test Intent:` title, `## Target URL`, `## Desired Flow`,
    `## Success Criteria` and a `## Lessons Learned` heading. If one is missing, stop and name it.
 2. Every `@file` reference must exist in the workspace. If one is missing, stop and name it.
-3. Read `$CEP_KNOWLEDGE_FILE`. Earlier sessions may already have solved the consent dialog, the
-   login or the timing.
+3. Read `$CEP_KNOWLEDGE_FILE`: earlier sessions may have solved consent, login or timing.
 4. If the workspace already has a test, read it, its `VERIFICATION.md` and the Lessons Learned,
    then improve it in place.
 5. If the intent contains a password in cleartext, say so and ask once whether to use an
@@ -91,6 +88,10 @@ start `VERIFICATION.md` with the exact line `CEP-AUTHORING: REFUSED` (no Markdow
 of the intent. When only a detail is open (credentials source, consent dialog, a stable signal,
 layout variant), ask one concrete question with a recommended default; unattended, choose it and
 record it under Assumed.
+
+**Consent dialogs.** One `playwright-cli` session keeps its cookies: judge whether a dialog
+appears in fresh sessions (a new `-s=<name>` for each look). A success criterion naming it
+makes it required; otherwise handle it whenever it appears. See `references/consent-dialogs.md`.
 
 **Start address.** The test starts at the intent's Target URL. If what the intent describes is
 found only at another address, refuse as above and propose that address in `## Revised intent`.
@@ -146,7 +147,7 @@ credential value in `VERIFICATION.md`, `README.md`, the knowledge file or the in
 ### RUN
 
 Run `npx playwright test --output /home/pwuser/scratch/test-results` until the required number of
-consecutive clean runs (default 2, 3 for volatile sites). Flakiness rarely shows on the first run.
+consecutive clean runs (default 2, 3 for volatile sites).
 
 ### COMPARE
 
@@ -157,9 +158,8 @@ A green test that skips a criterion is not done.
 
 Pass every item of `references/quality-checklist.md` before packaging.
 
-- Everything above the "DO NOT ALTER THE LINES ABOVE" marker in the intent is the author's. If a
-  criterion looks wrong, propose a change to the operator and record it in `VERIFICATION.md`;
-  leave the text as it is.
+- Everything above the intent's "DO NOT ALTER THE LINES ABOVE" marker is the author's. Propose a
+  change to a criterion that looks wrong in `VERIFICATION.md`; leave the text as it is.
 - If a criterion cannot be met, report it as a finding. Checking less than the intent asks is a
   failed authoring, not a pass.
 - Critic: give `references/critic-prompt.md`, the intent, the output of `cep_browser show` and
@@ -185,8 +185,7 @@ runs the critic and `cep_package`.
 | `<TestName>.ai` → `## Lessons Learned` | dated bullets about this test: what was tried, what failed, what works |
 | `README.md` | optional notes about this one test |
 
-At the end of the session, add the new site-general findings to `$CEP_KNOWLEDGE_FILE`, short and
-durable: the next session for the site starts from yours. No credentials in any of them.
+At the end, add new site-general findings to `$CEP_KNOWLEDGE_FILE`, short; no credentials anywhere.
 
 ## Where to look
 
@@ -196,5 +195,6 @@ durable: the next session for the site starts from yours. No credentials in any 
 | The gate items | `references/quality-checklist.md` |
 | The critic's fixed prompt and verdict format | `references/critic-prompt.md` |
 | A blank intent | `references/intent-template.ai` |
+| A cookie or consent dialog: required or tolerated, and how | `references/consent-dialogs.md` |
 | A finished test: multi-page journey with login; stable vs dynamic values | `examples/MultiPageJourney/`, `examples/StableVsDynamic/` |
 | Vision functions, options, defaults | the `check-cep-vision` skill, `docs/api-reference.md` |
