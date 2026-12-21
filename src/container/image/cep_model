@@ -45,9 +45,20 @@ fi
 errfile=$(mktemp)
 trap 'rm -f "$errfile"' EXIT
 
-if ! models=$(opencode models --standalone 2>"$errfile"); then
-    fail "cannot list models: $(head -n 1 "$errfile")"
-fi
+# A cold `opencode models` can list the providers before they have all loaded
+# (exit 0, nothing on stderr); seen when containers start together or the CPU
+# is short. A model that is missing is therefore looked up again, up to three
+# lists in all; the second list was always complete in tests.
+base_id="${model_id%%#*}"
+for attempt in 1 2 3; do
+    if ! models=$(opencode models --standalone 2>"$errfile"); then
+        fail "cannot list models: $(head -n 1 "$errfile")"
+    fi
+    if printf '%s\n' "$models" | awk -v m="$base_id" \
+            '{ gsub(/^[ \t]+|[ \t]+$/, "") } $0 == m { found = 1 } END { exit !found }'; then
+        break
+    fi
+done
 if ! config=$(opencode debug config --standalone 2>"$errfile"); then
     fail "cannot read the configuration: $(head -n 1 "$errfile")"
 fi

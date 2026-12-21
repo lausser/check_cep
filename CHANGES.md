@@ -11,6 +11,16 @@ From 0.23.0 on, each release has a versioned heading
 
 ## 0.35.1 — Unreleased
 
+### Fixed
+
+- **Model not found on a busy or small host**: when the CPU is short (other
+  browser checks running, a VM with one or two vCPUs), a cold `opencode models`
+  can list the providers before they have all loaded. The preflight then
+  stopped with "model … does not resolve" (exit 2) although the model was
+  configured, and a second attempt worked. `cep_model` now lists again while
+  the model is missing, three lists at most; so does the skills benchmark's
+  model check.
+
 ### Tests
 
 - The skills benchmark keeps each judge answer as `<Task>-r<N>-judge.txt`

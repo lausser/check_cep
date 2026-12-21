@@ -466,3 +466,28 @@ def test_task_run_carries_outcome_fields_and_same_score(tmp_path):
     rec = json.loads(sb.task_run_path(tmp_path, task.name, 1).read_text())
     assert rec["score"] == 2 and rec["outcome"] == "packaged"
     assert {"outcome_note", "refusal_marker", "refusal_marker_note"} <= set(rec)
+
+
+@pytest.mark.parametrize("cold,listed", [(0, True), (2, True), (3, False)])
+def test_probe_script_lists_again_while_the_model_is_missing(tmp_path, cold, listed):
+    """The probe runs in one container, so a cold first list is listed again
+    there (cep_model does the same); three lists at most."""
+    bindir = tmp_path / "bin"
+    bindir.mkdir()
+    stub = bindir / "opencode"
+    stub.write_text(f"""#!/bin/sh
+case "$1" in
+  models) n=$(cat {tmp_path}/calls 2>/dev/null || echo 0); n=$((n + 1)); echo "$n" > {tmp_path}/calls
+          if [ "$n" -le {cold} ]; then echo "opencode/big-pickle"; else printf 'in-house/bench-model\\nopencode/big-pickle\\n'; fi ;;
+  debug)  echo '[]' ;;
+esac
+""")
+    stub.chmod(0o755)
+    cmd = sb._opencode_probe_cmd("img", [], {"OPENCODE_MODEL": "in-house/bench-model#fast"})
+    proc = sb.subprocess.run(["bash", "-c", cmd[-1]], capture_output=True, text=True, timeout=30,
+                             env={"PATH": f"{bindir}:/usr/bin:/bin",
+                                  "OPENCODE_MODEL": "in-house/bench-model#fast"})
+    models, config = proc.stdout.split("@@CEP_SPLIT@@")
+    assert ("in-house/bench-model" in sb.parse_models_output(models)) is listed
+    assert int((tmp_path / "calls").read_text()) == min(cold + 1, 3)
+    assert config.strip() == "[]"

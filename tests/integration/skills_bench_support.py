@@ -304,6 +304,17 @@ def effort_from_debug_config(text: str, model_id: str) -> Optional[str]:
     return effort
 
 
+# Lists the models again while OPENCODE_MODEL is missing, three lists at most:
+# a cold `opencode models` can list the providers before they have all loaded
+# (exit 0, nothing on stderr), as cep_model also allows for. Inline, so the
+# check works on images without cep_model.
+_OPENCODE_PROBE_SCRIPT = (
+    'm="${OPENCODE_MODEL%%#*}"; for i in 1 2 3; do out=$(opencode models --standalone); '
+    """printf '%s\\n' "$out" | awk -v m="$m" '{ gsub(/^[ \\t]+|[ \\t]+$/, "") } """
+    """$0 == m { f = 1 } END { exit !f }' && break; done; """
+    """printf '%s\\n' "$out"; echo '@@CEP_SPLIT@@'; opencode debug config --standalone""")
+
+
 def _opencode_probe_cmd(image: str, mounts: list[str], env: dict[str, str]) -> list[str]:
     volumes = list(mounts)
     env_flags = []
@@ -313,8 +324,7 @@ def _opencode_probe_cmd(image: str, mounts: list[str], env: dict[str, str]) -> l
         env_flags += ["--env", f"OPENCODE_CONFIG={aes.OPENCODE_CONFIG_CONTAINER_PATH}"]
     for key, value in env.items():
         env_flags += ["--env", f"{key}={value}"]
-    script = ("opencode models --standalone; echo '@@CEP_SPLIT@@'; "
-              "opencode debug config --standalone")
+    script = _OPENCODE_PROBE_SCRIPT
     return ["podman", "run", "--rm", "--network=none",
             f"--userns=keep-id:uid={aes.CONTAINER_UID},gid={aes.CONTAINER_GID}",
             "--security-opt", "label=disable",

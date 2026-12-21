@@ -57,7 +57,7 @@ def run(tmp_path):
     (tmp_path / "models.txt").write_text(MODELS_OUTPUT)
     (tmp_path / "debug.json").write_text(_debug_config(MODEL_HIGH))
 
-    def _run(cmd, model=None, debug=None, fail=None):
+    def _run(cmd, model=None, debug=None, fail=None, extra_env=None):
         if debug is not None:
             (tmp_path / "debug.json").write_text(debug)
         env = {"PATH": f"{bindir}:/usr/bin:/bin", "STUB_DIR": str(tmp_path)}
@@ -65,6 +65,7 @@ def run(tmp_path):
             env["OPENCODE_MODEL"] = model
         if fail:
             env["STUB_FAIL"] = fail
+        env.update(extra_env or {})
         return subprocess.run(["bash", str(CEP_MODEL), cmd], capture_output=True, text=True,
                               env=env, timeout=30)
     return _run
@@ -201,3 +202,29 @@ def test_malformed_model_id_is_refused(run, model):
     assert (proc.returncode, proc.stdout) == (0, "")
     assert "is not of the form provider/model[#variant]" in proc.stderr
     assert run("check", model=model).returncode == 2
+
+
+# A cold `opencode models` (2.5.1) once listed providers before the overlay had
+# loaded: exit 0, empty stderr, the model missing (2026-12-21, reproduced with
+# parallel starts and with --cpus 0.5). cep_model lists again, three lists at most.
+COLD_STUB = """#!/bin/sh
+case "$1" in
+  models) n=$(cat "$STUB_DIR/calls" 2>/dev/null || echo 0); n=$((n + 1)); echo "$n" > "$STUB_DIR/calls"
+          if [ "$n" -le "$STUB_COLD" ]; then echo "opencode/big-pickle"; else cat "$STUB_DIR/models.txt"; fi ;;
+  debug)  cat "$STUB_DIR/debug.json" ;;
+  *)      exit 99 ;;
+esac
+"""
+
+
+@pytest.mark.parametrize("cold,code,calls", [(0, 0, 1), (1, 0, 2), (2, 0, 3), (3, 2, 3)])
+def test_check_lists_again_while_the_model_is_missing(run, tmp_path, cold, code, calls):
+    (tmp_path / "bin" / "opencode").write_text(COLD_STUB)
+    proc = run("check", model="in-house/bench-model", extra_env={"STUB_COLD": str(cold)})
+    assert proc.returncode == code, proc.stderr
+    assert int((tmp_path / "calls").read_text()) == calls
+    if code:
+        assert proc.stderr == ("cep_model: model 'in-house/bench-model' does not resolve; "
+                               "available providers: opencode\n")
+    else:
+        assert proc.stdout == "model=in-house/bench-model effort=high\n"
