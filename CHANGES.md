@@ -9,7 +9,7 @@ From 0.23.0 on, each release has a versioned heading
 
 ---
 
-## 0.35.0 — Unreleased — Spec 035 — Browser Language and Time Zone
+## 0.35.0 — 2026-12-21 — Spec 035 — Browser Language and Time Zone
 
 An authored test now sees the page its author described. Before, the AI
 explored without a language while the test ran as `en-US`, so on a website that
