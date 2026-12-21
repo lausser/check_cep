@@ -40,6 +40,14 @@ kept the consent cookie, and wrote a test that went on without it.
   configured, and a second attempt worked. `cep_model` now lists again while
   the model is missing, three lists at most; so does the skills benchmark's
   model check.
+- **Unattended session that never ended**: OpenCode does not end a session
+  while a command it started in the background still runs. An AI that
+  explored a local page through a web server of its own (`playwright-cli`
+  refuses `file:` URLs) had written its test, then waited for that server
+  until the harness killed it. `cep_authoring` now stops such jobs once the
+  session has waited 300 s for them with no other output
+  (`CEP_BACKGROUND_GRACE`) and goes on with the session's result; the skill
+  tells the AI to stop what it started in the background.
 
 ### Tests
 

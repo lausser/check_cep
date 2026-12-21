@@ -95,9 +95,20 @@ CRITIC_PROMPT="$SKILL_DIR/references/critic-prompt.md"
 
 log() { echo "$*"; }        # one line per phase transition, on stdout
 
+# `opencode run` does not exit while a background job of its session runs: a
+# web server the AI started in the background (playwright-cli refuses file:
+# URLs) kept a finished session waiting until the harness killed it. Once the
+# session's last line is OpenCode's "waiting for N background job(s)" and
+# nothing follows for this many seconds, the session gets SIGINT, which stops
+# and removes those jobs.
+BACKGROUND_GRACE="${CEP_BACKGROUND_GRACE:-300}"
+case "$BACKGROUND_GRACE" in ''|*[!0-9]*) BACKGROUND_GRACE=300;; esac
+AUTHOR_PID=""
+
 # --- interruption handling --------------------------------------------------
 on_interrupt() {
     echo "cep_authoring: interrupted — stopping; workspace left inspectable at $TESTDIR" >&2
+    [ -n "$AUTHOR_PID" ] && kill -INT "$AUTHOR_PID" 2>/dev/null
     exit 3
 }
 trap on_interrupt INT TERM
@@ -172,6 +183,41 @@ preflight() {
 }
 
 # --- AUTHOR -----------------------------------------------------------------
+# Runs the AUTHOR `opencode run` from the workspace with $1 as prompt; its
+# output passes through unchanged and is copied to a file for the check
+# against a session left waiting for its background jobs (BACKGROUND_GRACE).
+# Returns opencode's exit code, 0 when the session was stopped in that wait.
+run_author_session() {
+    local out pid rc bytes last size=-1 changed=$SECONDS stopped=0 i
+    out="$(mktemp "${TMPDIR:-/tmp}/cep-author.XXXXXX")"
+    # Without job control a background command ignores SIGINT: reset it.
+    ( trap - INT TERM; cd "$WORKSPACE" && exec opencode run -m "$MODEL" "$1" ) \
+        > >(tee -a "$out") 2> >(tee -a "$out" >&2) &
+    pid=$!; AUTHOR_PID=$pid
+    while kill -0 "$pid" 2>/dev/null; do
+        sleep 1
+        bytes="$(wc -c < "$out")"
+        [ "$bytes" != "$size" ] && { size=$bytes; changed=$SECONDS; continue; }
+        [ $((SECONDS - changed)) -ge "$BACKGROUND_GRACE" ] || continue
+        last="$(tail -n 1 "$out" | sed 's/\x1b\[[0-9;]*m//g')"
+        case "$last" in
+            "waiting for "[0-9]*" background job"*)
+                log "NOTE: the session waited ${BACKGROUND_GRACE}s for its background jobs" \
+                    "(e.g. a web server it started); stopping them"
+                stopped=1
+                kill -INT "$pid" 2>/dev/null
+                for i in $(seq 30); do kill -0 "$pid" 2>/dev/null || break; sleep 1; done
+                kill -TERM "$pid" 2>/dev/null
+                break ;;
+        esac
+    done
+    wait "$pid"; rc=$?
+    AUTHOR_PID=""
+    rm -f "$out"
+    [ "$stopped" -eq 1 ] && return 0
+    return "$rc"
+}
+
 # Headless opencode writes/edits the test folder, loading the authoring skill.
 # $1 = iteration, $2/$3 = heading and text of the previous iteration's
 # feedback (both empty in iteration 1; the heading may be empty). Returns 3 only when
@@ -249,7 +295,7 @@ followed by the sections '## Reason' and '## Revised intent', and stop."
 
 ${heading:+$heading
 }$feedback"
-    ( cd "$WORKSPACE" && opencode run -m "$MODEL" "$prompt" )
+    run_author_session "$prompt"
     AUTHOR_RC=$?
     log "[iter $iter/$MAX_ITER] AUTHOR: opencode exited $AUTHOR_RC"
     if [ "$AUTHOR_RC" -eq 3 ]; then

@@ -73,7 +73,8 @@ _OPENCODE_STUB = r'''#!/usr/bin/env python3
 # its prompt in <tmp>/author-prompts/<n>.txt and follows plan entry n (the
 # last entry repeats): "writes_test", "verification" (VERIFICATION.md text,
 # written byte-exact), "append" (added to an existing VERIFICATION.md),
-# "sleep" (s), "exit".
+# "stderr" (text written first), "sleep" (s), "then" (stdout line printed
+# after the sleep), "sleep_after" (s), "exit".
 import glob, json, os, sys, time
 TMP = %(tmp)r
 cfg = json.load(open(os.path.join(TMP, "stub.json")))
@@ -111,7 +112,12 @@ if plan.get("verification") is not None:
 if plan.get("append") is not None:
     with open("VERIFICATION.md", "a", newline="") as f:
         f.write(plan["append"])
+if plan.get("stderr"):
+    sys.stderr.write(plan["stderr"]); sys.stderr.flush()
 time.sleep(plan.get("sleep", 0))
+if plan.get("then"):
+    print(plan["then"], flush=True)
+time.sleep(plan.get("sleep_after", 0))
 sys.exit(plan.get("exit", 0))
 '''
 
@@ -1066,3 +1072,35 @@ def test_author_prompt_names_the_browser_values(tmp_path):
     prompt = (tmp_path / "author-prompts" / "1.txt").read_text()
     assert "`cep_browser show`" in prompt and "CEP_LOCALE/CEP_TIMEZONE" in prompt
     assert "only the labels the intent quotes, never their translations" in prompt
+
+
+# --- a session left waiting for its background jobs ---------------------------
+
+WAITING = "\x1b[90mwaiting for 1 background job\x1b[0m\n"
+
+
+def test_session_waiting_for_background_jobs_is_stopped(tmp_path):
+    """A web server the AI left running kept `opencode run` waiting until the
+    harness limit; after the grace period the session is stopped and its turn
+    counts as finished."""
+    intent = _workspace(tmp_path)
+    start = time.monotonic()
+    out, code = _run(intent, args=["-n", "1", "-r", "1"], tmp_path=tmp_path,
+                     env_extra={"CEP_BACKGROUND_GRACE": "2"},
+                     author_plan=[{"writes_test": True, "stderr": WAITING, "sleep": 50}])
+    assert time.monotonic() - start < 20, out     # SIGINT, not the TERM fallback
+    assert "NOTE: the session waited 2s for its background jobs" in out
+    assert "[iter 1/1] AUTHOR: opencode exited 0" in out
+    assert len(_calls(tmp_path, "npx-args")) == 1     # RUN went on as usual
+
+
+def test_background_wait_followed_by_output_or_plain_quiet_is_not_stopped(tmp_path):
+    """Output after the wait line means the session went on; a quiet session
+    without that line is left alone, and its exit code is kept."""
+    intent = _workspace(tmp_path)
+    out, code = _run(intent, args=["-n", "1", "-r", "1"], tmp_path=tmp_path,
+                     env_extra={"CEP_BACKGROUND_GRACE": "4"},
+                     author_plan=[{"stderr": WAITING, "sleep": 2, "then": "next step",
+                                   "sleep_after": 6, "exit": 5}])
+    assert "background jobs" not in out.replace("waiting for 1 background job", "")
+    assert "[iter 1/1] AUTHOR: opencode exited 5" in out

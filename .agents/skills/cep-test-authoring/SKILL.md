@@ -77,7 +77,7 @@ pass `--browser`, never set `PLAYWRIGHT_MCP_BROWSER`. Lightpanda and `channel: '
 are explored in Chromium too; RUN checks them on their own browser. `npx playwright test` is for
 RUN, not for exploring. Prefer `getByRole`, `getByText`, `getByLabel`, `getByTestId`; a good
 locator matches exactly one element. Use `check-cep-vision` template matching only where no
-stable locator exists (canvas, WebGL, PDF, class-name soup).
+stable locator exists (canvas, WebGL, PDF, class-name soup). Stop what you start in the background (a web server for `file:` pages, which `playwright-cli` refuses) before you finish: the session cannot end while it runs.
 
 ### ASSESS
 
