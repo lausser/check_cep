@@ -9,7 +9,7 @@ From 0.23.0 on, each release has a versioned heading
 
 ---
 
-## 0.36.0 — Unreleased — Spec 036 — Repository Cleanup
+## 0.36.0 — 2026-12-23 — Spec 036 — Repository Cleanup
 
 A clone shows what users and contributors need. The maintainer's benchmark
 records, reports and audits are gathered in one folder, `maintainer/`, that
