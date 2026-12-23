@@ -15,10 +15,10 @@ a candidate's results.
 
 ```bash
 make test-image                              # check_cep:test
-make vision-corpus-check                     # manifest, hashes, lanes, coverage, held-out share
 make vision-corpus                           # once per clone: renders the photo screenshots (not committed)
+make vision-corpus-check                     # manifest, hashes, lanes, coverage, held-out share
 make bench-image ENGINE=baseline
-make vision-smoke ENGINE=baseline            # offline load + one match; writes reports/baseline/smoke.json
+make vision-smoke ENGINE=baseline            # offline load + one match; writes maintainer/benchmarks/vision/reports/baseline/smoke.json
 make vision-bench ENGINE=baseline            # run 1 (~70 min for 20 rounds)
 make vision-bench ENGINE=baseline            # run 2: must repeat run 1 (decisions identical, medians ± 10 %)
 node tests/vision-bench/harness/merge.mjs repeat <run1>/report.json <run2>/report.json
@@ -63,8 +63,11 @@ Phase B feature cases (gate version 2) set `feature` on the case; corpus v2 may 
 
 ## Read a report
 
-`reports/<engine>/<run id>/` holds `report.json` (all numbers), `summary.md` (for people) and, for the baseline,
-`safety-findings.md`.
+The reports live in the maintainer folder, `maintainer/benchmarks/vision/reports/<engine>/<run id>/`. Each holds
+`report.json` (all numbers), `summary.md` (for people) and, for the baseline, `safety-findings.md`. Report paths such
+as `REPORT=reports/baseline/<run 1>/report.json` and `baselineReport` in `gate/gate.json` are relative to
+`maintainer/benchmarks/vision/`. The per-round output and debug images (`rounds/`, `debug/`) stay local and are
+ignored.
 
 - **Status**: `complete` or `inconclusive` with the reason. An inconclusive report decides nothing.
 - **Lanes**: `found` (the template is there once), `absent` (not there), `ambiguous` (there more than once) and

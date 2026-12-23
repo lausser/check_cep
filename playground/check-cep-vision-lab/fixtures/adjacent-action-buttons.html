@@ -1,0 +1,77 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Adjacent Action Buttons</title>
+    <style>
+      body {
+        margin: 0;
+        min-height: 100vh;
+        font-family: Arial, sans-serif;
+        background: linear-gradient(180deg, #eef4fb 0%, #f8fbff 100%);
+        color: #182338;
+      }
+
+      .wrap {
+        width: 760px;
+        margin: 180px auto;
+        padding: 42px;
+        border-radius: 28px;
+        background: white;
+        box-shadow: 0 24px 54px rgba(15, 23, 42, 0.12);
+      }
+
+      h1 {
+        margin: 0 0 12px;
+        font-size: 34px;
+      }
+
+      p {
+        margin: 0 0 28px;
+        color: #61708a;
+        line-height: 1.5;
+        font-size: 17px;
+      }
+
+      .actions {
+        display: flex;
+        gap: 14px;
+        align-items: center;
+      }
+
+      .action {
+        min-width: 170px;
+        height: 60px;
+        padding: 0 26px;
+        border: 0;
+        border-radius: 18px;
+        background: linear-gradient(180deg, #2563eb, #1d4ed8);
+        color: white;
+        font-size: 21px;
+        font-weight: 800;
+        letter-spacing: 0.2px;
+        box-shadow: 0 18px 34px rgba(37, 99, 235, 0.24);
+        cursor: pointer;
+      }
+    </style>
+  </head>
+  <body>
+    <div class="wrap">
+      <h1>Confirm your next step</h1>
+      <p>
+        These buttons are intentionally styled identically and placed side by side.
+        The only meaningful difference is the visible label text.
+      </p>
+      <div class="actions">
+        <button class="action" onclick="window.lastClick='back'">Back</button>
+        <button class="action" data-template="target" onclick="window.lastClick='proceed'">Proceed</button>
+        <button class="action" onclick="window.lastClick='abort'">Abort</button>
+      </div>
+    </div>
+
+    <script>
+      window.lastClick = null;
+    </script>
+  </body>
+</html>

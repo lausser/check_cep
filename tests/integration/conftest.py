@@ -63,7 +63,7 @@ requires_ai_image = pytest.mark.skipif(
 )
 
 # Skills benchmark (spec 033): a second, narrower opt-in on top of CEP_AI_EVAL.
-# A run id names the result folder (tests/authoring-eval/results/<run-id>/), so
+# A run id names the result folder (maintainer/benchmarks/authoring/<run-id>/), so
 # an accidental `CEP_AI_EVAL=1 pytest` never starts an 18-hour benchmark.
 requires_skills_bench = pytest.mark.skipif(
     os.environ.get("CEP_AI_EVAL") != "1" or not os.environ.get("CEP_BENCH_RUN"),

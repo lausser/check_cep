@@ -5,7 +5,8 @@
 // check-cep-vision does, finds out how it initialises, runs one
 // matchTemplateGray on a committed corpus pair and checks the peak, checks
 // the licence files of the package and its dependencies, and writes the
-// Engine.smoke record (data-model.md) to reports/<engine>/smoke.json, which
+// Engine.smoke record (data-model.md) to
+// maintainer/benchmarks/vision/reports/<engine>/smoke.json, which
 // run-bench.sh merges into the run copy of engines.json.
 //
 // Usage: node smoke.mjs <engine-id>      exit 0 pass, 1 fail
@@ -127,7 +128,7 @@ async function main() {
   smoke.notes = notes.join('; ');
   smoke.checkedAt = new Date().toISOString();
 
-  const outDir = path.join(BENCH, 'reports', engineId);
+  const outDir = path.join(BENCH, '..', '..', 'maintainer', 'benchmarks', 'vision', 'reports', engineId);
   fs.mkdirSync(outDir, { recursive: true });
   fs.writeFileSync(path.join(outDir, 'smoke.json'), `${JSON.stringify(smoke, null, 2)}\n`);
   console.log(`smoke ${engineId}: ${smoke.status} (init ${smoke.init}; ${smoke.notes})`);

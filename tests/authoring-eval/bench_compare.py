@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Compare two runs of the spec-033 skills benchmark (contracts/benchmark.md).
 
-    python3 tests/authoring-eval/bench_compare.py before after > tests/authoring-eval/results/comparison.md
+    python3 tests/authoring-eval/bench_compare.py before after > maintainer/benchmarks/authoring/comparison.md
     python3 tests/authoring-eval/bench_compare.py --allow-differ image after-2 after-034
 
 `--allow-differ image` compares runs whose image differs by design (a new
@@ -22,6 +22,7 @@ import sys
 from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
+RESULTS = HERE.parents[1] / "maintainer" / "benchmarks" / "authoring"
 COMPARABLE_KEYS = ("image", "model", "effort", "reps", "time_limit_s")
 ALLOW_DIFFER = ("image",)
 SCORE_KEYS = ("S1", "S2", "S3", "S4", "S5")
@@ -148,7 +149,7 @@ def main(argv=None) -> int:
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     parser.add_argument("before")
     parser.add_argument("after")
-    parser.add_argument("--results-dir", type=Path, default=HERE / "results")
+    parser.add_argument("--results-dir", type=Path, default=RESULTS)
     parser.add_argument("--tasks-dir", type=Path, default=HERE / "tasks")
     parser.add_argument("--allow-differ", action="append", choices=ALLOW_DIFFER, default=[],
                         help="a condition that may differ between the runs (only: image)")

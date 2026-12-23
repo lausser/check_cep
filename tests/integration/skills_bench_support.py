@@ -31,7 +31,7 @@ from authoring_eval_support import EvalCase, RunResult
 
 REPO_ROOT = Path(__file__).resolve().parents[2]
 TASKS_DIR = REPO_ROOT / "tests" / "authoring-eval" / "tasks"
-RESULTS_DIR = REPO_ROOT / "tests" / "authoring-eval" / "results"
+RESULTS_DIR = REPO_ROOT / "maintainer" / "benchmarks" / "authoring"
 JUDGE_DIR = TASKS_DIR / "judge"
 
 SKILL_NAMES = ("cep-test-authoring", "check-cep-vision", "sakuli-migration")

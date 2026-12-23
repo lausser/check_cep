@@ -98,12 +98,13 @@ export CEP_AI_EVAL=1 CEP_AI_IMAGE=localhost/check_cep:ai-0.32.0 \
        OPENCODE_MODEL=in-house/bench-model CEP_BENCH_EXPECT_EFFORT=high OPENAI_API_KEY=...
 CEP_BENCH_RUN=before CEP_BENCH_SKILLS=git:eac413e pytest -m skills_bench tests/integration/test_skills_bench.py -v
 CEP_BENCH_RUN=after  CEP_BENCH_SKILLS=worktree   pytest -m skills_bench tests/integration/test_skills_bench.py -v
-python3 tests/authoring-eval/bench_compare.py before after > tests/authoring-eval/results/comparison.md
+python3 tests/authoring-eval/bench_compare.py before after > maintainer/benchmarks/authoring/comparison.md
 ```
 
 Before the first task the run checks that the model resolves with the expected
 effort and that the mounted skills are the selected source; otherwise it aborts
-with exit code 3 and writes nothing. Records go to `../results/<run-id>/`
+with exit code 3 and writes nothing. Records go to
+`maintainer/benchmarks/authoring/<run-id>/`
 (`run.json` plus one `<Task>-r<N>.json` per run, and `<Task>-r<N>-judge.txt`
 with the judge's raw answer, model name replaced, for each run that reached
 S3); an interrupted run resumes,

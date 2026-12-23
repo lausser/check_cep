@@ -35,7 +35,7 @@ help:
 	@echo "  bench-image ENGINE=<id> [TAG=<t>] Build check_cep:bench-<id> from check_cep:test with that engine"
 	@echo "  vision-corpus                     Render the corpus (offline), write hashes; frozen: verify hashes only"
 	@echo "  vision-corpus-check               Validate the corpus manifest (hashes, lanes, coverage, held-out)"
-	@echo "  vision-smoke ENGINE=<id>          Offline smoke check of check_cep:bench-<id> (writes reports/<id>/smoke.json)"
+	@echo "  vision-smoke ENGINE=<id>          Offline smoke check of check_cep:bench-<id> (writes maintainer/benchmarks/vision/reports/<id>/smoke.json)"
 	@echo "  vision-bench ENGINE=<id> [BASELINE=<id>] [SKIP_FEATURE_CASES=1] [IMAGE=<t>] [BASELINE_IMAGE=<t>]"
 	@echo "                                    Measure an engine (paired with BASELINE); exit 0 complete, 2 inconclusive, 3 error"
 	@echo "  vision-gate-freeze REPORT=<p> [V1_MANIFEST=<p>]  Freeze gate.json on a baseline report (hard lane, hashes)"

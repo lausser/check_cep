@@ -1,0 +1,13 @@
+first: CRITICAL - test pytest_test failed | 'TestDuration'=8220ms 'duration'=11s 'podman_metric_collection_failed'=0 'podman_cpu_usage'=8.33s 'podman_peak_cpu'=92.1% 'podman_memory_current'=17555456B 'podman_memory_peak'=669761536B 'podman_io_bytes_read'=0B 'podman_io_bytes_write'=153157632B 'podman_oom_killed'=0
+exit: 2
+labels: TestDuration duration podman_metric_collection_failed podman_cpu_usage podman_peak_cpu podman_memory_current podman_memory_peak podman_io_bytes_read podman_io_bytes_write podman_oom_killed
+long:
+__Errors  - expect wrong success message (deliberate failure)__
+Error: expect(locator).toContainText(expected) failed
+Locator: locator('body')
+Timeout: 5000ms
+- Expected substring  -   1
++ Received string     + 340
+
+- Welcome back!
+[received string omitted]

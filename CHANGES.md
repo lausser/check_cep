@@ -9,6 +9,48 @@ From 0.23.0 on, each release has a versioned heading
 
 ---
 
+## 0.36.0 — Unreleased — Spec 036 — Repository Cleanup
+
+A clone shows what users and contributors need. The maintainer's benchmark
+records, reports and audits are gathered in one folder, `maintainer/`, that
+nothing needs to build the images or run the tests. The plugin, the images and
+their output do not change.
+
+### Changed
+
+- **Maintainer folder**: the skills benchmark records and `comparison.md`
+  (were `tests/authoring-eval/results/`) are in `maintainer/benchmarks/authoring/`,
+  the vision benchmark reports (were `tests/vision-bench/reports/`) in
+  `maintainer/benchmarks/vision/reports/`, and the skills audit (was
+  `tests/authoring-eval/skills-audit/`) in `maintainer/audits/skills-audit/`.
+  Files are unchanged; earlier chapters below name the old paths.
+- **Benchmark tools** read and write there: the skills benchmark,
+  `bench_compare.py`, `run-bench.sh`, `make vision-smoke`, `make vision-gate`
+  and `make vision-gate-freeze`. Report paths such as
+  `reports/baseline/<run id>/report.json` in `gate.json` are relative to
+  `maintainer/benchmarks/vision/`; `gate.json` is unchanged, so earlier reports
+  still match its hash. `evaluate.mjs` and `freeze.mjs` take `--records <dir>`.
+
+### Fixed
+
+- **`.gitignore`**: the rule for the private top-level `etc/` also matched
+  `omd-demo/etc/`, so six tracked demo files were tracked against an ignore
+  rule. It is anchored to `/etc/` now.
+- **Vision corpus in a fresh clone**: three lab scenarios render HTML pages
+  from `playground/check-cep-vision-lab/fixtures/`, which were never
+  committed, so `make vision-corpus` and `make vision-corpus-check` failed in
+  every clone. These three files are tracked now, at the path the corpus
+  manifest records; the manifest and the gate are unchanged. The vision
+  benchmark README lists `make vision-corpus` before the check.
+- **Layered-checks parity test in a fresh clone**: it compared with a
+  baseline under the never-committed `specs/` folder and was skipped in every
+  clone. The baseline is in `tests/integration/baselines/layered-parity/` now,
+  and the test no longer skips.
+- A link to the report viewer guide in the 0.26.0 chapter pointed to the old
+  file name.
+
+---
+
 ## 0.35.1 — 2026-12-21 — Cookie dialogs that appear only sometimes
 
 An authored test no longer skips a cookie dialog that its intent requires, and it
@@ -667,7 +709,7 @@ Also contains everything of the never-released 0.26.2 (spec 027 teaser, two fixe
 A Thruk plugin is now the only web entry point to check_cep reports on an
 OMD site. It shows the run history of a service, forwards report links, and
 delivers report files only to the contacts allowed to see the service. See
-[docs/REPORT-VIEWER.md](docs/REPORT-VIEWER.md).
+[docs/report-viewer.md](docs/report-viewer.md).
 
 ### Added
 

@@ -10,7 +10,10 @@ examples/
 # Their examples/ folders are shipped too (the rule above ignores examples/).
 !/.agents/skills/*/examples/
 specs/
-etc/
+/etc/
+# Local demo experiments, never published (were hidden by the unanchored etc/
+# rule before spec 036).
+/omd-demo/etc/check_cep/tests/github/
 # Everything under etc/ is private, except the two starter checks. Each level
 # is opened and closed again so that nothing else can slip in.
 !/etc/
@@ -264,8 +267,23 @@ demo-portal/portal/*.error
 
 # Spec 032 — vision benchmark: per-round raw output, debug images and the
 # per-run protocol copy are derived; photo screenshots are regenerated from
-# the committed photos and checked against the manifest hashes.
-tests/vision-bench/reports/**/rounds/
-tests/vision-bench/reports/**/debug/
+# the committed photos and checked against the manifest hashes. The reports
+# live in the maintainer folder since spec 036.
+maintainer/benchmarks/vision/**/rounds/
+maintainer/benchmarks/vision/**/debug/
 tests/vision-bench/corpus/gate-protocol.json
 tests/vision-bench/corpus/images/photo-*.png
+
+# Spec 036 — the vision corpus renders three lab fixtures from playground/
+# (paths recorded in corpus/manifest.json, whose hash gate.json and the
+# reports carry). Only these files are tracked; the rest of playground/ is
+# the maintainer's local workspace. Each level is opened and closed again.
+!/playground/
+/playground/*
+!/playground/check-cep-vision-lab/
+/playground/check-cep-vision-lab/*
+!/playground/check-cep-vision-lab/fixtures/
+/playground/check-cep-vision-lab/fixtures/*
+!/playground/check-cep-vision-lab/fixtures/adjacent-action-buttons.html
+!/playground/check-cep-vision-lab/fixtures/colorful-admin-console.html
+!/playground/check-cep-vision-lab/fixtures/practice-inspired-login.html

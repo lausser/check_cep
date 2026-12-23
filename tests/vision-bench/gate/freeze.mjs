@@ -3,7 +3,9 @@
 // frozenAt. frozenBy is left for the maintainer.
 //
 // Usage (via `make vision-gate-freeze REPORT=reports/baseline/<run id>/report.json [V1_MANIFEST=<path>]`):
-//   node freeze.mjs --report <report.json> [--v1-manifest <v1 manifest.json>]
+//   node freeze.mjs --report <report.json> [--v1-manifest <v1 manifest.json>] [--records DIR]
+// The report path and gate.baselineReport are relative to the records folder
+// (default <repo>/maintainer/benchmarks/vision), where the reports live.
 // exit 0 frozen, 1 refused
 import fs from 'node:fs';
 import path from 'node:path';
@@ -40,8 +42,9 @@ function candidateReports(reportsDir, version) {
   return found;
 }
 
-export function freeze({ bench, reportArg, v1ManifestArg, now = new Date() }) {
+export function freeze({ bench, recordsRoot, reportArg, v1ManifestArg, now = new Date() }) {
   const repoRoot = path.resolve(bench, '..', '..');
+  const records = recordsRoot || path.join(repoRoot, 'maintainer', 'benchmarks', 'vision');
   const gateFile = path.join(bench, 'gate', 'gate.json');
   const manifestFile = path.join(bench, 'corpus', 'manifest.json');
   const gate = JSON.parse(fs.readFileSync(gateFile, 'utf8'));
@@ -55,7 +58,7 @@ export function freeze({ bench, reportArg, v1ManifestArg, now = new Date() }) {
   if (!validation.ok) {
     refuse.push(...validation.errors.map((e) => `manifest: ${e}`));
   }
-  const candidates = candidateReports(path.join(bench, 'reports'), gate.version);
+  const candidates = candidateReports(path.join(records, 'reports'), gate.version);
   if (candidates.length) {
     refuse.push(`candidate reports already exist for gate version ${gate.version}: ${candidates.join(', ')}`);
   }
@@ -75,7 +78,7 @@ export function freeze({ bench, reportArg, v1ManifestArg, now = new Date() }) {
     }
   }
 
-  const reportFile = path.resolve(bench, reportArg || '');
+  const reportFile = path.resolve(records, reportArg || '');
   if (!reportArg || !fs.existsSync(reportFile)) {
     refuse.push(`baseline report ${reportArg} not found`);
     return { ok: false, refuse };
@@ -109,7 +112,7 @@ export function freeze({ bench, reportArg, v1ManifestArg, now = new Date() }) {
     gate.corpus.v1ManifestSha256 = v1ManifestSha256;
     gate.corpus.projectionSha256 = projectionSha256(manifest);
   }
-  gate.baselineReport = path.relative(bench, reportFile);
+  gate.baselineReport = path.relative(records, reportFile);
   gate.hardLane = nonCorrect.map((c) => c.caseId).sort();
   fs.writeFileSync(gateFile, `${JSON.stringify(gate, null, 2)}\n`);
   return { ok: true, gate, safe, unsafe };
@@ -117,7 +120,8 @@ export function freeze({ bench, reportArg, v1ManifestArg, now = new Date() }) {
 
 function main(argv) {
   const bench = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
-  const result = freeze({ bench, reportArg: arg(argv, '--report'), v1ManifestArg: arg(argv, '--v1-manifest') });
+  const result = freeze({ bench, recordsRoot: arg(argv, '--records'), reportArg: arg(argv, '--report'),
+    v1ManifestArg: arg(argv, '--v1-manifest') });
   if (result.unsafe && result.unsafe.length) {
     console.log(`baseline safety findings (${result.unsafe.length}): ${result.unsafe.map((c) => `${c.caseId} ${c.outcome}`).join(', ')}`);
   } else if (result.unsafe) {

@@ -7,7 +7,8 @@
 # Runs protocol.rounds rounds. Each round runs one check_cep check per engine,
 # the engines in a seeded random order (recorded), each in a fresh container:
 # the first match of a round is that engine's cold sample. Merges the rounds
-# into reports/<engine>/<run id>/report.json + summary.md. With BASELINE the
+# into maintainer/benchmarks/vision/reports/<engine>/<run id>/report.json +
+# summary.md. With BASELINE the
 # baseline and the candidate share one run id and the candidate's report says
 # protocol.pairedWith = baseline/<run id>.
 #
@@ -16,6 +17,7 @@ set -uo pipefail
 
 REPO=$(cd "$(dirname "$0")/../.." && pwd)
 BENCH="$REPO/tests/vision-bench"
+REPORTS="$REPO/maintainer/benchmarks/vision/reports"
 IMG_TOOLS=${TOOLS_IMAGE:-check_cep:test}
 ENGINE=${ENGINE:?ENGINE=<id> is required}
 BASELINE=${BASELINE:-}
@@ -86,7 +88,7 @@ for ((r = 1; r <= ROUNDS; r++)); do
   order_var="ORDER_$r"
   for e in ${!order_var}; do
     SEQUENCE+=("$e")
-    rounds_dir="$BENCH/reports/$e/$RUN_ID/rounds/r$(printf %02d "$r")"
+    rounds_dir="$REPORTS/$e/$RUN_ID/rounds/r$(printf %02d "$r")"
     mkdir -p "$rounds_dir" && chmod 777 "$rounds_dir"
     cmd=(python3 "$REPO/src/check_cep" --image "${IMAGES[$e]}"
       --host-name vision-bench --service-description "$e" --probe-location bench
@@ -117,7 +119,7 @@ cep_version=$(cat "$REPO/VERSION")
 worst=0
 for e in "${ENGINES[@]}"; do
   image=${IMAGES[$e]}
-  out="$BENCH/reports/$e/$RUN_ID"
+  out="$REPORTS/$e/$RUN_ID"
   read -r node_version pw_version < <(podman run --rm --network=none --entrypoint bash "$image" -lc \
     'echo "$(node --version) $(npx playwright --version | cut -d" " -f2)"')
   meta="$out/rounds"
@@ -133,7 +135,7 @@ for e in "${ENGINES[@]}"; do
       ? { ...engines.find((x) => x.id === "baseline"), id: engineId, kind: "refresh" }
       : engines.find((x) => x.id === engineId);
     if (!base) { console.error(`unknown engine ${engineId}`); process.exit(1); }
-    const smokeFile = `${bench}/reports/${engineId}/smoke.json`;
+    const smokeFile = `/home/pwuser/repo/maintainer/benchmarks/vision/reports/${engineId}/smoke.json`;
     const engine = { ...base, smoke: fs.existsSync(smokeFile) ? JSON.parse(fs.readFileSync(smokeFile, "utf8")) : base.smoke };
     delete engine.adapter;
     fs.writeFileSync(`${dir}/engine.json`, JSON.stringify(engine));

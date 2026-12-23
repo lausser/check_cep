@@ -2,9 +2,12 @@
 // to every candidate report and picks the engine (FR-015).
 //
 // CLI (run in the image by `make vision-gate`):
-//   node evaluate.mjs [--bench DIR]
+//   node evaluate.mjs [--bench DIR] [--records DIR]
 //   writes gate/decision.json + gate/decision.md; exit 0 written, 1 when
 //   gate.json or the reference baseline is missing or inconsistent.
+//   The reports (reports/<engine>/<run id>/) and gate.baselineReport are read
+//   from the records folder: --records if given, else --bench if given, else
+//   <repo>/maintainer/benchmarks/vision.
 //
 // Library: checkReference, evaluateCandidate, decide, findCandidates.
 //
@@ -407,7 +410,11 @@ function renderDecision(record) {
 
 function main(argv) {
   const benchArg = argv.indexOf('--bench');
-  const bench = benchArg >= 0 ? argv[benchArg + 1] : path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
+  const recordsArg = argv.indexOf('--records');
+  const benchDefault = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
+  const bench = benchArg >= 0 ? argv[benchArg + 1] : benchDefault;
+  const recordsRoot = recordsArg >= 0 ? argv[recordsArg + 1]
+    : benchArg >= 0 ? bench : path.resolve(benchDefault, '..', '..', 'maintainer', 'benchmarks', 'vision');
   const gateFile = path.join(bench, 'gate', 'gate.json');
   const manifestFile = path.join(bench, 'corpus', 'manifest.json');
   if (!fs.existsSync(gateFile)) {
@@ -418,7 +425,7 @@ function main(argv) {
   const manifest = JSON.parse(fs.readFileSync(manifestFile, 'utf8'));
   const gateSha256 = sha256File(gateFile);
   const manifestSha256 = sha256File(manifestFile);
-  const refFile = gate.baselineReport ? path.join(bench, gate.baselineReport) : null;
+  const refFile = gate.baselineReport ? path.join(recordsRoot, gate.baselineReport) : null;
   const reference = refFile && fs.existsSync(refFile) ? JSON.parse(fs.readFileSync(refFile, 'utf8')) : null;
   const problems = checkReference({ gate, manifest, manifestSha256, reference });
   if (problems.length) {
@@ -428,7 +435,7 @@ function main(argv) {
     return 1;
   }
 
-  const found = findCandidates(path.join(bench, 'reports'), gate);
+  const found = findCandidates(path.join(recordsRoot, 'reports'), gate);
   const perEngine = new Map();
   for (const f of found) {
     perEngine.set(f.candidate.engine.id, (perEngine.get(f.candidate.engine.id) || 0) + 1);

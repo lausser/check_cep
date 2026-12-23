@@ -130,9 +130,11 @@ differ; the runner mounts them over the image's copies.
 - Run it (gated by `CEP_AI_EVAL=1` **and** `CEP_BENCH_RUN=<run-id>`):
   `pytest -m skills_bench tests/integration/test_skills_bench.py -v`, then
   `python3 tests/authoring-eval/bench_compare.py <before> <after>`.
-- Records and the comparison: `results/<run-id>/`, `results/comparison.md`.
+- Records and the comparison, in the maintainer folder:
+  [`maintainer/benchmarks/authoring/`](../../maintainer/benchmarks/authoring/)
+  (`<run-id>/`, `comparison.md`).
 - Before revising a skill again, check its statements against
-  [`skills-audit/claims.md`](skills-audit/claims.md), the audit of every claim
+  [`maintainer/audits/skills-audit/claims.md`](../../maintainer/audits/skills-audit/claims.md), the audit of every claim
   with its evidence.
 
 Unlike the eval above, the benchmark reruns a run that ended on a provider

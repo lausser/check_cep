@@ -363,3 +363,37 @@ test('CLI: writes the decision; duplicate runs of one engine are inconclusive; e
   assert.deepEqual(decision.candidates.filter((c) => c.engine === 's1').map((c) => c.verdict), ['inconclusive', 'inconclusive']);
   fs.rmSync(dir, { recursive: true, force: true });
 });
+
+test('CLI: --records reads the reference and the candidates from the records folder; no reports gives exit 1', () => {
+  const bench = fs.mkdtempSync(path.join(os.tmpdir(), 'vgate-bench-'));
+  const records = fs.mkdtempSync(path.join(os.tmpdir(), 'vgate-records-'));
+  const manifest = makeManifest();
+  fs.mkdirSync(path.join(bench, 'corpus'));
+  fs.mkdirSync(path.join(bench, 'gate'));
+  fs.writeFileSync(path.join(bench, 'corpus', 'manifest.json'), JSON.stringify(manifest));
+  const manifestSha = crypto.createHash('sha256').update(fs.readFileSync(path.join(bench, 'corpus', 'manifest.json'))).digest('hex');
+  fs.writeFileSync(path.join(bench, 'gate', 'gate.json'),
+    JSON.stringify(makeGate(manifest, { corpus: { version: '1.0.0', manifestSha256: manifestSha } })));
+  const gateSha = crypto.createHash('sha256').update(fs.readFileSync(path.join(bench, 'gate', 'gate.json'))).digest('hex');
+  const run = () => spawnSync(process.execPath, [EVALUATE, '--bench', bench, '--records', records], { encoding: 'utf8' });
+
+  let p = run(); // records folder without reports/
+  assert.equal(p.status, 1, p.stdout + p.stderr);
+  assert.match(p.stderr, /reference baseline .* is missing/);
+
+  const write = (engine, runId, report) => {
+    fs.mkdirSync(path.join(records, 'reports', engine, runId), { recursive: true });
+    fs.writeFileSync(path.join(records, 'reports', engine, runId, 'report.json'), JSON.stringify(report));
+  };
+  const common = { manifestSha, gateSha };
+  write('baseline', 'REF', makeReport(manifest, { runId: 'REF', manifestSha }));
+  write('baseline', 'R1', makeReport(manifest, { runId: 'R1', ...common }));
+  write('s1', 'R1', makeReport(manifest, { engine: 's1', kind: 'refresh', runId: 'R1', pairedWith: 'baseline/R1', ...common }));
+  p = run();
+  assert.equal(p.status, 0, p.stdout + p.stderr);
+  const decision = JSON.parse(fs.readFileSync(path.join(bench, 'gate', 'decision.json'), 'utf8'));
+  assert.equal(decision.chosen, 's1');
+  assert.equal(fs.existsSync(path.join(bench, 'reports')), false, 'nothing is read from or written to <bench>/reports');
+  fs.rmSync(bench, { recursive: true, force: true });
+  fs.rmSync(records, { recursive: true, force: true });
+});

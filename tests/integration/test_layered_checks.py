@@ -230,14 +230,15 @@ def _words(label):
     return re.sub(r"[^a-z0-9]", "", label.lower())
 
 
-_BASELINE_DIR = (Path(__file__).parent.parent.parent / "specs" / "023-layered-artifacts-secrets"
-                 / "baseline")
+# Output recorded before spec 023 (its task T003): exit code, first line and
+# perfdata labels per fixture and way.
+_BASELINE_DIR = Path(__file__).parent / "baselines" / "layered-parity"
 
 
 @pytest.mark.parametrize("fixture", ["tc_pass", "tc_fail"])
 def test_single_layer_parity(tmp_path, write_playwright_config, fixture):
     """--test-dir, --test-artifact <dir> and --test-artifact <tgz> agree, and
-    match the pre-spec-023 baseline (T003) when it is present."""
+    match the pre-spec-023 baseline (T003)."""
     src = stage(tmp_path, fixture)
     write_playwright_config(src)
     tgz = make_tgz(src, tmp_path / f"{fixture}.tgz")
@@ -251,8 +252,6 @@ def test_single_layer_parity(tmp_path, write_playwright_config, fixture):
         results[way] = (code, normalize_check_output(output, result_dir), perfdata_labels(output))
     assert results["testdir"] == results["artdir"] == results["arttgz"], results
 
-    if not _BASELINE_DIR.is_dir():
-        pytest.skip("no T003 baseline in specs/023-layered-artifacts-secrets/baseline")
     for way, (code, (first, _), labels) in results.items():
         baseline = dict(line.split(": ", 1) for line in
                         (_BASELINE_DIR / f"{fixture}_{way}.txt").read_text().splitlines()[:3]

@@ -1,0 +1,5 @@
+first: OK - test pytest_test succeeded | 'FillAndDisplayInputs_test_duration'=2901ms 'ClearInputs_test_duration'=1962ms 'duration'=7s 'podman_metric_collection_failed'=0 'podman_cpu_usage'=8.30s 'podman_peak_cpu'=80.6% 'podman_memory_current'=203972608B 'podman_memory_peak'=611651584B 'podman_io_bytes_read'=0B 'podman_io_bytes_write'=154648576B 'podman_oom_killed'=0
+exit: 0
+labels: FillAndDisplayInputs_test_duration ClearInputs_test_duration duration podman_metric_collection_failed podman_cpu_usage podman_peak_cpu podman_memory_current podman_memory_peak podman_io_bytes_read podman_io_bytes_write podman_oom_killed
+long:
+NO CONTAINER OUTPUT
